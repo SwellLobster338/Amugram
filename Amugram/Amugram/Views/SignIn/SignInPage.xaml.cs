@@ -90,7 +90,29 @@ namespace Amugram.Views.SignIn
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPagePointerPressed), true);
+            PhoneLoadingText.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
             if (PhonePanel.Visibility == Visibility.Visible) PrimaryInput.Focus(FocusState.Keyboard);
+        }
+
+        private void OnPagePointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (Switch2.Visibility != Visibility.Visible || Switch2.ActualWidth <= 0 || Switch2.ActualHeight <= 0)
+            {
+                return;
+            }
+
+            var point = e.GetCurrentPoint(this).Position;
+            var bounds = Switch2.TransformToVisual(this).TransformBounds(
+                new Rect(0, 0, Switch2.ActualWidth, Switch2.ActualHeight));
+            if (!bounds.Contains(point))
+            {
+                return;
+            }
+
+            e.Handled = true;
+            StartupDiagnostics.Stage("signin.qr.tap");
+            ViewModel?.SwitchCommand?.Execute(null);
         }
 
         private void Countries_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -133,15 +155,21 @@ namespace Amugram.Views.SignIn
 
         public void UpdateQrCodeMode(QrCodeMode mode)
         {
+            StartupDiagnostics.Stage("signin.qr.mode:" + mode);
             if (mode == QrCodeMode.Loading)
             {
                 LoadingVisualization.IsActive = true;
+                ProxyButton.Visibility = Visibility.Visible;
+                TokenPanelScrollViewer.Visibility = Visibility.Collapsed;
                 TokenPanel.Visibility = Visibility.Collapsed;
                 PhonePanel.Visibility = Visibility.Collapsed;
             }
             else if (mode == QrCodeMode.Disabled || mode == QrCodeMode.Secondary)
             {
+                ViewModel.IsLoading = false;
                 LoadingVisualization.IsActive = false;
+                ProxyButton.Visibility = Visibility.Visible;
+                TokenPanelScrollViewer.Visibility = Visibility.Collapsed;
                 TokenPanel.Visibility = Visibility.Collapsed;
                 PhonePanel.Visibility = Visibility.Visible;
                 Switch2.Visibility = mode == QrCodeMode.Secondary
@@ -151,6 +179,8 @@ namespace Amugram.Views.SignIn
             else if (mode == QrCodeMode.Primary)
             {
                 LoadingVisualization.IsActive = false;
+                ProxyButton.Visibility = Visibility.Collapsed;
+                TokenPanelScrollViewer.Visibility = Visibility.Visible;
                 TokenPanel.Visibility = Visibility.Visible;
                 PhonePanel.Visibility = Visibility.Collapsed;
                 Switch2.Visibility = Visibility.Visible;

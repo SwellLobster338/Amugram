@@ -159,6 +159,7 @@ namespace Amugram.ViewModels.SignIn
             _requestingQr = true;
             try
             {
+                StartupDiagnostics.Stage("signin.qr.request.begin:state=" + ProtoService.GetAuthorizationState()?.GetType().Name);
                 PreferPhone = false;
                 Token = null;
                 Delegate?.UpdateQrCodeMode(QrCodeMode.Primary);
@@ -171,8 +172,13 @@ namespace Amugram.ViewModels.SignIn
                 var response = await ProtoService.SendAsync(new RequestQrCodeAuthentication(new long[0]));
                 if (response is Error error)
                 {
+                    StartupDiagnostics.Stage("signin.qr.request.error:code=" + error.Code);
                     Delegate?.UpdateQrCodeMode(QrCodeMode.Secondary);
                     await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                }
+                else
+                {
+                    StartupDiagnostics.Stage("signin.qr.request.response:" + (response?.GetType().Name ?? "null"));
                 }
             }
             catch (Exception ex)
