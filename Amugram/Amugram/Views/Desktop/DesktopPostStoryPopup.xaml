@@ -1,0 +1,140 @@
+﻿<!-- Copyright Fela Ameghino 2015-2026. Unigram PostStoryPopup port, GPL-3.0. -->
+<controls:ContentPopup x:Class="Amugram.Views.Desktop.DesktopPostStoryPopup"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls" xmlns:chats="using:Amugram.Controls.Chats" Padding="0,16,0,0">
+ <controls:ContentPopup.Resources>
+        <ControlTemplate x:Key="HyperlinkButtonTemplate"
+                         TargetType="HyperlinkButton">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter />
+
+                <TextBlock Text="&#xEAB9;"
+                           FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram"
+                           FontSize="12"
+                           Margin="2,0,0,1"
+                           VerticalAlignment="Bottom"
+                           Width="12"
+                           Grid.Column="3" />
+            </Grid>
+        </ControlTemplate>
+    </controls:ContentPopup.Resources>
+ <Grid><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions><ScrollViewer x:Name="ScrollingHost"
+                      VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled"
+                      Padding="16,0" MaxHeight="420">
+            <StackPanel Margin="0,0,0,12">
+                <TextBlock Text="{CustomResource Desktop.StoryPrivacyWhoCanView}"
+                           Style="{StaticResource BaseTextBlockStyle}"
+                           Margin="0,0,0,4" />
+
+                <RadioButton x:Name="Everyone"
+                             Content="{CustomResource Desktop.StoryPrivacyOptionEveryone}"
+                             GroupName="StoryPrivacy"
+                             MinHeight="48"
+                             HorizontalContentAlignment="Stretch" />
+
+                <!-- Lined up under the option's text, past its 20 pixel glyph and 8 pixel gap. -->
+                <HyperlinkButton x:Name="EveryoneList"
+                                 Click="List_Click"
+                                 Padding="0"
+                                 Margin="28,-6,0,4"
+                                 MinHeight="44"
+                                 HorizontalContentAlignment="Left"
+                                 Template="{StaticResource HyperlinkButtonTemplate}">
+                </HyperlinkButton>
+
+                <RadioButton x:Name="Contacts"
+                             Content="{CustomResource Desktop.StoryPrivacyOptionContacts}"
+                             GroupName="StoryPrivacy"
+                             MinHeight="48"
+                             HorizontalContentAlignment="Stretch" />
+
+                <HyperlinkButton x:Name="ContactsList"
+                                 Click="List_Click"
+                                 Padding="0"
+                                 Margin="28,-6,0,4"
+                                 MinHeight="44"
+                                 HorizontalContentAlignment="Left"
+                                 Template="{StaticResource HyperlinkButtonTemplate}" />
+
+                <RadioButton x:Name="CloseFriends"
+                             Content="{CustomResource Desktop.StoryPrivacyOptionCloseFriends}"
+                             GroupName="StoryPrivacy"
+                             MinHeight="48"
+                             HorizontalContentAlignment="Stretch" />
+
+                <HyperlinkButton x:Name="CloseFriendsList"
+                                 Click="List_Click"
+                                 Padding="0"
+                                 Margin="28,-6,0,4"
+                                 MinHeight="44"
+                                 HorizontalContentAlignment="Left"
+                                 Template="{StaticResource HyperlinkButtonTemplate}" />
+
+                <RadioButton x:Name="SelectedContacts"
+                             Content="{CustomResource Desktop.StoryPrivacyOptionSelectedContacts}"
+                             GroupName="StoryPrivacy"
+                             MinHeight="48"
+                             HorizontalContentAlignment="Stretch" />
+
+                <HyperlinkButton x:Name="SelectedContactsList"
+                                 Click="List_Click"
+                                 Padding="0"
+                                 Margin="28,-6,0,4"
+                                 MinHeight="44"
+                                 HorizontalContentAlignment="Left"
+                                 Template="{StaticResource HyperlinkButtonTemplate}" />
+
+                <CheckBox x:Name="AllowScreenshots"
+                          Content="{CustomResource Desktop.StoryAllowScreenshots}"
+                          IsChecked="True"
+                          MinHeight="48"
+                          HorizontalContentAlignment="Stretch"
+                          Margin="0,16,0,0" />
+
+                <CheckBox x:Name="Keep"
+                          Content="{CustomResource Desktop.StoryKeep}"
+                          IsChecked="True"
+                          MinHeight="48"
+                          HorizontalContentAlignment="Stretch" />
+
+                <TextBlock x:Name="KeepInfo"
+                           Style="{StaticResource InfoCaptionTextBlockStyle}" />
+
+                <StackPanel x:Name="PeriodRoot"
+                            Margin="0,16,0,0">
+                    <ComboBox x:Name="Period"
+                              SelectionChanged="Period_SelectionChanged"
+                              HorizontalAlignment="Stretch"
+                              MinHeight="48"
+                              Margin="0,0,0,8" />
+
+                    <TextBlock Text="{CustomResource Desktop.StoryPeriodHint}"
+                               Style="{StaticResource InfoCaptionTextBlockStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <!-- PostStoryPopup CaptionPanel, using the retained Mobile rich input. -->
+        <Grid x:Name="CaptionPanel" Grid.Row="1" MinHeight="56" Background="{ThemeResource ContentDialogBackground}">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <controls:FormattedTextBox x:Name="CaptionInput" InputScope="Chat" FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                PlaceholderText="{CustomResource Desktop.AddCaption}" TextChanged="Caption_TextChanged" Background="Transparent"
+                Padding="12,0,8,0" BorderThickness="0" MinHeight="56" MaxHeight="120"/>
+            <Border BorderBrush="{ThemeResource TelegramSeparatorBrush}" BorderThickness="0,1,0,0" Grid.ColumnSpan="3" IsHitTestVisible="False"/>
+            <TextBlock x:Name="CaptionCount" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,16,0"
+                Grid.Column="1" Grid.ColumnSpan="2" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+            <controls:GlyphButton x:Name="EmojiButton" Click="Emoji_Click" Glyph="&#xE76E;" AutomationProperties.Name="{CustomResource Desktop.Emoji}"
+                AllowFocusOnInteraction="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="24"
+                MinWidth="48" MinHeight="48" Grid.Column="1"/>
+            <chats:ChatSendButton x:Name="Send" Click="Send_Click" AutomationProperties.Name="{CustomResource Desktop.StoryPrivacyButtonPost}"
+                ToolTipService.ToolTip="{CustomResource Desktop.StoryPrivacyButtonPost}" Foreground="{ThemeResource TelegramBackgroundAccentBrush}"
+                VerticalAlignment="Bottom" MinWidth="48" MinHeight="48" Grid.Column="2"/>
+        </Grid>
+    </Grid>
+</controls:ContentPopup>

@@ -1,0 +1,132 @@
+﻿<!-- SettingsProfilePage, Unigram 2738a528, GPL-3.0. -->
+<local:HostedPage x:Class="Amugram.Views.Desktop.DesktopSettingsProfilePage"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                  xmlns:controls="using:Amugram.Controls"
+                  xmlns:local="using:Amugram.Views"
+                  mc:Ignorable="d"
+                 >
+
+    <local:HostedPage.Header><controls:ButtonPageHeader Text="{CustomResource Desktop.EditProfile}" Command="{x:Bind ViewModel.SendCommand}" Glyph="&#xE10B;" /></local:HostedPage.Header>
+
+    <Grid Background="{ThemeResource PageBackgroundDarkBrush}">
+        <ScrollViewer x:Name="ScrollingHost" IsEnabled="{x:Bind ViewModel.IsEditorEnabled, Mode=OneWay}"
+                      VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto">
+            <controls:DesktopSettingsPanel HasTopPadding="False">
+                <controls:DesktopHeaderedControl Footer="{CustomResource Desktop.RegisterText2}">
+                    <Grid Background="{ThemeResource AppContentBackgroundBrush}"
+                          BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
+                          Padding="12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <Grid Height="96"
+                              Width="96"
+                              Margin="0,0,12,0"
+                              Grid.RowSpan="2">
+                            <controls:ProfilePicture x:Name="Photo"
+                                                     Width="96" Height="96" IsHitTestVisible="False" />
+                        </Grid>
+
+                        <TextBox Text="{x:Bind ViewModel.FirstName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="{CustomResource Desktop.FirstNameSmall}"
+                                 FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                 MaxLength="64"
+                                 VerticalAlignment="Bottom"
+                                 Margin="0,0,0,2"
+                                 Grid.Column="1" />
+                        <TextBox Text="{x:Bind ViewModel.LastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PlaceholderText="{CustomResource Desktop.LastNameSmall}"
+                                 FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                 MaxLength="64"
+                                 VerticalAlignment="Top"
+                                 Margin="0,2,0,0"
+                                 Grid.Column="1"
+                                 Grid.Row="1" />
+                    </Grid>
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.ChatSetNewPhoto}"
+                                             Glyph="&#xE9FE;">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                <MenuFlyoutItem Text="{CustomResource Desktop.ChoosePhotoOrVideo}"
+                                                Click="SetPhoto_Click">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xEB9F;"
+                                                  FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram" FontSize="20" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </controls:DesktopSettingsButton>
+                </controls:DesktopHeaderedControl>
+
+                <controls:DesktopHeaderedControl IsFooterLink="True"
+                                          Header="{CustomResource Desktop.EditProfileBio}"
+                                          Footer="{CustomResource Desktop.EditProfileBioInfo}"
+                                          Click="BioPrivacy_Click">
+                    <TextBox x:Name="About"
+                             Text="{x:Bind ViewModel.Bio, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                             MaxLength="{x:Bind ViewModel.BioMaxLength}"
+                             PlaceholderText="{CustomResource Desktop.EditProfileBioHint}"
+                             TextWrapping="Wrap"
+                             AcceptsReturn="False"
+                             Padding="12,11,6,12" />
+                </controls:DesktopHeaderedControl>
+
+                <controls:DesktopHeaderedControl IsFooterLink="True"
+                                          Header="{CustomResource Desktop.EditAccountInfoHeader}"
+                                          Footer="{x:Bind ConvertBirthdateFooter(ViewModel.IsBirthdateContactsOnly), Mode=OneWay}"
+                                          Click="BirthdatePrivacy_Click">
+                    <controls:DesktopSettingsButton x:Name="PhoneNumber"
+                                             Click="ChangePhoneNumber_Click"
+                                             Content="{CustomResource Desktop.PhoneNumberChange2}"
+                                             Glyph="&#xF61B;" />
+                    <controls:DesktopSettingsButton x:Name="Username"
+                                             Click="ChangeUsername_Click"
+                                             Content="{CustomResource Desktop.Username}"
+                                             Glyph="&#xE168;" />
+                    <controls:DesktopSettingsButton x:Name="Birthdate"
+                                             Content="{CustomResource Desktop.EditProfileBirthdayText}"
+                                             Click="ChangeBirthdate_Click"
+                                             Glyph="&#xEA84;" />
+                    <controls:DesktopSettingsButton x:Name="BirthdateRemove"
+                                             Content="{CustomResource Desktop.EditProfileBirthdayRemove}"
+                                             Click="RemoveBirthdate_Click"
+                                             Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}" />
+                </controls:DesktopHeaderedControl>
+
+                <controls:DesktopHeaderedControl Footer="{CustomResource Desktop.EditProfileChatAutomationInfo}">
+                    <controls:DesktopSettingsButton x:Name="PersonalChannel"
+                                             Content="{CustomResource Desktop.EditProfileChannelTitle}"
+                                             Click="ChangePersonalChannel_Click"
+                                             Glyph="&#xE789;" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.EditProfileHours}"
+                                             Click="ChangeHours_Click"
+                                             Glyph="&#xE911;" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.EditProfileLocation}"
+                                             Click="ChangeLocation_Click"
+                                             Glyph="&#xE1C4;" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.EditProfileChatAutomation}"
+                                             Click="ChangeAutomation_Click"
+                                             Glyph="&#xEB02;" />
+                </controls:DesktopHeaderedControl>
+
+                <controls:DesktopHeaderedControl>
+                    <controls:DesktopSettingsButton Click="LogOut_Click"
+                                             Content="{CustomResource Desktop.LogOutTitle}"
+                                             Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                             Glyph="&#xE999;" />
+                </controls:DesktopHeaderedControl>
+            </controls:DesktopSettingsPanel>
+        </ScrollViewer>
+    </Grid>
+</local:HostedPage>

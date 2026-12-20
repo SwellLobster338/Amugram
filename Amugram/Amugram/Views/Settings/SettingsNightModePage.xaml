@@ -1,0 +1,235 @@
+<local:HostedPage
+    x:Class="Amugram.Views.Settings.SettingsNightModePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:common="using:Amugram.Common"
+    xmlns:settings="using:Amugram.Services.Settings"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:HostedPage.Resources>
+        <Style TargetType="controls:HeaderedControl">
+            <Setter Property="Radius" Value="{StaticResource AmugramMobileRadiusCard}" />
+            <Setter Property="Padding" Value="0,12,0,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:HeaderedControl">
+                        <Grid x:Name="ContentRoot"
+                              Padding="{TemplateBinding Padding}"
+                              Margin="12,0"
+                              MaxWidth="640">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="HeaderLabel"
+                                       Grid.Row="0"
+                                       Text="{TemplateBinding Header}"
+                                       TextWrapping="Wrap"
+                                       Margin="12,0,12,8"
+                                       Style="{StaticResource AmugramMobileSectionTextStyle}"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       Visibility="{Binding Header, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}" />
+                            <Border x:Name="ContentPanel"
+                                    Grid.Row="1"
+                                    Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                                    CornerRadius="{TemplateBinding Radius}">
+                                <ItemsPresenter x:Name="Presenter" Margin="0,0,0,-1" />
+                            </Border>
+                            <TextBlock x:Name="FooterLabel"
+                                       Grid.Row="2"
+                                       common:TextBlockHelper.Markdown="{TemplateBinding Footer}"
+                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding Footer, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}"
+                                       Margin="12,8,12,8" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </local:HostedPage.Resources>
+
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <DrillInNavigationTransitionInfo/>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource AutoNightTheme}"/>
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled">
+            <StackPanel Margin="0,8,0,32">
+
+                <controls:HeaderedControl
+                    AutomationProperties.Name="{CustomResource AutoNightTheme}"
+                    Margin="0,0,0,8"
+                    Padding="0,4,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}">
+                    <controls:PivotRadioButton
+                        Content="{CustomResource AutoNightDisabled}"
+                        AutomationProperties.Name="{CustomResource AutoNightDisabled}"
+                        SelectedValue="{x:Bind ConvertMode(ViewModel.Mode), BindBack=ConvertModeBack, Mode=TwoWay}"
+                        Index="0"
+                        Click="UpdateTheme_Click"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        Padding="{StaticResource AmugramMobileListRowPadding}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        HorizontalContentAlignment="Stretch"
+                        Margin="4,2"/>
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
+
+                    <controls:PivotRadioButton
+                        Content="{CustomResource AutoNightScheduled}"
+                        AutomationProperties.Name="{CustomResource AutoNightScheduled}"
+                        SelectedValue="{x:Bind ConvertMode(ViewModel.Mode), BindBack=ConvertModeBack, Mode=TwoWay}"
+                        Index="1"
+                        Click="UpdateTheme_Click"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        Padding="{StaticResource AmugramMobileListRowPadding}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        HorizontalContentAlignment="Stretch"
+                        Margin="4,2"/>
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
+
+                    <controls:PivotRadioButton
+                        x:Name="Automatic"
+                        Content="{CustomResource AutoNightAutomatic}"
+                        AutomationProperties.Name="{CustomResource AutoNightAutomatic}"
+                        SelectedValue="{x:Bind ConvertMode(ViewModel.Mode), BindBack=ConvertModeBack, Mode=TwoWay}"
+                        Visibility="{x:Bind ConvertAutomaticVisibility(ViewModel.IsAutomaticNightModeAvailable), Mode=OneWay}"
+                        Index="2"
+                        Click="UpdateTheme_Click"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        Padding="{StaticResource AmugramMobileListRowPadding}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        HorizontalContentAlignment="Stretch"
+                        Margin="4,2"/>
+                    <Rectangle x:Name="AutomaticSeparator" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"
+                               Visibility="{x:Bind ConvertAutomaticVisibility(ViewModel.IsAutomaticNightModeAvailable), Mode=OneWay}"/>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    Header="{CustomResource AutoNightSchedule}"
+                    AutomationProperties.Name="{CustomResource AutoNightSchedule}"
+                    Footer="{x:Bind ConvertSunDate(ViewModel.IsLocationBased, ViewModel.Location), Mode=OneWay}"
+                    Visibility="{x:Bind ConvertModeVisibility(ViewModel.Mode, settings:NightMode.Scheduled), Mode=OneWay}"
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}">
+
+                    <CheckBox x:Name="AutoNightLocation"
+                              Content="{CustomResource AutoNightLocation}"
+                              AutomationProperties.Name="{CustomResource AutoNightLocation}"
+                              IsChecked="{x:Bind ViewModel.IsLocationBased, Mode=TwoWay}"
+                              Click="UpdateTheme_Click"
+                              MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                              Padding="{StaticResource AmugramMobileListRowPadding}"
+                              FontSize="{StaticResource AmugramMobileTypeBody}"
+                              Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                              Margin="4,2"/>
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
+
+                    <StackPanel Margin="0,2"
+                                Visibility="{x:Bind ViewModel.IsLocationBased, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}">
+                        <controls:BadgeButton Content="{CustomResource AutoNightFrom}"
+                                              AutomationProperties.Name="{CustomResource AutoNightFrom}"
+                                              AutomationProperties.ItemStatus="{x:Bind ConvertTimeSpan(ViewModel.From), Mode=OneWay}"
+                                              Badge="{x:Bind ConvertTimeSpan(ViewModel.From), Mode=OneWay}"
+                                              MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                              Padding="{StaticResource AmugramMobileListRowPadding}"
+                                              Margin="4,2">
+                            <Button.Flyout>
+                                <TimePickerFlyout x:Name="FromPicker" Time="{x:Bind ViewModel.From, Mode=TwoWay}" TimePicked="UpdateTheme_Picked"/>
+                            </Button.Flyout>
+                        </controls:BadgeButton>
+                        <controls:BadgeButton Content="{CustomResource AutoNightTo}"
+                                              AutomationProperties.Name="{CustomResource AutoNightTo}"
+                                              AutomationProperties.ItemStatus="{x:Bind ConvertTimeSpan(ViewModel.To), Mode=OneWay}"
+                                              Badge="{x:Bind ConvertTimeSpan(ViewModel.To), Mode=OneWay}"
+                                              MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                              Padding="{StaticResource AmugramMobileListRowPadding}"
+                                              Margin="4,2">
+                            <Button.Flyout>
+                                <TimePickerFlyout x:Name="ToPicker" Time="{x:Bind ViewModel.To, Mode=TwoWay}" TimePicked="UpdateTheme_Picked"/>
+                            </Button.Flyout>
+                        </controls:BadgeButton>
+                    </StackPanel>
+
+                    <StackPanel Margin="0,2"
+                                Visibility="{x:Bind ViewModel.IsLocationBased, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <controls:BadgeButton Content="{CustomResource AutoNightUpdateLocation}"
+                                              AutomationProperties.Name="{CustomResource AutoNightUpdateLocation}"
+                                              AutomationProperties.ItemStatus="{x:Bind ViewModel.Town, Mode=OneWay}"
+                                              Command="{x:Bind ViewModel.UpdateLocationCommand}"
+                                              Badge="{x:Bind ViewModel.Town, Mode=OneWay}"
+                                              MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                              Padding="{StaticResource AmugramMobileListRowPadding}"
+                                              Margin="4,2"/>
+                    </StackPanel>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    Header="{CustomResource AutoNightBrightness}"
+                    AutomationProperties.Name="{CustomResource AutoNightBrightness}"
+                    Footer="{x:Bind ConvertBrightness(ViewModel.ThresholdPercent), Mode=OneWay}"
+                    Visibility="{x:Bind ConvertModeVisibility(ViewModel.Mode, settings:NightMode.Automatic), Mode=OneWay}"
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}">
+                    <Grid Margin="8,4,8,0"
+                          MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                          AutomationProperties.Name="{CustomResource AutoNightBrightness}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="44"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="44"/>
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xEC8A;"
+                                  FontSize="18"
+                                  Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  IsHitTestVisible="False"
+                                  AutomationProperties.AccessibilityView="Raw"/>
+                        <FontIcon Glyph="&#xE706;"
+                                  FontSize="18"
+                                  Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Grid.Column="2"
+                                  IsHitTestVisible="False"
+                                  AutomationProperties.AccessibilityView="Raw"/>
+
+                        <Slider Background="Transparent"
+                                Foreground="{StaticResource AmugramMobileAccentBrush}"
+                                MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                                Minimum="0"
+                                Maximum="100"
+                                StepFrequency="1"
+                                Value="{x:Bind ViewModel.ThresholdPercent, Mode=TwoWay}"
+                                AutomationProperties.Name="{CustomResource AutoNightBrightness}"
+                                Grid.Column="1"/>
+                    </Grid>
+
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
+                </controls:HeaderedControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</local:HostedPage>

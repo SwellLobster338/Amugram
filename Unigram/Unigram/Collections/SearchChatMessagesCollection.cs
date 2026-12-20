@@ -1,0 +1,70 @@
+﻿using System;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Telegram.Td.Api;
+using Unigram.Services;
+using Windows.Foundation;
+using Windows.UI.Xaml.Data;
+
+namespace Unigram.Collections
+{
+    public class SearchChatMessagesCollection : MvxObservableCollection<Message>, ISupportIncrementalLoading
+    {
+        private readonly IProtoService _protoService;
+
+        private readonly long _chatId;
+        private readonly long _threadId;
+        private readonly bool _isForumTopic;
+        private readonly string _query;
+        private readonly MessageSender _sender;
+        private readonly long _fromMessageId;
+
+        private readonly SearchMessagesFilter _filter;
+
+        public SearchChatMessagesCollection(IProtoService protoService, long chatId, long threadId, string query, MessageSender sender, long fromMessageId, SearchMessagesFilter filter, bool isForumTopic = false)
+        {
+            _protoService = protoService;
+
+            _chatId = chatId;
+            _threadId = threadId;
+            _isForumTopic = isForumTopic;
+            _query = query;
+            _sender = sender;
+            _fromMessageId = fromMessageId;
+            _filter = filter;
+        }
+
+
+
+        public int TotalCount { get; private set; }
+
+        public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count)
+        {
+            return AsyncInfo.Run(async token =>
+            {
+                var fromMessageId = _fromMessageId;
+                var offset = -49;
+
+                var last = this.LastOrDefault();
+                if (last != null)
+                {
+                    fromMessageId = last.Id;
+                    offset = 0;
+                }
+
+                var response = await _protoService.SendAsync(Unigram.Common.TdExtensions.CreateLegacySearchChatMessages(_chatId, _query, _sender, fromMessageId, offset, (int)count, _filter, _threadId, _isForumTopic));
+                if (response is Messages messages)
+                {
+                    TotalCount = messages.TotalCount;
+                    AddRange(messages.MessagesValue);
+
+                    return new LoadMoreItemsResult { Count = (uint)messages.MessagesValue.Count };
+                }
+
+                return new LoadMoreItemsResult { Count = 0 };
+            });
+        }
+
+        public bool HasMoreItems => throw new NotImplementedException();
+    }
+}

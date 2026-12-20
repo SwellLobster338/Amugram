@@ -1,0 +1,9 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- Direct project builds do not receive SolutionDir from a solution. -->
+    <SolutionDir Condition="'$(SolutionDir)' == '' or '$(SolutionDir)' == '*Undefined*'">$(MSBuildThisFileDirectory)</SolutionDir>
+    <!-- Sandboxed build tools may redirect LocalAppData while the per-user
+         TDLib Extension SDK remains installed in the user's real profile. -->
+    <SDKReferenceDirectoryRoot Condition="'$(SDKReferenceDirectoryRoot)' == '' and Exists('$(USERPROFILE)\AppData\Local\Microsoft SDKs\UAP\v0.8.0.0\ExtensionSDKs\Telegram.Td.UWP\1.0\SDKManifest.xml')">$(USERPROFILE)\AppData\Local\Microsoft SDKs;$(MSBuildProgramFiles32)\Microsoft SDKs</SDKReferenceDirectoryRoot>
+  </PropertyGroup>
+</Project>

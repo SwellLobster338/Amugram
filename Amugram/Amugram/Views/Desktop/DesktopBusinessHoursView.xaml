@@ -1,0 +1,29 @@
+<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0.
+     BusinessHoursPage, Unigram 2738a528. Mobile hosting and animation adapters. -->
+<UserControl x:Class="Amugram.Views.Desktop.DesktopBusinessHoursView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls">
+ <Grid Background="{ThemeResource AppBackgroundBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+  <Button x:Name="Done" Content="{CustomResource Desktop.Done}" Click="Done_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Margin="12,8" IsEnabled="False"/>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
+   <StackPanel MaxWidth="1048" Padding="0,0,0,32">
+    <controls:LottieView x:Name="Animation" Source="ms-appx:///Assets/Animations/DesktopBusinessHours.tgs"
+     AutoPlay="True" IsCachingEnabled="False" IsLoopingEnabled="False" Width="140" Height="140" Margin="0,16,0,0"/>
+    <TextBlock Text="{CustomResource Desktop.BusinessHours}" FontSize="24" TextAlignment="Center"/>
+    <TextBlock x:Name="Info" TextWrapping="Wrap" TextAlignment="Center" Margin="12,-16,12,0" MaxWidth="480"/>
+    <controls:DesktopHeaderedControl>
+     <controls:DesktopSettingsCheckBox x:Name="Enabled" Click="Enabled_Click" Content="{CustomResource Desktop.BusinessHoursShow}" HorizontalAlignment="Stretch" />
+    </controls:DesktopHeaderedControl>
+    <StackPanel x:Name="Details" Visibility="Collapsed">
+     <controls:DesktopHeaderedControl x:Name="Days" Header="{CustomResource Desktop.BusinessHours}"/>
+     <controls:DesktopHeaderedControl>
+      <ComboBox x:Name="Zone" Header="{CustomResource Desktop.BusinessHoursTimezone}" DisplayMemberPath="Name"
+       SelectionChanged="Zone_SelectionChanged" HorizontalAlignment="Stretch" Margin="12"/>
+     </controls:DesktopHeaderedControl>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+ </Grid>
+</UserControl>

@@ -1,0 +1,323 @@
+﻿<controls:ContentPopup
+    x:Class="Amugram.Views.Popups.CreatePollPopup"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views.Popups"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="TITLE"
+    PrimaryButtonText="Button1"
+    SecondaryButtonText="Button2"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+    SecondaryButtonClick="ContentDialog_SecondaryButtonClick">
+
+    <Grid Background="{ThemeResource PageBackgroundDarkBrush}" Padding="0,4,0,8">
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Hidden"
+            HorizontalScrollMode="Disabled"
+            VerticalScrollBarVisibility="Auto"
+            VerticalScrollMode="Auto"
+            IsTabStop="False">
+            <StackPanel Margin="0,0,0,12">
+                <controls:HeaderedControl Header="{CustomResource Question}" Radius="12" Padding="0,10,0,0" Margin="0,0,0,8">
+                    <TextBox
+                        x:Name="QuestionText"
+                        TextChanged="Question_TextChanged"
+                        PlaceholderText="{CustomResource QuestionHint}"
+                        AcceptsReturn="True"
+                        TextWrapping="Wrap"
+                        MaxLength="255"
+                        MinHeight="84"
+                        VerticalContentAlignment="Top"
+                        AutomationProperties.Name="{CustomResource Question}"
+                        Margin="12,8,12,10"/>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl x:Name="PollDescriptionPanel" Header="{CustomResource Additional.PollDescription}" Radius="12" Padding="0,10,0,0" Margin="0,0,0,8">
+                    <StackPanel>
+                        <controls:FormattedTextBox x:Name="PollDescription"
+                                                   MinHeight="64"
+                                                   VerticalContentAlignment="Top"
+                                                   TextWrapping="Wrap"
+                                                   Margin="12,8,12,8"
+                                                   PlaceholderText="{CustomResource Additional.PollDescription}"/>
+                        <Button
+                            x:Name="PollMediaButton"
+                            Click="BodyMedia_Click"
+                            HorizontalAlignment="Right"
+                            Width="48"
+                            Height="48"
+                            Margin="0,0,8,8"
+                            Padding="3"
+                            AutomationProperties.Name="{x:Bind PollMedia.MediaButtonName, Mode=OneWay}"
+                            AutomationProperties.HelpText="{CustomResource Additional.PollDescription}">
+                            <Grid Width="36" Height="36">
+                                <SymbolIcon Symbol="{x:Bind PollMedia.MediaIcon, Mode=OneWay}"
+                                            Visibility="{x:Bind PollMedia.MediaIconVisibility, Mode=OneWay}"/>
+                                <Image Source="{x:Bind PollMedia.MediaPreview, Mode=OneWay}"
+                                       Stretch="UniformToFill"
+                                       Visibility="{x:Bind PollMedia.MediaPreviewVisibility, Mode=OneWay}"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl x:Name="OptionsPanel" Header="{CustomResource PollOptions}" Radius="12" Padding="0,10,0,4" Margin="0,0,0,8">
+                    <ItemsControl x:Name="Presenter" ItemsSource="{x:Bind Items}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:PollOptionViewModel">
+                                <Grid Margin="10,7,10,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.Resources>
+                                        <Style x:Name="DeleteButtonStyle" TargetType="Button">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid x:Name="ButtonLayoutGrid"
+                                                              BorderBrush="{ThemeResource TextControlButtonBorderBrush}"
+                                                              BorderThickness="{TemplateBinding BorderThickness}"
+                                                              Background="{ThemeResource TextControlButtonBackground}">
+                                                            <VisualStateManager.VisualStateGroups>
+                                                                <VisualStateGroup x:Name="CommonStates">
+                                                                    <VisualState x:Name="Normal" />
+                                                                    <VisualState x:Name="PointerOver">
+                                                                        <Storyboard>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ButtonLayoutGrid" Storyboard.TargetProperty="Background">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonBackgroundPointerOver}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ButtonLayoutGrid" Storyboard.TargetProperty="BorderBrush">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonBorderBrushPointerOver}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="GlyphElement" Storyboard.TargetProperty="Foreground">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonForegroundPointerOver}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </VisualState>
+                                                                    <VisualState x:Name="Pressed">
+                                                                        <Storyboard>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ButtonLayoutGrid" Storyboard.TargetProperty="Background">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonBackgroundPressed}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ButtonLayoutGrid" Storyboard.TargetProperty="BorderBrush">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonBorderBrushPressed}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="GlyphElement" Storyboard.TargetProperty="Foreground">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlButtonForegroundPressed}" />
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </VisualState>
+                                                                    <VisualState x:Name="Disabled">
+                                                                        <Storyboard>
+                                                                            <DoubleAnimation Storyboard.TargetName="ButtonLayoutGrid"
+                                                                                             Storyboard.TargetProperty="Opacity"
+                                                                                             To="0"
+                                                                                             Duration="0" />
+                                                                        </Storyboard>
+                                                                    </VisualState>
+                                                                </VisualStateGroup>
+                                                            </VisualStateManager.VisualStateGroups>
+                                                            <TextBlock x:Name="GlyphElement"
+                                                                       Foreground="{ThemeResource TextControlButtonForeground}"
+                                                                       VerticalAlignment="Center"
+                                                                       HorizontalAlignment="Center"
+                                                                       FontStyle="Normal"
+                                                                       FontSize="12"
+                                                                       Text="&#xE10A;"
+                                                                       FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                                       AutomationProperties.AccessibilityView="Raw" />
+                                                        </Grid>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </Grid.Resources>
+                                    <CheckBox
+                                        IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                                        Visibility="{x:Bind IsQuiz, Mode=OneWay}"
+                                        Checked="Option_Checked"
+                                        Unchecked="Option_Unchecked"
+                                        MinWidth="48"
+                                        MinHeight="48"
+                                        AutomationProperties.Name="{CustomResource AccDescrQuizCorrectAnswer}"/>
+
+                                    <TextBox
+                                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        PlaceholderText="{CustomResource OptionHint}"
+                                        MaxLength="100"
+                                        MinHeight="64"
+                                        TextWrapping="Wrap"
+                                        VerticalContentAlignment="Center"
+                                        Loaded="Option_Loaded"
+                                        KeyDown="Option_KeyDown"
+                                        TextChanged="Question_TextChanged"
+                                        Padding="10,6,96,6"
+                                        Grid.Column="1"
+                                        Grid.ColumnSpan="3"/>
+
+                                    <Button
+                                        Click="OptionMedia_Click"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Width="44"
+                                        Height="44"
+                                        Padding="3"
+                                        Grid.Column="2"
+                                        AutomationProperties.Name="{x:Bind MediaButtonName, Mode=OneWay}">
+                                        <Grid Width="32" Height="32">
+                                            <SymbolIcon Symbol="{x:Bind MediaIcon, Mode=OneWay}"
+                                                        Visibility="{x:Bind MediaIconVisibility, Mode=OneWay}"/>
+                                            <Image Source="{x:Bind MediaPreview, Mode=OneWay}"
+                                                   Stretch="UniformToFill"
+                                                   Visibility="{x:Bind MediaPreviewVisibility, Mode=OneWay}"/>
+                                        </Grid>
+                                    </Button>
+
+                                    <Button
+                                        Style="{StaticResource DeleteButtonStyle}"
+                                        Command="{x:Bind RemoveCommand}"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center"
+                                        Width="44"
+                                        Height="44"
+                                        Grid.Column="3"
+                                        AutomationProperties.Name="{CustomResource Delete}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <controls:BadgeButton
+                        x:Name="Add"
+                        Content="{CustomResource AddAnOption}"
+                        Click="Add_Click"
+                        HorizontalAlignment="Stretch"
+                        MinHeight="48"
+                        Margin="10,8,10,4"/>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl x:Name="Settings" Footer="{CustomResource QuizInfo}" Radius="12" Padding="0,8,0,0" Margin="0,0,0,8">
+                    <ToggleSwitch
+                        x:Name="Anonymous"
+                        Header="{CustomResource PollAnonymous}"
+                        Style="{StaticResource CheckButtonStyle}"
+                        MinHeight="56"/>
+                    <ToggleSwitch
+                        x:Name="MembersOnly"
+                        Header="{CustomResource Additional.PollMembersOnly}"
+                        Style="{StaticResource CheckButtonStyle}"
+                        MinHeight="56"/>
+                    <StackPanel x:Name="CountryRestrictionPanel" Visibility="Collapsed" Margin="0,0,0,4">
+                        <ToggleSwitch
+                            x:Name="RestrictPollCountries"
+                            Style="{StaticResource CheckButtonStyle}"
+                            MinHeight="56"
+                            Toggled="RestrictPollCountries_Toggled"/>
+                        <Button
+                            x:Name="PollCountryPickerButton"
+                            Click="PollCountryPicker_Click"
+                            HorizontalAlignment="Stretch"
+                            MinHeight="48"
+                            Margin="12,0"
+                            Visibility="Collapsed"/>
+                        <Border x:Name="PollCountryPicker" Visibility="Collapsed" Margin="12,4,12,8">
+                            <StackPanel>
+                                <TextBox
+                                    x:Name="PollCountrySearch"
+                                    MinHeight="48"
+                                    PlaceholderText=""
+                                    TextChanged="PollCountrySearch_TextChanged"/>
+                                <ListView
+                                    x:Name="PollCountryList"
+                                    MaxHeight="240"
+                                    MinHeight="72"
+                                    IsItemClickEnabled="False"
+                                    SelectionMode="None"
+                                    ScrollViewer.VerticalScrollMode="Auto"
+                                    ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="local:PollCountryOption">
+                                            <CheckBox
+                                                Content="{x:Bind DisplayName}"
+                                                IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                                Tag="{x:Bind Code}"
+                                                MinHeight="48"
+                                                Checked="PollCountry_Checked"
+                                                Unchecked="PollCountry_Unchecked"
+                                                AutomationProperties.Name="{x:Bind DisplayName}"/>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <TextBlock x:Name="PollCountrySelectionStatus" TextWrapping="Wrap" Margin="4,4,4,0" AutomationProperties.LiveSetting="Polite"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <Border Height="1" Margin="12,4" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}" IsHitTestVisible="False"/>
+                    <ToggleSwitch
+                        x:Name="Multiple"
+                        Header="{CustomResource PollMultiple}"
+                        Style="{StaticResource CheckButtonStyle}"
+                        MinHeight="56"
+                        Toggled="Multiple_Toggled"/>
+                    <ToggleSwitch
+                        x:Name="Quiz"
+                        Header="{CustomResource PollQuiz}"
+                        Style="{StaticResource CheckButtonStyle}"
+                        MinHeight="56"
+                        Toggled="Quiz_Toggled"/>
+                    <Border Height="1" Margin="12,4" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}" IsHitTestVisible="False"/>
+                    <ToggleSwitch x:Name="Revoting" IsOn="True" Header="{CustomResource Additional.PollAllowRevoting}" Style="{StaticResource CheckButtonStyle}" MinHeight="56"/>
+                    <ToggleSwitch x:Name="AddingOptions" IsOn="True" Header="{CustomResource Additional.PollAllowAddingOptions}" Style="{StaticResource CheckButtonStyle}" MinHeight="56"/>
+                    <ToggleSwitch x:Name="Shuffle" IsOn="True" Header="{CustomResource Additional.PollShuffle}" Style="{StaticResource CheckButtonStyle}" MinHeight="56"/>
+                    <ToggleSwitch x:Name="HideResults" Header="{CustomResource Additional.PollHideResults}" Style="{StaticResource CheckButtonStyle}" MinHeight="56"/>
+                    <ComboBox x:Name="AutoClose" Header="{CustomResource Additional.PollAutoClose}" SelectedIndex="0" HorizontalAlignment="Stretch" MinHeight="56" Margin="12,8">
+                        <ComboBoxItem Content="{CustomResource Additional.PollNoAutoClose}" Tag="0" MinHeight="48"/>
+                        <ComboBoxItem Content="{CustomResource Additional.PollClose5Minutes}" Tag="300" MinHeight="48"/>
+                        <ComboBoxItem Content="{CustomResource Additional.PollClose1Hour}" Tag="3600" MinHeight="48"/>
+                        <ComboBoxItem Content="{CustomResource Additional.PollClose1Day}" Tag="86400" MinHeight="48"/>
+                    </ComboBox>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    x:Name="QuizSettings"
+                    Header="{CustomResource AddAnExplanation}"
+                    Footer="{CustomResource AddAnExplanationInfo}"
+                    Visibility="Collapsed" Radius="12" Padding="0,10,0,0" Margin="0,0,0,8">
+                    <StackPanel>
+                        <controls:FormattedTextBox
+                            x:Name="QuizExplanation"
+                            PlaceholderText="{CustomResource AddAnExplanation}"
+                            MinHeight="64"
+                            VerticalContentAlignment="Top"
+                            TextWrapping="Wrap"
+                            Margin="12,8,12,8"/>
+                        <Button
+                            x:Name="ExplanationMediaButton"
+                            Click="BodyMedia_Click"
+                            HorizontalAlignment="Right"
+                            Width="48"
+                            Height="48"
+                            Margin="0,0,8,8"
+                            Padding="3"
+                            AutomationProperties.Name="{x:Bind ExplanationMedia.MediaButtonName, Mode=OneWay}"
+                            AutomationProperties.HelpText="{CustomResource AddAnExplanation}">
+                            <Grid Width="36" Height="36">
+                                <SymbolIcon Symbol="{x:Bind ExplanationMedia.MediaIcon, Mode=OneWay}"
+                                            Visibility="{x:Bind ExplanationMedia.MediaIconVisibility, Mode=OneWay}"/>
+                                <Image Source="{x:Bind ExplanationMedia.MediaPreview, Mode=OneWay}"
+                                       Stretch="UniformToFill"
+                                       Visibility="{x:Bind ExplanationMedia.MediaPreviewVisibility, Mode=OneWay}"/>
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </controls:HeaderedControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</controls:ContentPopup>

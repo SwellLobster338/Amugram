@@ -1,0 +1,260 @@
+<!-- Unigram 2738a528, GPL-3.0; retained Mobile camera/call preferences. -->
+<local:HostedPage
+    x:Class="Amugram.Views.Settings.SettingsDataAndStoragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:settings="using:Amugram.Services.Settings"
+    xmlns:common="using:Amugram.Common"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:HostedPage.Resources>
+        <ResourceDictionary>
+            <StaticResource x:Key="ApplicationPageBackgroundThemeBrush" ResourceKey="AmugramMobileSurfaceBrush" />
+        </ResourceDictionary>
+    </local:HostedPage.Resources>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource Desktop.DataSettings}" />
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled">
+            <StackPanel Margin="8,8,8,32">
+                <TextBlock Text="{CustomResource Desktop.DataUsage}"
+                           Style="{StaticResource AmugramMobileSectionTextStyle}"
+                           Margin="12,8,12,8" />
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <controls:DesktopSettingsButton
+                            Content="{CustomResource Desktop.StorageUsage}"
+                            Badge="{x:Bind ViewModel.StorageUsage, Mode=OneWay}"
+                            Glyph="&#xEB05;"
+                            Click="Storage_Click"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="56,0,12,0" />
+                        <controls:DesktopSettingsButton
+                            Content="{CustomResource Desktop.NetworkUsage}"
+                            Badge="{x:Bind ViewModel.NetworkUsage, Mode=OneWay}"
+                            Glyph="&#xE91F;"
+                            Click="Stats_Click"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="{CustomResource AutomaticMediaDownload}"
+                           Style="{StaticResource AmugramMobileSectionTextStyle}"
+                           Margin="12,0,12,8" />
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,4">
+                    <StackPanel>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.AutoDownloadEnabled, Mode=TwoWay}"
+                                      Header="{CustomResource AutoDownloadMedia}"
+                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                      FontSize="{StaticResource AmugramMobileTypeBody}"
+                                      Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                      Margin="12,0"
+                                      Style="{StaticResource CheckButtonStyle}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0" />
+                        <controls:DesktopSettingsButton
+                            Description="{x:Bind ConvertAutoDownload(settings:AutoDownloadType.Photos, ViewModel.AutoDownload.Photos, 0), Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.AutoDownloadEnabled, Mode=OneWay}"
+                            Content="{CustomResource AutoDownloadPhotos}"
+                            Glyph="&#xEB9F;"
+                            Command="{x:Bind ViewModel.AutoDownloadCommand}"
+                            CommandParameter="{x:Bind settings:AutoDownloadType.Photos}"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="56,0,12,0" />
+                        <controls:DesktopSettingsButton
+                            Description="{x:Bind ConvertAutoDownload(settings:AutoDownloadType.Videos, ViewModel.AutoDownload.Videos, ViewModel.AutoDownload.MaximumVideoSize), Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.AutoDownloadEnabled, Mode=OneWay}"
+                            Content="{CustomResource AutoDownloadVideos}"
+                            Glyph="&#xE714;"
+                            Command="{x:Bind ViewModel.AutoDownloadCommand}"
+                            CommandParameter="{x:Bind settings:AutoDownloadType.Videos}"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="56,0,12,0" />
+                        <controls:DesktopSettingsButton
+                            Description="{x:Bind ConvertAutoDownload(settings:AutoDownloadType.Documents, ViewModel.AutoDownload.Documents, ViewModel.AutoDownload.MaximumDocumentSize), Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.AutoDownloadEnabled, Mode=OneWay}"
+                            Content="{CustomResource AutoDownloadFiles}"
+                            Glyph="&#xE7C3;"
+                            Command="{x:Bind ViewModel.AutoDownloadCommand}"
+                            CommandParameter="{x:Bind settings:AutoDownloadType.Documents}"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="56,0,12,0" />
+                        <controls:DesktopSettingsButton
+                            Description="{x:Bind ConvertAutoDownload(settings:AutoDownloadType.VoiceMessages, ViewModel.AutoDownload.VoiceMessages, 0), Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.AutoDownloadEnabled, Mode=OneWay}"
+                            Content="{CustomResource AudioAutodownload}"
+                            Glyph="&#xE720;"
+                            Command="{x:Bind ViewModel.AutoDownloadCommand}"
+                            CommandParameter="{x:Bind settings:AutoDownloadType.VoiceMessages}"
+                            IsChevronVisible="True"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                        <controls:DesktopSettingsButton
+                            x:Name="ResetAutoDownload"
+                            Visibility="{x:Bind ConvertResetAutoDownload(ViewModel.AutoDownloadDefault), Mode=OneWay}"
+                            Command="{x:Bind ViewModel.ResetAutoDownloadCommand}"
+                            Content="{CustomResource ResetAutomaticMediaDownload}"
+                            Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                            Glyph="&#xEA09;"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            FontSize="{StaticResource AmugramMobileTypeBody}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock common:TextBlockHelper.Markdown="{CustomResource AutoDownloadAudioInfo}"
+                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                           TextWrapping="Wrap"
+                           TextTrimming="None"
+                           Margin="12,4,12,16" />
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,4">
+                    <controls:DesktopSettingsButton
+                        Content="{CustomResource Desktop.DownloadPath}"
+                        Badge="{x:Bind ConvertFilesDirectory(ViewModel.FilesDirectory), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.DownloadLocationCommand}"
+                        IsChevronVisible="True"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                </Border>
+                <TextBlock common:TextBlockHelper.Markdown="{CustomResource Desktop.TemporaryFolderHint}"
+                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                           TextWrapping="Wrap"
+                           TextTrimming="None"
+                           Margin="12,4,12,16" />
+
+                <TextBlock Text="{CustomResource Desktop.Streaming}"
+                           Style="{StaticResource AmugramMobileSectionTextStyle}"
+                           Margin="12,0,12,8" />
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,4">
+                    <StackPanel>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.IsStreamingEnabled, Mode=TwoWay}"
+                                      Header="{CustomResource Desktop.EnableStreaming}"
+                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                      FontSize="{StaticResource AmugramMobileTypeBody}"
+                                      Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                      Margin="12,0"
+                                      Style="{StaticResource CheckButtonStyle}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock common:TextBlockHelper.Markdown="{CustomResource Desktop.EnableAllStreamingInfo}"
+                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                           TextWrapping="Wrap"
+                           TextTrimming="None"
+                           Margin="12,4,12,16" />
+
+                <TextBlock Text="{CustomResource AutoplayMedia}"
+                           Style="{StaticResource AmugramMobileSectionTextStyle}"
+                           Margin="12,0,12,8" />
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.IsAutoPlayAnimationsEnabled, Mode=TwoWay}"
+                                      Header="{CustomResource AutoplayGifs}"
+                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                      FontSize="{StaticResource AmugramMobileTypeBody}"
+                                      Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                      Margin="12,0"
+                                      Style="{StaticResource CheckButtonStyle}" />
+                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0" />
+                        <ToggleSwitch IsOn="{x:Bind ViewModel.IsAutoPlayVideosEnabled, Mode=TwoWay}"
+                                      Header="{CustomResource AutoplayVideo}"
+                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                      FontSize="{StaticResource AmugramMobileTypeBody}"
+                                      Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                      Margin="12,0"
+                                      Style="{StaticResource CheckButtonStyle}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock common:TextBlockHelper.Markdown="{CustomResource AutoplayVideoInfo}"
+                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                           TextWrapping="Wrap"
+                           TextTrimming="None"
+                           Margin="12,0,12,16" />
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <controls:DesktopSettingsButton
+                        Content="{CustomResource Desktop.VoipUseLessData}"
+                        Badge="{x:Bind ConvertUseLessData(ViewModel.UseLessData), Mode=OneWay}"
+                        Command="{x:Bind ViewModel.UseLessDataCommand}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                </Border>
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.CreateAndSaveGifThumbnails, Mode=TwoWay}"
+                                  Header="{CustomResource Additional.SettingsThumbnailsGif}"
+                                  MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                  FontSize="{StaticResource AmugramMobileTypeBody}"
+                                  Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                  Margin="12,0"
+                                  Style="{StaticResource CheckButtonStyle}" />
+                </Border>
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.SaveCameraMediaInGallery, Mode=TwoWay}"
+                                  Header="{CustomResource SaveToGallery}"
+                                  MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                  FontSize="{StaticResource AmugramMobileTypeBody}"
+                                  Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                  Margin="12,0"
+                                  Style="{StaticResource CheckButtonStyle}" />
+                </Border>
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Margin="0,0,0,16">
+                    <controls:DesktopSettingsButton
+                        Content="{CustomResource Desktop.ProxySettings}"
+                        Click="Proxy_Click"
+                        Glyph="&#xEA1A;"
+                        IsChevronVisible="True"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
+                </Border>
+
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}">
+                    <controls:DesktopSettingsButton
+                        Content="{CustomResource Desktop.PrivacyDeleteCloudDrafts}"
+                        Command="{x:Bind ViewModel.ClearDraftsCommand}"
+                        Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                        Glyph="&#xE74D;"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</local:HostedPage>

@@ -1,0 +1,53 @@
+<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0.
+     BusinessGreetPage and BusinessAwayPage, Unigram 2738a528.
+     Shared Mobile adapter for the identical recipients/reply sections. -->
+<UserControl x:Class="Amugram.Views.Desktop.DesktopBusinessMessagesView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls">
+ <Grid Background="{ThemeResource AppBackgroundBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+  <Button x:Name="Done" Content="{CustomResource Desktop.Done}" Click="Done_Click" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Margin="12,8" IsEnabled="False"/>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
+   <StackPanel MaxWidth="1048" Padding="0,0,0,32">
+    <controls:LottieView x:Name="Animation" AutoPlay="True" IsCachingEnabled="False" IsLoopingEnabled="False" Width="140" Height="140" Margin="0,16,0,0"/>
+    <TextBlock x:Name="Header" FontSize="24" TextAlignment="Center"/>
+    <TextBlock x:Name="Info" TextWrapping="Wrap" TextAlignment="Center" Margin="12,-16,12,0" MaxWidth="480"/>
+    <controls:DesktopHeaderedControl><controls:DesktopSettingsCheckBox x:Name="Enabled" Click="Option_Click" HorizontalAlignment="Stretch" /></controls:DesktopHeaderedControl>
+    <StackPanel x:Name="Details" Visibility="Collapsed">
+     <controls:DesktopHeaderedControl>
+      <controls:DesktopSettingsButton x:Name="Reply" Click="Reply_Click" Glyph="&#xEA08;" IsChevronVisible="True"/>
+     </controls:DesktopHeaderedControl>
+     <controls:DesktopHeaderedControl x:Name="ScheduleRoot" Header="{CustomResource Desktop.BusinessAwaySchedule}" Visibility="Collapsed">
+      <controls:DesktopSettingsRadioButton x:Name="Always" Content="{CustomResource Desktop.BusinessAwayScheduleAlways}" GroupName="AwaySchedule" Click="Option_Click" />
+      <controls:DesktopSettingsRadioButton x:Name="Outside" Content="{CustomResource Desktop.BusinessAwayScheduleOutsideHours}" GroupName="AwaySchedule" Click="Option_Click" />
+      <controls:DesktopSettingsRadioButton x:Name="Custom" Content="{CustomResource Desktop.BusinessAwayScheduleCustom}" GroupName="AwaySchedule" Click="Option_Click" />
+     </controls:DesktopHeaderedControl>
+     <controls:DesktopHeaderedControl x:Name="CustomRoot" Header="{CustomResource Desktop.BusinessAwaySchedule}" Visibility="Collapsed">
+      <controls:DesktopSettingsButton x:Name="Start" Click="Start_Click" Content="{CustomResource Desktop.BusinessAwayScheduleCustomStart}"/>
+      <controls:DesktopSettingsButton x:Name="End" Click="End_Click" Content="{CustomResource Desktop.BusinessAwayScheduleCustomEnd}"/>
+     </controls:DesktopHeaderedControl>
+     <controls:DesktopHeaderedControl x:Name="OfflineRoot" Footer="{CustomResource Desktop.BusinessAwayOnlyOfflineInfo}" Visibility="Collapsed">
+      <controls:DesktopSettingsCheckBox x:Name="Offline" Content="{CustomResource Desktop.BusinessAwayOnlyOffline}" Click="Option_Click" />
+     </controls:DesktopHeaderedControl>
+     <controls:DesktopHeaderedControl Header="{CustomResource Desktop.BusinessRecipients}">
+      <controls:DesktopSettingsRadioButton x:Name="Exclude" Content="{CustomResource Desktop.BusinessChatsAllPrivateExcept}" GroupName="BusinessRecipients" Click="Option_Click" />
+      <controls:DesktopSettingsRadioButton x:Name="Include" Content="{CustomResource Desktop.BusinessChatsOnlySelected}" GroupName="BusinessRecipients" Click="Option_Click" />
+     </controls:DesktopHeaderedControl>
+     <controls:DesktopHeaderedControl x:Name="RecipientRoot">
+      <controls:DesktopSettingsButton x:Name="AddRecipients" Click="Recipients_Click" Glyph="&#xEA08;"/>
+      <StackPanel x:Name="Recipients"/>
+     </controls:DesktopHeaderedControl>
+     <TextBlock x:Name="RecipientsInfo" TextWrapping="Wrap" FontSize="12" Margin="24,-12,24,0"/>
+     <controls:DesktopHeaderedControl x:Name="PeriodRoot" Header="{CustomResource Desktop.BusinessGreetPeriod}" Footer="{CustomResource Desktop.BusinessGreetPeriodInfo}">
+      <Grid Background="{ThemeResource AppContentBackgroundBrush}" Padding="12,6,12,6">
+       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <Grid x:Name="PeriodTicks"/>
+       <Slider x:Name="Period" ValueChanged="Period_Changed" Maximum="3" Minimum="0" SmallChange="1" LargeChange="1" StepFrequency="1" TickFrequency="1" TickPlacement="Outside" IsThumbToolTipEnabled="False" Grid.Row="1"/>
+      </Grid>
+     </controls:DesktopHeaderedControl>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+ </Grid>
+</UserControl>

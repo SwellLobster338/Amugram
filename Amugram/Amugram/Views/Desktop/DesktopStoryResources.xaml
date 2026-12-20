@@ -1,0 +1,51 @@
+﻿<!-- Copyright Fela Ameghino 2015-2026. StoryCell.xaml, Unigram 2738a528; GPL-3.0. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:Amugram.Controls">
+<DataTemplate x:Key="DesktopStoryCell">    <controls:AspectView x:Name="LayoutRoot"
+                         Background="{ThemeResource AppContentBackgroundBrush}">
+        <Border>
+            <Border.Background>
+                <ImageBrush x:Name="ThumbnailTexture"
+                            Stretch="UniformToFill"
+                            AlignmentX="Center"
+                            AlignmentY="Center" />
+            </Border.Background>
+        </Border>
+        <Border>
+            <Border.Background>
+                <ImageBrush x:Name="Texture" ImageSource="{Binding Preview}"
+                            Stretch="UniformToFill"
+                            AlignmentX="Center"
+                            AlignmentY="Center" />
+            </Border.Background>
+        </Border>
+
+        <Border x:Name="Shadow"
+                Width="24"
+                Height="24"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top" />
+
+        <TextBlock x:Name="Glyph" Text="{Binding Icon}"
+                   FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram"
+                   FontSize="16"
+                   HorizontalAlignment="Right"
+                   VerticalAlignment="Top"
+                   Foreground="#FFFFFF"
+                   Margin="4" />
+
+        <Border x:Name="Overlay" Visibility="{Binding BadgeVisibility}"
+                Background="{ThemeResource MessageOverlayBackgroundBrush}"
+                CornerRadius="{ThemeResource MessageOverlayCornerRadius}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Padding="6,1,6,3"
+                Margin="4">
+            <TextBlock x:Name="Subtitle" Text="{Binding Badge}"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="White"
+                       TextAlignment="Right"
+                       TextWrapping="NoWrap"
+                       Typography.NumeralAlignment="Tabular" />
+        </Border>
+    </controls:AspectView>
+</DataTemplate></ResourceDictionary>

@@ -1,0 +1,29 @@
+﻿import "Telegram.Native.Calls.idl";
+import "VoipVideoOutputSinkArm.idl";
+
+namespace Telegram.Native.Calls
+{
+    [default_interface]
+    unsealed runtimeclass VoipCaptureBase
+    {
+        void SetState(VoipVideoState state);
+        void Stop();
+
+        event Windows.Foundation.TypedEventHandler<VoipCaptureBase, IInspectable> FatalErrorOccurred;
+    }
+
+    [default_interface]
+    runtimeclass VoipVideoCapture : VoipCaptureBase
+    {
+        VoipVideoCapture(String id);
+
+        void SwitchToDevice(String deviceId);
+        void SetPreferredAspectRatio(Single aspectRatio);
+        void SetRotation(Int32 degrees);
+        void SetOutput(VoipVideoOutputSink sink);
+        Boolean FocusAt(Single normalizedX, Single normalizedY);
+        Int32 CapturedFrameCount{ get; };
+        Int32 CapturedWidth{ get; };
+        Int32 CapturedHeight{ get; };
+    }
+}

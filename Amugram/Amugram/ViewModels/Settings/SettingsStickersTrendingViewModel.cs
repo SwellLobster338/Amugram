@@ -1,0 +1,39 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Telegram.Td.Api;
+using Amugram.Collections;
+using Amugram.Services;
+using Windows.UI.Xaml.Navigation;
+
+namespace Amugram.ViewModels.Settings
+{
+    public class SettingsStickersTrendingViewModel : TLViewModelBase, IHandle<UpdateTrendingStickerSets>
+    {
+        public SettingsStickersTrendingViewModel(IProtoService protoService, ICacheService cacheService, ISettingsService settingsService, IEventAggregator aggregator)
+            : base(protoService, cacheService, settingsService, aggregator)
+        {
+            Items = new MvxObservableCollection<StickerSetInfo>();
+            Aggregator.Subscribe(this);
+        }
+
+        public override Task OnNavigatedToAsync(object parameter, NavigationMode mode, IDictionary<string, object> state)
+        {
+            ProtoService.Send(new GetTrendingStickerSets(new StickerTypeRegular(), 0, 24), result =>
+            {
+                if (result is TrendingStickerSets stickerSets)
+                {
+                    BeginOnUIThread(() => Items.ReplaceWith(stickerSets.Sets));
+                }
+            });
+
+            return Task.CompletedTask;
+        }
+
+        public void Handle(UpdateTrendingStickerSets e)
+        {
+            //ProcessStickerSets();
+        }
+
+        public MvxObservableCollection<StickerSetInfo> Items { get; private set; }
+    }
+}

@@ -1,0 +1,203 @@
+<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0. BusinessBotsPage, Unigram 2738a528. -->
+<UserControl x:Class="Amugram.Views.Desktop.DesktopBusinessBotsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls">
+ <Grid Background="{ThemeResource AppBackgroundBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+  <Button x:Name="Done" Click="Done_Click" Content="{CustomResource Desktop.Done}" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Margin="12,8" IsEnabled="False"/>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+   <StackPanel MaxWidth="1048" Padding="0,0,0,32">
+    <controls:LottieView x:Name="Animation" Source="ms-appx:///Assets/Animations/DesktopBusinessBots.tgs" AutoPlay="True" IsCachingEnabled="False" IsLoopingEnabled="False" Width="140" Height="140" Margin="0,16,0,0"/>
+    <TextBlock Text="{CustomResource Desktop.BusinessBots}" FontSize="24" TextAlignment="Center"/>
+    <TextBlock x:Name="Info" TextWrapping="Wrap" TextAlignment="Center" Margin="12,-16,12,0" MaxWidth="480"/>
+    <controls:DesktopHeaderedControl>
+     <AutoSuggestBox x:Name="UsernameField" TextChanged="Username_Changed" PlaceholderText="{CustomResource Desktop.BusinessBotLink}" QueryIcon="Find"/>
+     <controls:DesktopSettingsButton x:Name="SelectedBot" Click="Clear_Click" Badge="×" Visibility="Collapsed"/>
+     <ListView x:Name="Results" IsItemClickEnabled="True" ItemClick="Result_Click" SelectionMode="None" MaxHeight="240">
+      <ListView.ItemTemplate><DataTemplate><TextBlock Text="{Binding Title}" Margin="12" TextWrapping="Wrap"/></DataTemplate></ListView.ItemTemplate>
+     </ListView>
+    </controls:DesktopHeaderedControl>
+    <TextBlock Text="{CustomResource Desktop.BusinessBotLinkInfo}" TextWrapping="Wrap" FontSize="12" Margin="24,-12,24,0"/>
+    <controls:DesktopHeaderedControl Header="{CustomResource Desktop.BusinessBotChats}">
+     <controls:DesktopSettingsRadioButton x:Name="Exclude" Click="RecipientsMode_Click" Content="{CustomResource Desktop.BusinessChatsAllPrivateExcept}" GroupName="BotRecipients" />
+     <controls:DesktopSettingsRadioButton x:Name="Include" Click="RecipientsMode_Click" Content="{CustomResource Desktop.BusinessChatsOnlySelected}" GroupName="BotRecipients" />
+    </controls:DesktopHeaderedControl>
+    <controls:DesktopHeaderedControl x:Name="IncludedRoot" Header="{CustomResource Desktop.BusinessChatsIncluded}">
+     <controls:DesktopSettingsButton Click="AddIncluded_Click" Content="{CustomResource Desktop.BusinessChatsIncludedAdd}" Glyph="&#xEA08;"/>
+     <StackPanel x:Name="Included"/>
+    </controls:DesktopHeaderedControl>
+    <controls:DesktopHeaderedControl Header="{CustomResource Desktop.BusinessChatsExcluded}">
+     <controls:DesktopSettingsButton Click="AddExcluded_Click" Content="{CustomResource Desktop.BusinessChatsExcludedAdd}" Glyph="&#xEA08;"/>
+     <StackPanel x:Name="Excluded"/>
+    </controls:DesktopHeaderedControl>
+    <TextBlock Text="{CustomResource Desktop.BusinessBotChatsInfo}" TextWrapping="Wrap" FontSize="12" Margin="24,-12,24,0"/>
+                    <controls:DesktopHeaderedControl Header="{CustomResource Desktop.BusinessBotPermissions}"
+                                              Footer="{CustomResource Desktop.BusinessBotPermissionsInfo}">
+                        <controls:DesktopSettingsExpander>
+                            <controls:DesktopSettingsExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsThreeState="True"
+                                              x:Name="CanManageMessages" Click="Rights_Click"
+                                              Margin="8,-11,0,-12">
+                                    </CheckBox>
+                                    <TextBlock Grid.Column="1">
+                                        <Run Text="{CustomResource Desktop.BusinessBotPermissionsMessagesSection}" />
+                                        <Run x:Name="ManageMessagesCount"
+                                             FontWeight="SemiBold" />
+                                    </TextBlock>
+                                </Grid>
+                            </controls:DesktopSettingsExpander.Header>
+                            <StackPanel>
+                                <controls:DesktopSettingsCheckBox IsChecked="True"
+                                          IsEnabled="False"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsMessagesRead}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanReply" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsMessagesReply}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanReadMessages" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsMessagesMarkAsRead}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanDeleteSentMessages" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsMessagesDeleteSent}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanDeleteAllMessages" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsMessagesDeleteReceived}"
+                                          
+                                          Background="Transparent"
+                                           />
+                            </StackPanel>
+                        </controls:DesktopSettingsExpander>
+
+                        <controls:DesktopSettingsExpander>
+                            <controls:DesktopSettingsExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsThreeState="True"
+                                              x:Name="CanManageProfile" Click="Rights_Click"
+                                              Margin="8,-11,0,-12">
+                                    </CheckBox>
+                                    <TextBlock Grid.Column="1">
+                                        <Run Text="{CustomResource Desktop.BusinessBotPermissionsProfileSection}" />
+                                        <Run x:Name="ManageProfileCount"
+                                             FontWeight="SemiBold" />
+                                    </TextBlock>
+                                </Grid>
+                            </controls:DesktopSettingsExpander.Header>
+                            <StackPanel>
+                                <controls:DesktopSettingsCheckBox x:Name="CanEditName" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsProfileName}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanEditBio" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsProfileBio}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanEditProfilePhoto" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsProfilePicture}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanEditUsername" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsProfileUsername}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+                            </StackPanel>
+                        </controls:DesktopSettingsExpander>
+
+                        <controls:DesktopSettingsExpander>
+                            <controls:DesktopSettingsExpander.Header>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsThreeState="True"
+                                              x:Name="CanManageGifts" Click="Rights_Click"
+                                              Margin="8,-11,0,-12">
+                                    </CheckBox>
+                                    <TextBlock Grid.Column="1">
+                                        <Run Text="{CustomResource Desktop.BusinessBotPermissionsGiftsSection}" />
+                                        <Run x:Name="ManageGiftsCount"
+                                             FontWeight="SemiBold" />
+                                    </TextBlock>
+                                </Grid>
+                            </controls:DesktopSettingsExpander.Header>
+                            <StackPanel>
+                                <controls:DesktopSettingsCheckBox x:Name="CanViewGiftsAndStars" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsGiftsView}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanSellGifts" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsGiftsSell}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanChangeGiftSettings" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsGiftsSettings}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanTransferGifts" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsGiftsTransfer}"
+                                          
+                                          Background="Transparent"
+                                          BorderThickness="0,0,0,1"
+                                           />
+
+                                <controls:DesktopSettingsCheckBox x:Name="CanTransferStars" Click="Rights_Click"
+                                          Content="{CustomResource Desktop.BusinessBotPermissionsGiftsTransferStars}"
+                                          
+                                          Background="Transparent"
+                                           />
+                            </StackPanel>
+                        </controls:DesktopSettingsExpander>
+
+                        <controls:DesktopSettingsCheckBox x:Name="CanManageStories" Click="Rights_Click"
+                                  Content="{CustomResource Desktop.BusinessBotPermissionsStories}"
+                                   />
+                    </controls:DesktopHeaderedControl>
+   </StackPanel>
+  </ScrollViewer>
+ </Grid>
+</UserControl>

@@ -1,0 +1,46 @@
+<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0.
+     BusinessLocationPage, Unigram 2738a528. Mobile hosting and map/animation adapters. -->
+<UserControl x:Class="Amugram.Views.Desktop.DesktopBusinessLocationView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls">
+ <Grid Background="{ThemeResource AppBackgroundBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+  <Button x:Name="Done" Content="{CustomResource Desktop.Done}" Click="Done_Click"
+   Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right" Margin="12,8" IsEnabled="False"/>
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto">
+   <StackPanel MaxWidth="1048" Padding="0,0,0,32">
+    <controls:LottieView x:Name="Animation" Source="ms-appx:///Assets/Animations/DesktopBusinessLocation.tgs"
+     AutoPlay="True" IsCachingEnabled="False" IsLoopingEnabled="False" Width="140" Height="140" Margin="0,16,0,0"/>
+    <TextBlock Text="{CustomResource Desktop.BusinessLocation}" FontSize="24" TextAlignment="Center"/>
+    <TextBlock x:Name="Info" TextWrapping="Wrap" TextAlignment="Center" Margin="12,-16,12,0" MaxWidth="480"/>
+    <controls:DesktopHeaderedControl>
+     <TextBox x:Name="Address" TextChanged="Address_TextChanged" FontFamily="{ThemeResource EmojiThemeFontFamily}"
+      MaxLength="96" PlaceholderText="{CustomResource Desktop.BusinessLocationAddress}"
+      TextWrapping="Wrap" AcceptsReturn="True" Padding="12,11,6,12"/>
+    </controls:DesktopHeaderedControl>
+    <controls:DesktopHeaderedControl>
+     <controls:DesktopSettingsCheckBox x:Name="ShowMap" Click="ShowMap_Click" Content="{CustomResource Desktop.BusinessLocationMap}"
+      HorizontalAlignment="Stretch" />
+     <Grid x:Name="MapPanel" Background="{ThemeResource AppContentBackgroundBrush}" Visibility="Collapsed">
+      <Border Width="200" Height="200" CornerRadius="100" Margin="12">
+       <HyperlinkButton Click="ChangeMap_Click" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Ellipse Width="200" Height="200"><Ellipse.Fill><ImageBrush x:Name="Map" Stretch="UniformToFill"/></Ellipse.Fill></Ellipse>
+       </HyperlinkButton>
+      </Border>
+      <Canvas Width="40" Height="47.691" Margin="0,-36,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+       <Path Width="40" Height="47.691" Data="F1M20,47.691C20,47.691 0,33.847 0,20 0,8.955 8.955,0 20,0 31.044,0 40,8.955 40,20 40,33.847 20,47.691 20,47.691"
+        Fill="{ThemeResource TelegramBackgroundAccentBrush}" StrokeThickness="0"/>
+       <Border Height="40" Width="40"><controls:ProfilePicture x:Name="PinPhoto" Width="32" Height="32"
+        IsHitTestVisible="False" Margin="4,3,4,4" VerticalAlignment="Top"/></Border>
+      </Canvas>
+     </Grid>
+    </controls:DesktopHeaderedControl>
+    <controls:DesktopHeaderedControl x:Name="ClearPanel" Visibility="Collapsed">
+     <Button Click="Clear_Click" Content="{CustomResource Desktop.BusinessLocationClear}" Foreground="Red"
+      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12"/>
+    </controls:DesktopHeaderedControl>
+   </StackPanel>
+  </ScrollViewer>
+ </Grid>
+</UserControl>

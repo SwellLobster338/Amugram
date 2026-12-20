@@ -1,0 +1,9 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Keep package auto-versioning outside Amugram.csproj so UI/runtime patches
+       can safely replace the project file without disabling version bumps. -->
+  <Target Name="AmugramAutoPackageVersion"
+          AfterTargets="PreBuildEvent"
+          Condition="'$(MSBuildProjectName)' == 'Amugram' and Exists('$(MSBuildProjectDirectory)\..\AutoVersion.ps1')">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -file &quot;$(MSBuildProjectDirectory)\..\AutoVersion.ps1&quot; -path &quot;$(MSBuildProjectDirectory).&quot;" />
+  </Target>
+</Project>

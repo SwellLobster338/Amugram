@@ -1,0 +1,87 @@
+using System;
+using System.Threading.Tasks;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+
+namespace Amugram.Common
+{
+    /// <summary>
+    /// MessageDialog extension methods
+    /// Source: https://github.com/xyzzer/WinRTXamlToolkit/blob/master/WinRTXamlToolkit/Controls/Extensions/MessageDialogExtensions.cs
+    /// </summary>
+    public static class MessageDialogExtensions
+    {
+        [ThreadStatic]
+        private static TaskCompletionSource<ContentDialog> _currentDialogShowRequest;
+
+        /// <summary>
+        /// Begins an asynchronous operation showing a dialog.
+        /// If another dialog is already shown using
+        /// ShowQueuedAsync or ShowIfPossibleAsync method - it will wait
+        /// for that previous dialog to be dismissed before showing the new one.
+        /// </summary>
+        /// <param name="dialog">The dialog.</param>
+        /// <returns></returns>
+        /// <exception cref="System.InvalidOperationException">This method can only be invoked from UI thread.</exception>
+        public static Task<ContentDialogResult> ShowQueuedAsync(this ContentDialog dialog)
+        {
+            return dialog.ShowQueuedAsync(null);
+        }
+
+        /// <summary>
+        /// Checks whether the dialog is still relevant after waiting for the queue.
+        /// </summary>
+        public static async Task<ContentDialogResult> ShowQueuedAsync(this ContentDialog dialog, Func<bool> canShow)
+        {
+            while (_currentDialogShowRequest != null)
+            {
+                await _currentDialogShowRequest.Task;
+            }
+
+            if (canShow != null && !canShow())
+            {
+                return ContentDialogResult.None;
+            }
+
+            return await ShowTrackedAsync(dialog);
+        }
+
+        /// <summary>
+        /// Begins an asynchronous operation showing a dialog.
+        /// If another dialog is already shown using
+        /// ShowQueuedAsync or ShowIfPossibleAsync method - it will wait
+        /// return immediately and the new dialog won't be displayed.
+        /// </summary>
+        /// <param name="dialog">The dialog.</param>
+        /// <returns></returns>
+        /// <exception cref="System.InvalidOperationException">This method can only be invoked from UI thread.</exception>
+        public static async Task<ContentDialogResult> ShowIfPossibleAsync(this ContentDialog dialog)
+        {
+            if (!Window.Current.Dispatcher.HasThreadAccess)
+            {
+                throw new InvalidOperationException("This method can only be invoked from UI thread.");
+            }
+
+            if (_currentDialogShowRequest != null)
+            {
+                return ContentDialogResult.None;
+            }
+
+            return await ShowTrackedAsync(dialog);
+        }
+
+        private static async Task<ContentDialogResult> ShowTrackedAsync(ContentDialog dialog)
+        {
+            var request = _currentDialogShowRequest = new TaskCompletionSource<ContentDialog>();
+            try
+            {
+                return await dialog.ShowAsync();
+            }
+            finally
+            {
+                _currentDialogShowRequest = null;
+                request.SetResult(dialog);
+            }
+        }
+    }
+}

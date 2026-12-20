@@ -1,0 +1,1045 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    Microsoft ResX Schema
+
+    Version 2.0
+
+    The primary goals of this format is to allow a simple XML format
+    that is mostly human readable. The generation and parsing of the
+    various data types are done through the TypeConverter classes
+    associated with the data types.
+
+    Example:
+
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+
+    There are any number of "resheader" rows that contain simple
+    name/value pairs.
+
+    Each data row contains a name, and value. The row also contains a
+    type or mimetype. Type corresponds to a .NET class that support
+    text/value conversion through the TypeConverter architecture.
+    Classes that don't support this are serialized and stored with the
+    mimetype set.
+
+    The mimetype is used for serialized objects, and tells the
+    ResXResourceReader how to depersist the object. This is currently not
+    extensible. For a given mimetype the value must be set accordingly:
+
+    Note - application/x-microsoft.net.object.binary.base64 is the format
+    that the ResXResourceWriter will generate, however the reader can
+    read any of the formats listed below.
+
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AdaptiveWideSetting" xml:space="preserve">
+    <value>Адаптировать для широкого экрана</value>
+    <comment>SettingsAdvancedPage</comment>
+  </data>
+  <data name="CallSettingInput" xml:space="preserve">
+    <value>Входное устройство</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="CallSettingInputTitle" xml:space="preserve">
+    <value>Микрофон</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="CallSettingOutput" xml:space="preserve">
+    <value>Выходное устройство</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="CallSettingOutputTitle" xml:space="preserve">
+    <value>Динамики и наушники</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="CallSettingsTitle" xml:space="preserve">
+    <value>Настройки звонков</value>
+    <comment>SettingsAdvancedPage</comment>
+  </data>
+  <data name="DesktopClearOtherSessionsHelp" xml:space="preserve">
+    <value>Выйти на всех устройствах, кроме этого.</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopCurrentSession" xml:space="preserve">
+    <value>Это устройство</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopDevices" xml:space="preserve">
+    <value>Устройства</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopIfInactiveFor" xml:space="preserve">
+    <value>Если неактивно в течение</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopPrivacyPhoneInfo4" xml:space="preserve">
+    <value>По этой публичной ссылке можно начать с вами переписку:</value>
+    <comment>SettingsPrivacyShowPhonePage</comment>
+  </data>
+  <data name="DesktopSessionsListInfo" xml:space="preserve">
+    <value>Официальное приложение Telegram доступно для Android, iPhone, iPad, Windows, macOS и Linux.</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopTerminateAllSessions" xml:space="preserve">
+    <value>Завершить все другие сеансы</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="DesktopTerminateOldSessionHeader" xml:space="preserve">
+    <value>Автоматически завершать старые сеансы</value>
+    <comment>SettingsSessionsPage</comment>
+  </data>
+  <data name="Chats" xml:space="preserve">
+    <value>Чаты</value>
+  </data>
+  <data name="CopyImage" xml:space="preserve">
+    <value>Копировать рисунок</value>
+  </data>
+  <data name="Cut" xml:space="preserve">
+    <value>Вырезать</value>
+  </data>
+  <data name="DeletedMessage" xml:space="preserve">
+    <value>Удалить сообщение</value>
+  </data>
+  <data name="EditLink" xml:space="preserve">
+    <value>Редактировать ссылку</value>
+  </data>
+  <data name="Formatting" xml:space="preserve">
+    <value>Форматирование</value>
+  </data>
+  <data name="FormattingHide" xml:space="preserve">
+    <value>Скрыть форматирование</value>
+  </data>
+  <data name="FormattingShow" xml:space="preserve">
+    <value>Показать форматирование</value>
+  </data>
+  <data name="InputVolume" xml:space="preserve">
+    <value>Входная громкость</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="IPv6ToggleSetting" xml:space="preserve">
+    <value>Соединиться через IPv6 по возможности</value>
+    <comment>SettingsAdvancedPage</comment>
+  </data>
+  <data name="News" xml:space="preserve">
+    <value>Новости</value>
+  </data>
+  <data name="OriginalMessage" xml:space="preserve">
+    <value>создано</value>
+    <comment>Original message date and time</comment>
+  </data>
+  <data name="OutputVolume" xml:space="preserve">
+    <value>Выходная громкость</value>
+    <comment>SettingsVoIPPage</comment>
+  </data>
+  <data name="Paste" xml:space="preserve">
+    <value>Вставить</value>
+  </data>
+  <data name="Redo" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="ReplaceEmoji" xml:space="preserve">
+    <value>Автозамена эмодзи</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="SaveAs" xml:space="preserve">
+    <value>Сохранить как...</value>
+  </data>
+  <data name="Select" xml:space="preserve">
+    <value>Выбрать</value>
+  </data>
+  <data name="SelectAll" xml:space="preserve">
+    <value>Выбрать все</value>
+  </data>
+  <data name="SettingIsTextFormattingVisible" xml:space="preserve">
+    <value>Кнопки форматирования</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="ShowInFolder" xml:space="preserve">
+    <value>Открыть папку с файлом</value>
+  </data>
+  <data name="ThemeSystemTheme" xml:space="preserve">
+    <value>Системная тема</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Отменить</value>
+  </data>
+  <data name="SettingPlayStickers" xml:space="preserve">
+    <value>Анимировать стикеры</value>
+    <comment>SettingStickersPage</comment>
+  </data>
+  <data name="SettingsFoldersTabsAtTheTop" xml:space="preserve">
+    <value>Папки сверху</value>
+    <comment>FoldersPage</comment>
+  </data>
+  <data name="SettingsFoldersTabsOnTheLeft" xml:space="preserve">
+    <value>Папки слева</value>
+    <comment>FoldersPage</comment>
+  </data>
+  <data name="SettingsFoldersTabView" xml:space="preserve">
+    <value>Вид папок</value>
+    <comment>FoldersPage</comment>
+  </data>
+  <data name="SettingsFoldersTabViewHint" xml:space="preserve">
+    <value>Если у вас много папок, переместите их влево.</value>
+    <comment>FoldersPage</comment>
+  </data>
+  <data name="SettingsStorageOtherChats" xml:space="preserve">
+    <value>Остальные чаты</value>
+    <comment>SettingsStoragePage</comment>
+  </data>
+  <data name="StorageCacheTitle" xml:space="preserve"><value>Кэш Telegram</value></data>
+  <data name="StorageStoryCache" xml:space="preserve"><value>Истории</value></data>
+  <data name="ShareRemoveCaptions" xml:space="preserve">
+    <value>Удалить подписи к медиа</value>
+    <comment>SharePopup</comment>
+  </data>
+  <data name="ShareSendAsCopy" xml:space="preserve">
+    <value>Отправить копию</value>
+    <comment>SharePopup</comment>
+  </data>
+  <data name="SettingsFoldersLeftLayoutScale" xml:space="preserve">
+    <value>Размер меню папок</value>
+    <comment>FoldersPage</comment>
+  </data>
+  <data name="SelectColorSystemAccent" xml:space="preserve">
+    <value>Системный цвет</value>
+    <comment>SelectColorPopup</comment>
+  </data>
+  <data name="ConnectWithoutProxy" xml:space="preserve">
+    <value>Без прокси</value>
+    <comment>SettingsProxiesPage</comment>
+  </data>
+  <data name="SettingsKeyboard" xml:space="preserve">
+    <value>Набор текста</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="SettingsHighlightWords" xml:space="preserve">
+    <value>Выделить слова с ошибками</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="SettingsAutocorrectWords" xml:space="preserve">
+    <value>Автозамена слов с ошибками</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="PlayGifPreview" xml:space="preserve">
+    <value>Анимировать GIF при выделении</value>
+    <comment>DiagnosticsPage</comment>
+  </data>
+  <data name="SettingsEmojiSet" xml:space="preserve">
+    <value>Набор эмодзи</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="SettingsEmojiSetPopup" xml:space="preserve">
+    <value>Выбрать набора эмодзи</value>
+    <comment>SettingsAppearancePage</comment>
+  </data>
+  <data name="Thumbnails" xml:space="preserve">
+    <value>Эскизы</value>
+    <comment>SettingsDataAndStoragePage</comment>
+  </data>
+  <data name="SettingsThumbnailsGif" xml:space="preserve">
+    <value>Предпросмотрр GIF анимации</value>
+    <comment>SettingsDataAndStoragePage</comment>
+  </data>
+  <data name="LoadAllMedia" xml:space="preserve">
+    <value>Загрузить все медиа</value>
+    <comment>ChatSharedMediaView</comment>
+  </data>
+  <data name="AutoDownloadAudioTitle" xml:space="preserve">
+    <value>Автозагрузка голосовых сообщений</value>
+    <comment>SettingsDataAutoView</comment>
+  </data>
+
+  <data name="QrLogin" xml:space="preserve"><value>Войти по QR-коду</value></data>
+  <data name="QrLoginTitle" xml:space="preserve"><value>Отсканируйте в Telegram</value></data>
+  <data name="QrLoginStep1" xml:space="preserve"><value>Откройте Telegram на другом устройстве.</value></data>
+  <data name="QrLoginStep2" xml:space="preserve"><value>Настройки → Устройства → Подключить устройство.</value></data>
+  <data name="QrLoginStep3" xml:space="preserve"><value>Отсканируйте этот код для входа.</value></data>
+  <data name="QrLoginPhone" xml:space="preserve"><value>Войти по номеру телефона</value></data>
+  <data name="BackportText000" xml:space="preserve"><value>Найти человека в своих чатах</value></data>
+  <data name="BackportText001" xml:space="preserve"><value>Выбрано: </value></data>
+  <data name="BackportText002" xml:space="preserve"><value>Найти</value></data>
+  <data name="BackportText003" xml:space="preserve"><value>Личные чаты не найдены.</value></data>
+  <data name="BackportText004" xml:space="preserve"><value>Поиск</value></data>
+  <data name="BackportText005" xml:space="preserve"><value>Получатели</value></data>
+  <data name="BackportText006" xml:space="preserve"><value>Применить выбор</value></data>
+  <data name="BackportText007" xml:space="preserve"><value>Быстрые ответы</value></data>
+  <data name="BackportText008" xml:space="preserve"><value>Ссылки для чатов</value></data>
+  <data name="BackportText009" xml:space="preserve"><value>Подключённый бот</value></data>
+  <data name="BackportText010" xml:space="preserve"><value>Инструменты Business</value></data>
+  <data name="BackportText011" xml:space="preserve"><value>Приветственный экран — заголовок</value></data>
+  <data name="BackportText012" xml:space="preserve"><value>Приветственный экран — текст</value></data>
+  <data name="BackportText013" xml:space="preserve"><value>Стикер не выбран</value></data>
+  <data name="BackportText014" xml:space="preserve"><value>Стикер выбран</value></data>
+  <data name="BackportText015" xml:space="preserve"><value>Выбрать стикер приветствия</value></data>
+  <data name="BackportText016" xml:space="preserve"><value>Без стикера</value></data>
+  <data name="BackportText017" xml:space="preserve"><value>Сохранить приветственный экран</value></data>
+  <data name="BackportText018" xml:space="preserve"><value>Сохранено.</value></data>
+  <data name="BackportText019" xml:space="preserve"><value>Приветственный экран</value></data>
+  <data name="BackportText020" xml:space="preserve"><value>Адрес</value></data>
+  <data name="BackportText021" xml:space="preserve"><value>Широта (пусто = без точки на карте)</value></data>
+  <data name="BackportText022" xml:space="preserve"><value>Долгота</value></data>
+  <data name="BackportText023" xml:space="preserve"><value>Выбрать точку на карте</value></data>
+  <data name="BackportText024" xml:space="preserve"><value>Сохранить адрес</value></data>
+  <data name="BackportText025" xml:space="preserve"><value>Расположение</value></data>
+  <data name="BackportText026" xml:space="preserve"><value>Часовой пояс</value></data>
+  <data name="BackportText027" xml:space="preserve"><value>Часы работы: день 1–7 (Пн–Вс), время. Пример: 1 09:00-18:00. Пусто = удалить.</value></data>
+  <data name="BackportText028" xml:space="preserve"><value>Сохранить часы работы</value></data>
+  <data name="BackportText029" xml:space="preserve"><value>Часы работы</value></data>
+  <data name="BackportText030" xml:space="preserve"><value>Команда приветствия</value></data>
+  <data name="BackportText031" xml:space="preserve"><value>Получатели приветствия</value></data>
+  <data name="BackportText032" xml:space="preserve"><value>Дней неактивности: 7, 14, 21 или 28</value></data>
+  <data name="BackportText033" xml:space="preserve"><value>Сохранить приветствие</value></data>
+  <data name="BackportText034" xml:space="preserve"><value>Проверьте количество дней.</value></data>
+  <data name="BackportText035" xml:space="preserve"><value>Приветственные сообщения</value></data>
+  <data name="BackportText036" xml:space="preserve"><value>Команда ответа об отсутствии</value></data>
+  <data name="BackportText037" xml:space="preserve"><value>Получатели ответа об отсутствии</value></data>
+  <data name="BackportText038" xml:space="preserve"><value>Всегда</value></data>
+  <data name="BackportText039" xml:space="preserve"><value>Вне часов работы</value></data>
+  <data name="BackportText040" xml:space="preserve"><value>Сохранить текущее расписание</value></data>
+  <data name="BackportText041" xml:space="preserve"><value>Только когда я офлайн</value></data>
+  <data name="BackportText042" xml:space="preserve"><value>Сохранить ответ об отсутствии</value></data>
+  <data name="BackportText043" xml:space="preserve"><value>Ответы об отсутствии</value></data>
+  <data name="BackportText044" xml:space="preserve"><value>Для функций Business нужны соответствующие права аккаунта.</value></data>
+  <data name="BackportText045" xml:space="preserve"><value>Выключено</value></data>
+  <data name="BackportText046" xml:space="preserve"><value>Текущая команда</value></data>
+  <data name="BackportText047" xml:space="preserve"><value>Существующие чаты</value></data>
+  <data name="BackportText048" xml:space="preserve"><value>Новые чаты</value></data>
+  <data name="BackportText049" xml:space="preserve"><value>Контакты</value></data>
+  <data name="BackportText050" xml:space="preserve"><value>Не контакты</value></data>
+  <data name="BackportText051" xml:space="preserve"><value>Выбрать всех, кроме указанных категорий</value></data>
+  <data name="BackportText052" xml:space="preserve"><value>Отдельных чатов: </value></data>
+  <data name="BackportText053" xml:space="preserve"><value>; исключений: </value></data>
+  <data name="BackportText054" xml:space="preserve"><value>Выбрать отдельные чаты</value></data>
+  <data name="BackportText055" xml:space="preserve"><value>Выбрать исключения</value></data>
+  <data name="BackportText056" xml:space="preserve"><value> — исключения</value></data>
+  <data name="BackportText057" xml:space="preserve"><value>Укажите широту −90…90 и долготу −180…180.</value></data>
+  <data name="BackportText058" xml:space="preserve"><value>Формат: 1 09:00 - 1 18:00 (1 = понедельник). Можно указать другой день окончания.</value></data>
+  <data name="BackportText059" xml:space="preserve"><value>Неверный день окончания.</value></data>
+  <data name="BackportText060" xml:space="preserve"><value>Неверная длительность интервала.</value></data>
+  <data name="BackportText061" xml:space="preserve"><value>Интервалы не должны пересекаться.</value></data>
+  <data name="BackportText062" xml:space="preserve"><value>Интервалы не должны пересекаться через границу недели.</value></data>
+  <data name="BackportText063" xml:space="preserve"><value>Ссылки Business</value></data>
+  <data name="BackportText064" xml:space="preserve"><value>Название ссылки</value></data>
+  <data name="BackportText065" xml:space="preserve"><value>Текст сообщения</value></data>
+  <data name="BackportText066" xml:space="preserve"><value>Новая ссылка</value></data>
+  <data name="BackportText067" xml:space="preserve"><value>Создать ссылку</value></data>
+  <data name="BackportText068" xml:space="preserve"><value>Создано.</value></data>
+  <data name="BackportText069" xml:space="preserve"><value> открытий
+</value></data>
+  <data name="BackportText070" xml:space="preserve"><value>Скопировать ссылку</value></data>
+  <data name="BackportText071" xml:space="preserve"><value>Скопировано.</value></data>
+  <data name="BackportText072" xml:space="preserve"><value>Ссылка</value></data>
+  <data name="BackportText073" xml:space="preserve"><value>Бот Business</value></data>
+  <data name="BackportText074" xml:space="preserve"><value>Подключён: </value></data>
+  <data name="BackportText075" xml:space="preserve"><value>Отключить бота</value></data>
+  <data name="BackportText076" xml:space="preserve"><value>Бот отключён.</value></data>
+  <data name="BackportText077" xml:space="preserve"><value>Имя бота (@username)</value></data>
+  <data name="BackportText078" xml:space="preserve"><value>Разрешить новому боту читать сообщения и отвечать в моих личных чатах</value></data>
+  <data name="BackportText079" xml:space="preserve"><value>Подключить нового бота</value></data>
+  <data name="BackportText080" xml:space="preserve"><value>Выберите разрешение для бота.</value></data>
+  <data name="BackportText081" xml:space="preserve"><value>Укажите Telegram-бота.</value></data>
+  <data name="BackportText082" xml:space="preserve"><value>Бот подключён.</value></data>
+  <data name="BackportText083" xml:space="preserve"><value>Доступ бота</value></data>
+  <data name="BackportText084" xml:space="preserve"><value>Стикер приветствия</value></data>
+  <data name="BackportText085" xml:space="preserve"><value>Поиск по эмодзи</value></data>
+  <data name="BackportText086" xml:space="preserve"><value>Найти стикеры</value></data>
+  <data name="BackportText087" xml:space="preserve"><value>Убрать стикер</value></data>
+  <data name="BackportText088" xml:space="preserve"><value>Стикер</value></data>
+  <data name="BackportText089" xml:space="preserve"><value>Стикеры не найдены. Попробуйте другой эмодзи.</value></data>
+  <data name="BackportText090" xml:space="preserve"><value>Сообщения каналу</value></data>
+  <data name="BackportText091" xml:space="preserve"><value>Принимать сообщения подписчиков</value></data>
+  <data name="BackportText092" xml:space="preserve"><value>Стоимость сообщения в Stars (0 = бесплатно)</value></data>
+  <data name="BackportText093" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="BackportText094" xml:space="preserve"><value>Введите неотрицательное количество Stars.</value></data>
+  <data name="BackportText095" xml:space="preserve"><value>Перевод чата</value></data>
+  <data name="BackportText096" xml:space="preserve"><value>Включить перевод входящих сообщений</value></data>
+  <data name="BackportText097" xml:space="preserve"><value>Для автоматического перевода нужен Premium или перевод, включённый администраторами группы.</value></data>
+  <data name="BackportText098" xml:space="preserve"><value>Показать оригиналы / выключить перевод</value></data>
+  <data name="BackportText099" xml:space="preserve"><value>Добавить задачи</value></data>
+  <data name="BackportText100" xml:space="preserve"><value>Новые задачи (каждая с новой строки)</value></data>
+  <data name="BackportText101" xml:space="preserve"><value>Добавить</value></data>
+  <data name="BackportText102" xml:space="preserve"><value>Проверьте количество и длину задач.</value></data>
+  <data name="BackportText103" xml:space="preserve"><value>Задачи добавлены.</value></data>
+  <data name="BackportText104" xml:space="preserve"><value>Название</value></data>
+  <data name="BackportText105" xml:space="preserve"><value>Каждая задача с новой строки</value></data>
+  <data name="BackportText106" xml:space="preserve"><value>Другие могут отмечать задачи</value></data>
+  <data name="BackportText107" xml:space="preserve"><value>Другие могут добавлять задачи</value></data>
+  <data name="BackportText108" xml:space="preserve"><value>Форматирование Markdown (**жирный**, __курсив__, ||спойлер||)</value></data>
+  <data name="BackportText109" xml:space="preserve"><value>Новый чек-лист</value></data>
+  <data name="BackportText110" xml:space="preserve"><value>Изменить чек-лист</value></data>
+  <data name="BackportText111" xml:space="preserve"><value>Чек-лист</value></data>
+  <data name="BackportText112" xml:space="preserve"><value>Удалить эту задачу</value></data>
+  <data name="BackportText113" xml:space="preserve"><value>Задача</value></data>
+  <data name="BackportText114" xml:space="preserve"><value>Новые задачи</value></data>
+  <data name="BackportText115" xml:space="preserve"><value>Задачи</value></data>
+  <data name="BackportText116" xml:space="preserve"><value>Каждая задача — с новой строки.</value></data>
+  <data name="BackportText117" xml:space="preserve"><value>Участники</value></data>
+  <data name="BackportText118" xml:space="preserve"><value>Введите название и задачи. Лимит задач: </value></data>
+  <data name="BackportText119" xml:space="preserve"><value>; длина задачи: </value></data>
+  <data name="BackportText120" xml:space="preserve"><value>Сохранение…</value></data>
+  <data name="BackportText121" xml:space="preserve"><value>Не удалось сохранить: </value></data>
+  <data name="BackportText122" xml:space="preserve"><value>Не удалось сохранить чек-лист.</value></data>
+  <data name="BackportText123" xml:space="preserve"><value>Опубликовать историю</value></data>
+  <data name="BackportText124" xml:space="preserve"><value>Фото или видео не выбрано</value></data>
+  <data name="BackportText125" xml:space="preserve"><value>Выбрать фото / видео</value></data>
+  <data name="BackportText126" xml:space="preserve"><value>Предпросмотр</value></data>
+  <data name="BackportText127" xml:space="preserve"><value>Рисовать пальцем на фото</value></data>
+  <data name="BackportText128" xml:space="preserve"><value>Жёлтый</value></data>
+  <data name="BackportText129" xml:space="preserve"><value>Белый</value></data>
+  <data name="BackportText130" xml:space="preserve"><value>Красный</value></data>
+  <data name="BackportText131" xml:space="preserve"><value>Синий</value></data>
+  <data name="BackportText132" xml:space="preserve"><value>Чёрный</value></data>
+  <data name="BackportText133" xml:space="preserve"><value>Толщина кисти</value></data>
+  <data name="BackportText134" xml:space="preserve"><value>Отменить последний штрих</value></data>
+  <data name="BackportText135" xml:space="preserve"><value>Текст поверх фото</value></data>
+  <data name="BackportText136" xml:space="preserve"><value>Рисунок и текст</value></data>
+  <data name="BackportText137" xml:space="preserve"><value>Добавить музыку из файла</value></data>
+  <data name="BackportText138" xml:space="preserve"><value>Убрать музыку</value></data>
+  <data name="BackportText139" xml:space="preserve"><value>Начало видео, секунд</value></data>
+  <data name="BackportText140" xml:space="preserve"><value>Длительность видео (1–60 секунд; пусто = до 60 секунд)</value></data>
+  <data name="BackportText141" xml:space="preserve"><value>Выключить исходный звук видео</value></data>
+  <data name="BackportText142" xml:space="preserve"><value>Музыка и видео</value></data>
+  <data name="BackportText143" xml:space="preserve"><value>Подпись</value></data>
+  <data name="BackportText144" xml:space="preserve"><value>Мои контакты</value></data>
+  <data name="BackportText145" xml:space="preserve"><value>Все</value></data>
+  <data name="BackportText146" xml:space="preserve"><value>Близкие друзья</value></data>
+  <data name="BackportText147" xml:space="preserve"><value>Кто увидит историю (24 часа)</value></data>
+  <data name="BackportText148" xml:space="preserve"><value>Оставить в профиле</value></data>
+  <data name="BackportText149" xml:space="preserve"><value>Интерактивная ссылка (необязательно)</value></data>
+  <data name="BackportText150" xml:space="preserve"><value>Добавить реакцию ❤️</value></data>
+  <data name="BackportText151" xml:space="preserve"><value>Публикация</value></data>
+  <data name="BackportText152" xml:space="preserve"><value>История доступна 24 часа. Перед публикацией проверьте, кто сможет её увидеть.</value></data>
+  <data name="BackportText153" xml:space="preserve"><value>Опубликовать</value></data>
+  <data name="BackportText154" xml:space="preserve"><value>Сначала выберите фото или видео.</value></data>
+  <data name="BackportText155" xml:space="preserve"><value>История отправлена на публикацию.</value></data>
+  <data name="BackportText156" xml:space="preserve"><value>Рисование и текст поверх фото; для видео доступны музыка и обрезка.</value></data>
+  <data name="BackportText157" xml:space="preserve"><value>Видео выбрано. Превью недоступно.</value></data>
+  <data name="BackportText158" xml:space="preserve"><value>Снимите фото или видео
+или выберите из галереи</value></data>
+  <data name="BackportText159" xml:space="preserve"><value>Камера</value></data>
+  <data name="BackportText160" xml:space="preserve"><value>Добавить подпись…</value></data>
+  <data name="BackportText161" xml:space="preserve"><value>Галерея</value></data>
+  <data name="BackportText162" xml:space="preserve"><value>Укажите ссылку http/https.</value></data>
+  <data name="BackportText163" xml:space="preserve"><value>Дождитесь загрузки превью.</value></data>
+  <data name="BackportText164" xml:space="preserve"><value>Выберите фрагмент видео длительностью от 1 до 59 секунд.</value></data>
+  <data name="BackportText165" xml:space="preserve"><value>Неверная длительность видео.</value></data>
+  <data name="BackportText166" xml:space="preserve"><value>Подготовка видео…</value></data>
+  <data name="BackportText167" xml:space="preserve"><value>Не удалось подготовить видео: </value></data>
+  <data name="BackportText168" xml:space="preserve"><value>По цене</value></data>
+  <data name="BackportText169" xml:space="preserve"><value>Новые предложения</value></data>
+  <data name="BackportText170" xml:space="preserve"><value>По номеру</value></data>
+  <data name="BackportText171" xml:space="preserve"><value>Рынок подарков</value></data>
+  <data name="BackportText172" xml:space="preserve"><value>Выберите коллекцию. Просмотр каталога бесплатный.</value></data>
+  <data name="BackportText173" xml:space="preserve"><value>Подарок</value></data>
+  <data name="BackportText174" xml:space="preserve"><value>Рынок</value></data>
+  <data name="BackportText175" xml:space="preserve"><value>Аукцион</value></data>
+  <data name="BackportText176" xml:space="preserve"><value>Нет предложений за Stars.</value></data>
+  <data name="BackportText177" xml:space="preserve"><value>Скрыть имя отправителя</value></data>
+  <data name="BackportText178" xml:space="preserve"><value>Модель: </value></data>
+  <data name="BackportText179" xml:space="preserve"><value>
+Символ: </value></data>
+  <data name="BackportText180" xml:space="preserve"><value>
+Фон: </value></data>
+  <data name="BackportText181" xml:space="preserve"><value>
+Цена: ★ </value></data>
+  <data name="BackportText182" xml:space="preserve"><value>О подарке</value></data>
+  <data name="BackportText183" xml:space="preserve"><value>Отправка</value></data>
+  <data name="BackportText184" xml:space="preserve"><value>Купить за Stars</value></data>
+  <data name="BackportText185" xml:space="preserve"><value>Подарок больше не продаётся за Stars.</value></data>
+  <data name="BackportText186" xml:space="preserve"><value>
+Получатель: </value></data>
+  <data name="BackportText187" xml:space="preserve"><value>
+Стоимость: ★ </value></data>
+  <data name="BackportText188" xml:space="preserve"><value>Купить подарок?</value></data>
+  <data name="BackportText189" xml:space="preserve"><value>Цена изменилась. Проверьте новую стоимость перед повторной покупкой.</value></data>
+  <data name="BackportText190" xml:space="preserve"><value>Покупка не подтверждена.</value></data>
+  <data name="BackportText191" xml:space="preserve"><value>Подарок куплен.</value></data>
+  <data name="BackportText192" xml:space="preserve"><value>Аукцион подарка</value></data>
+  <data name="BackportText193" xml:space="preserve"><value>Обновить состояние</value></data>
+  <data name="BackportText194" xml:space="preserve"><value>Ставка в Stars</value></data>
+  <data name="BackportText195" xml:space="preserve"><value>Ваша ставка</value></data>
+  <data name="BackportText196" xml:space="preserve"><value>Подтвердить ставку</value></data>
+  <data name="BackportText197" xml:space="preserve"><value>Проверьте минимальную ставку и состояние аукциона.</value></data>
+  <data name="BackportText198" xml:space="preserve"><value>Получатель существующей ставки</value></data>
+  <data name="BackportText199" xml:space="preserve"><value>Ставка: ★ </value></data>
+  <data name="BackportText200" xml:space="preserve"><value>
+Получатель существующей ставки сохранится.</value></data>
+  <data name="BackportText201" xml:space="preserve"><value>Подтвердить ставку?</value></data>
+  <data name="BackportText202" xml:space="preserve"><value>Раунд </value></data>
+  <data name="BackportText203" xml:space="preserve"><value>
+Минимальная ставка: ★ </value></data>
+  <data name="BackportText204" xml:space="preserve"><value>
+Осталось подарков: </value></data>
+  <data name="BackportText205" xml:space="preserve"><value>
+Ваша ставка: ★ </value></data>
+  <data name="BackportText206" xml:space="preserve"><value>
+Следующая ставка от ★ </value></data>
+  <data name="BackportText207" xml:space="preserve"><value>Аукцион завершён.</value></data>
+  <data name="BackportText208" xml:space="preserve"><value>Крафт подарка</value></data>
+  <data name="BackportText209" xml:space="preserve"><value>Выбранные подарки будут безвозвратно потеряны. Крафт может не дать новый подарок. Просмотр списка ничего не расходует.</value></data>
+  <data name="BackportText210" xml:space="preserve"><value>Показать подходящие подарки</value></data>
+  <data name="BackportText211" xml:space="preserve"><value>Крафт</value></data>
+  <data name="BackportText212" xml:space="preserve"><value>Выберите подарки</value></data>
+  <data name="BackportText213" xml:space="preserve"><value>Подтвердить крафт</value></data>
+  <data name="BackportText214" xml:space="preserve"><value>Выберите от 1 до 4 подходящих подарков.</value></data>
+  <data name="BackportText215" xml:space="preserve"><value>Один из подарков больше не подходит для крафта.</value></data>
+  <data name="BackportText216" xml:space="preserve"><value>Первый подарок не должен быть выведен в блокчейн.</value></data>
+  <data name="BackportText217" xml:space="preserve"><value>Безвозвратно использовать:
+</value></data>
+  <data name="BackportText218" xml:space="preserve"><value>Подтвердить крафт?</value></data>
+  <data name="BackportText219" xml:space="preserve"><value>Крафт пока недоступен. Попробуйте позже.</value></data>
+  <data name="BackportText220" xml:space="preserve"><value>Подарок больше не подходит для крафта.</value></data>
+  <data name="BackportText221" xml:space="preserve"><value>Неожиданный ответ сервера.</value></data>
+  <data name="BackportText222" xml:space="preserve"><value>Новый подарок создан. Обновите профиль.</value></data>
+  <data name="BackportText223" xml:space="preserve"><value>Крафт не удался. Подарки использованы.</value></data>
+  <data name="BackportText224" xml:space="preserve"><value> · шанс </value></data>
+  <data name="BackportText225" xml:space="preserve"><value>Подходящих подарков нет.</value></data>
+  <data name="BackportText226" xml:space="preserve"><value>Не удалось открыть страницу.</value></data>
+  <data name="BackportText227" xml:space="preserve"><value>Загрузка…</value></data>
+  <data name="BackportText228" xml:space="preserve"><value>Ошибка: </value></data>
+  <data name="BackportText229" xml:space="preserve"><value>Поиск по загруженному списку</value></data>
+  <data name="BackportText230" xml:space="preserve"><value>Истории</value></data>
+  <data name="BackportText231" xml:space="preserve"><value>Подарки</value></data>
+  <data name="BackportText232" xml:space="preserve"><value>Опубликованные в профиле истории</value></data>
+  <data name="BackportText233" xml:space="preserve"><value>Мои истории и архив</value></data>
+  <data name="BackportText234" xml:space="preserve"><value>Создать быстрый ответ</value></data>
+  <data name="BackportText235" xml:space="preserve"><value>Загрузить ещё / обновить</value></data>
+  <data name="BackportText236" xml:space="preserve"><value>Действия</value></data>
+  <data name="BackportText237" xml:space="preserve"><value>Список</value></data>
+  <data name="BackportText238" xml:space="preserve"><value>Все подарки загружены.</value></data>
+  <data name="BackportText239" xml:space="preserve"><value>Все элементы загружены.</value></data>
+  <data name="BackportText240" xml:space="preserve"><value>новая · </value></data>
+  <data name="BackportText241" xml:space="preserve"><value>Участник</value></data>
+  <data name="BackportText242" xml:space="preserve"><value> · непрочитано </value></data>
+  <data name="BackportText243" xml:space="preserve"><value> сообщений</value></data>
+  <data name="BackportText244" xml:space="preserve"><value>Подарок · </value></data>
+  <data name="BackportText245" xml:space="preserve"><value> · в профиле</value></data>
+  <data name="BackportText246" xml:space="preserve"><value>Нет элементов в загруженном списке.</value></data>
+  <data name="BackportText247" xml:space="preserve"><value>Открыть архив</value></data>
+  <data name="BackportText248" xml:space="preserve"><value>Истории профиля</value></data>
+  <data name="BackportText249" xml:space="preserve"><value>История · </value></data>
+  <data name="BackportText250" xml:space="preserve"><value>с</value></data>
+  <data name="BackportText251" xml:space="preserve"><value>Быстрый ответ</value></data>
+  <data name="BackportText252" xml:space="preserve"><value>Имя команды без /</value></data>
+  <data name="BackportText253" xml:space="preserve"><value>Текст нового сообщения</value></data>
+  <data name="BackportText254" xml:space="preserve"><value>Команда и сообщение</value></data>
+  <data name="BackportText255" xml:space="preserve"><value>Создать</value></data>
+  <data name="BackportText256" xml:space="preserve"><value>Добавить сообщение</value></data>
+  <data name="BackportText257" xml:space="preserve"><value>Введите команду и текст.</value></data>
+  <data name="BackportText258" xml:space="preserve"><value>Сообщения команды</value></data>
+  <data name="BackportText259" xml:space="preserve"><value>Переименовать команду</value></data>
+  <data name="BackportText260" xml:space="preserve"><value>Отправить быстрый ответ в текущий чат</value></data>
+  <data name="BackportText261" xml:space="preserve"><value>В платный чат отправьте текст обычным сообщением с подтверждением Stars. Этот способ отправки быстрых ответов не поддерживает оплату.</value></data>
+  <data name="BackportText262" xml:space="preserve"><value>Отправлено.</value></data>
+  <data name="BackportText263" xml:space="preserve"><value>Удалить команду</value></data>
+  <data name="BackportText264" xml:space="preserve"><value>Удалить /</value></data>
+  <data name="BackportText265" xml:space="preserve"><value> и все её сообщения</value></data>
+  <data name="BackportText266" xml:space="preserve"><value>Подтвердить удаление</value></data>
+  <data name="BackportText267" xml:space="preserve"><value>Подтверждение удаления</value></data>
+  <data name="BackportText268" xml:space="preserve"><value>Управление командой</value></data>
+  <data name="BackportText269" xml:space="preserve"><value>Медиа</value></data>
+  <data name="BackportText270" xml:space="preserve"><value>Сохранить сообщение</value></data>
+  <data name="BackportText271" xml:space="preserve"><value>
+Модель: </value></data>
+  <data name="BackportText272" xml:space="preserve"><value>Цена перепродажи в Stars (0 = снять с продажи)</value></data>
+  <data name="BackportText273" xml:space="preserve"><value>Сохранить цену продажи</value></data>
+  <data name="BackportText274" xml:space="preserve"><value>Укажите неотрицательную цену.</value></data>
+  <data name="BackportText275" xml:space="preserve"><value>Перепродажа пока недоступна.</value></data>
+  <data name="BackportText276" xml:space="preserve"><value>Снять подарок с продажи?</value></data>
+  <data name="BackportText277" xml:space="preserve"><value>Выставить подарок за ★ </value></data>
+  <data name="BackportText278" xml:space="preserve"><value>Перепродажа</value></data>
+  <data name="BackportText279" xml:space="preserve"><value>Цена сохранена.</value></data>
+  <data name="BackportText280" xml:space="preserve"><value>Крафт из подарков</value></data>
+  <data name="BackportText281" xml:space="preserve"><value>Коллекционный подарок</value></data>
+  <data name="BackportText282" xml:space="preserve"><value>Показывать в профиле</value></data>
+  <data name="BackportText283" xml:space="preserve"><value>Сохранить видимость</value></data>
+  <data name="BackportText284" xml:space="preserve"><value>Видимость</value></data>
+  <data name="BackportText285" xml:space="preserve"><value>Узнать стоимость улучшения</value></data>
+  <data name="BackportText286" xml:space="preserve"><value>Стоимость улучшения недоступна.</value></data>
+  <data name="BackportText287" xml:space="preserve"><value>Улучшить за </value></data>
+  <data name="BackportText288" xml:space="preserve"><value>Подтвердить улучшение</value></data>
+  <data name="BackportText289" xml:space="preserve"><value>Подарок улучшен. Обновите список подарков.</value></data>
+  <data name="BackportText290" xml:space="preserve"><value>Подтверждение улучшения</value></data>
+  <data name="BackportText291" xml:space="preserve"><value>Улучшение</value></data>
+  <data name="BackportText292" xml:space="preserve"><value>Получатель (@username)</value></data>
+  <data name="BackportText293" xml:space="preserve"><value>Передать подарок за </value></data>
+  <data name="BackportText294" xml:space="preserve"><value>Подтвердить передачу</value></data>
+  <data name="BackportText295" xml:space="preserve"><value>Получатель не найден.</value></data>
+  <data name="BackportText296" xml:space="preserve"><value>Подарок передан.</value></data>
+  <data name="BackportText297" xml:space="preserve"><value>Передать подарок</value></data>
+  <data name="BackportText298" xml:space="preserve"><value>Скрыть под спойлером</value></data>
+  <data name="BackportText299" xml:space="preserve"><value>Спойлер включён</value></data>
+  <data name="BackportText300" xml:space="preserve"><value>Баланс Stars: …</value></data>
+  <data name="BackportText301" xml:space="preserve"><value>Подарить Premium</value></data>
+  <data name="BackportText302" xml:space="preserve"><value>Отправить подарок</value></data>
+  <data name="BackportText303" xml:space="preserve"><value>Получатель</value></data>
+  <data name="BackportText304" xml:space="preserve"><value>Выберите подарок</value></data>
+  <data name="BackportText305" xml:space="preserve"><value>Лимитированные</value></data>
+  <data name="BackportText306" xml:space="preserve"><value>Мои</value></data>
+  <data name="BackportText307" xml:space="preserve"><value>Рынок и аукционы</value></data>
+  <data name="BackportText308" xml:space="preserve"><value> мес. Premium</value></data>
+  <data name="BackportText309" xml:space="preserve"><value> мес.</value></data>
+  <data name="BackportText310" xml:space="preserve"><value>Баланс Stars недоступен</value></data>
+  <data name="BackportText311" xml:space="preserve"><value>Баланс: ★ </value></data>
+  <data name="BackportText312" xml:space="preserve"><value>Передать</value></data>
+  <data name="BackportText313" xml:space="preserve"><value>Передать · ★ </value></data>
+  <data name="BackportText314" xml:space="preserve"><value>К подаркам</value></data>
+  <data name="BackportText315" xml:space="preserve"><value>Сообщение</value></data>
+  <data name="BackportText316" xml:space="preserve"><value>Скрыть моё имя</value></data>
+  <data name="BackportText317" xml:space="preserve"><value>Передать · </value></data>
+  <data name="BackportText318" xml:space="preserve"><value>Отправить · </value></data>
+  <data name="BackportText319" xml:space="preserve"><value>Проверка стоимости…</value></data>
+  <data name="BackportText320" xml:space="preserve"><value>Этот подарок уже недоступен.</value></data>
+  <data name="BackportText321" xml:space="preserve"><value>Цена изменилась. Выберите подарок заново.</value></data>
+  <data name="BackportText322" xml:space="preserve"><value>Стоимость Premium изменилась.</value></data>
+  <data name="BackportText323" xml:space="preserve"><value>Условия передачи изменились.</value></data>
+  <data name="BackportText324" xml:space="preserve"><value>Стоимость подарка недоступна.</value></data>
+  <data name="BackportText325" xml:space="preserve"><value>Получатель: </value></data>
+  <data name="BackportText326" xml:space="preserve"><value>Отправить подарок?</value></data>
+  <data name="BackportText327" xml:space="preserve"><value>Отправка…</value></data>
+  <data name="BackportText328" xml:space="preserve"><value>Подарок отправлен.</value></data>
+  <data name="BackportText329" xml:space="preserve"><value>Расшифровка</value></data>
+  <data name="BackportText330" xml:space="preserve"><value>Обновить / повторить</value></data>
+  <data name="BackportText331" xml:space="preserve"><value>Распознавание…</value></data>
+  <data name="BackportText332" xml:space="preserve"><value>Обработка продолжается. Нажмите «Обновить» позже.</value></data>
+  <data name="BackportText333" xml:space="preserve"><value>Покупка за Stars</value></data>
+  <data name="BackportText334" xml:space="preserve"><value>Для этого платежа требуется другой способ оплаты.</value></data>
+  <data name="BackportText335" xml:space="preserve"><value>
+Стоимость: </value></data>
+  <data name="BackportText336" xml:space="preserve"><value>Подтверждаю списание </value></data>
+  <data name="BackportText337" xml:space="preserve"><value>Оплатить</value></data>
+  <data name="BackportText338" xml:space="preserve"><value>Оплачено. Закройте окно, чтобы обновить медиа.</value></data>
+  <data name="BackportText339" xml:space="preserve"><value>Платёж не завершён.</value></data>
+  <data name="BackportText340" xml:space="preserve"><value>Моя история</value></data>
+  <data name="BackportText341" xml:space="preserve"><value>Сохранить подпись</value></data>
+  <data name="BackportText342" xml:space="preserve"><value>Сохранить текущий список</value></data>
+  <data name="BackportText343" xml:space="preserve"><value>Сохранить аудиторию</value></data>
+  <data name="BackportText344" xml:space="preserve"><value>Аудитория</value></data>
+  <data name="BackportText345" xml:space="preserve"><value>Удалить эту историю</value></data>
+  <data name="BackportText346" xml:space="preserve"><value>Удаление</value></data>
+  <data name="BackportText347" xml:space="preserve"><value>Просмотрщик историй недоступен.</value></data>
+  <data name="PlaybackFullPlayerTitle" xml:space="preserve"><value>Музыкальный плеер</value></data>
+  <data name="BackportText348" xml:space="preserve"><value>Переключить профиль / архив</value></data>
+  <data name="BackportText349" xml:space="preserve"><value>Загрузить ещё</value></data>
+  <data name="BackportText350" xml:space="preserve"><value>Открыть · </value></data>
+  <data name="BackportText351" xml:space="preserve"><value>Изменить / удалить</value></data>
+  <data name="BackportText352" xml:space="preserve"><value>Убрать из профиля</value></data>
+  <data name="BackportText353" xml:space="preserve"><value>Добавить в профиль</value></data>
+  <data name="BackportText354" xml:space="preserve"><value>Архив</value></data>
+  <data name="BackportText355" xml:space="preserve"><value>Профиль</value></data>
+  <data name="BackportText356" xml:space="preserve"><value> · все истории загружены</value></data>
+  <data name="BackportText357" xml:space="preserve"><value>Поиск по загруженной истории</value></data>
+  <data name="BackportText358" xml:space="preserve"><value>Сообщение или подпись</value></data>
+  <data name="BackportText359" xml:space="preserve"><value>Фото или видео</value></data>
+  <data name="BackportText360" xml:space="preserve"><value>Файл</value></data>
+  <data name="BackportText361" xml:space="preserve"><value>Убрать вложение</value></data>
+  <data name="BackportText362" xml:space="preserve"><value>Отправить</value></data>
+  <data name="BackportText363" xml:space="preserve"><value>Отправить сообщение за ★ </value></data>
+  <data name="BackportText364" xml:space="preserve"><value>Не удалось подготовить вложение.</value></data>
+  <data name="BackportText365" xml:space="preserve"><value>Ошибка отправки.</value></data>
+  <data name="BackportText366" xml:space="preserve"><value>Сервер не подтвердил отправку.</value></data>
+  <data name="BackportText367" xml:space="preserve"><value>Искать</value></data>
+  <data name="BackportText368" xml:space="preserve"><value>Обновить</value></data>
+  <data name="BackportText369" xml:space="preserve"><value>Все сообщения загружены.</value></data>
+  <data name="BackportText370" xml:space="preserve"><value> · ошибка: </value></data>
+  <data name="BackportText371" xml:space="preserve"><value> · отправляется</value></data>
+  <data name="BackportText372" xml:space="preserve"><value>Фото
+</value></data>
+  <data name="BackportText373" xml:space="preserve"><value>Видео
+</value></data>
+  <data name="BackportText374" xml:space="preserve"><value>Файл
+</value></data>
+  <data name="BackportText375" xml:space="preserve"><value>Нет сообщений в загруженной истории.</value></data>
+  <data name="BackportText376" xml:space="preserve"><value>Сохранение этого файла запрещено владельцем.</value></data>
+  <data name="BackportText377" xml:space="preserve"><value>Перевести</value></data>
+  <data name="BackportText378" xml:space="preserve"><value>Язык перевода</value></data>
+  <data name="BackportText379" xml:space="preserve"><value>Перевод</value></data>
+  <data name="BackportText380" xml:space="preserve"><value>Неожиданный ответ TDLib</value></data>
+  <data name="BackportText381" xml:space="preserve"><value>Слишком много запросов. Попробуйте позже.</value></data>
+  <data name="BackportText382" xml:space="preserve"><value>Не удалось перевести сообщение. Попробуйте ещё раз.</value></data>
+  <data name="BackportText383" xml:space="preserve"><value>Доступ к микрофону</value></data>
+  <data name="BackportText384" xml:space="preserve"><value>Для звонков Amugram нужен доступ к микрофону. Включите его в Параметры &gt; Конфиденциальность &gt; Микрофон.</value></data>
+  <data name="BackportText385" xml:space="preserve"><value>Открыть параметры</value></data>
+  <data name="BackportText386" xml:space="preserve"><value>Не сейчас</value></data>
+  <data name="BackportText391" xml:space="preserve"><value>Доступ к камере</value></data>
+  <data name="BackportText392" xml:space="preserve"><value>Для видео в голосовом чате Amugram нужен доступ к камере.</value></data>
+  <data name="BackportText393" xml:space="preserve"><value>Не удалось изменить микрофон: </value></data>
+  <data name="BackportText394" xml:space="preserve"><value>Ошибка микрофона голосового чата: </value></data>
+  <data name="BackportText395" xml:space="preserve"><value>Не удалось получить доступ к камере.</value></data>
+  <data name="BackportText396" xml:space="preserve"><value>Не удалось включить камеру: </value></data>
+  <data name="BackportText397" xml:space="preserve"><value>Камера открылась, но WebRTC не получил ни одного кадра. </value></data>
+  <data name="BackportText398" xml:space="preserve"><value>Это уже точный сбой W10M capture path, а не Telegram/TDLib.</value></data>
+  <data name="BackportText399" xml:space="preserve"><value>Ошибка камеры голосового чата: </value></data>
+  <data name="BackportText400" xml:space="preserve"><value>Камера выключена локально, но Telegram вернул ошибку: </value></data>
+  <data name="BackportText401" xml:space="preserve"><value>Не удалось открыть вторую камеру. Возвращена предыдущая.</value></data>
+  <data name="BackportText402" xml:space="preserve"><value>Не удалось переключить камеру. Видео выключено, голосовой чат продолжает работать.</value></data>
+  <data name="BackportText403" xml:space="preserve"><value>Камера остановилась до первого кадра. ARM32 использует прямой W10M capture </value></data>
+  <data name="BackportText404" xml:space="preserve"><value>без DeviceInfo capability probe; аудио голосового чата продолжает работать.</value></data>
+  <data name="BackportText405" xml:space="preserve"><value>Голосовой чат уже недоступен.</value></data>
+  <data name="BackportText406" xml:space="preserve"><value>Не удалось получить доступ к микрофону.</value></data>
+  <data name="BackportText407" xml:space="preserve"><value>Не удалось открыть голосовой чат: </value></data>
+  <data name="BackportText408" xml:space="preserve"><value>Не удалось получить данные голосового чата.</value></data>
+  <data name="BackportText409" xml:space="preserve"><value>Подключено</value></data>
+  <data name="BackportText410" xml:space="preserve"><value>Подключение…</value></data>
+  <data name="BackportText411" xml:space="preserve"><value>Трансляции и RTMP пока не поддерживаются на Windows 10 Mobile.</value></data>
+  <data name="BackportText412" xml:space="preserve"><value>Не удалось войти в голосовой чат: </value></data>
+  <data name="BackportText413" xml:space="preserve"><value>Ошибка голосового чата: </value></data>
+  <data name="BackportText414" xml:space="preserve"><value>Не удалось запустить голосовой чат: </value></data>
+  <data name="BackportText415" xml:space="preserve"><value>Голосовой чат</value></data>
+  <data name="BackportText416" xml:space="preserve"><value>Участников: </value></data>
+  <data name="BackportText417" xml:space="preserve"><value>Участники подключаются</value></data>
+  <data name="BackportText418" xml:space="preserve"><value>Микрофон</value></data>
+  <data name="BackportText419" xml:space="preserve"><value>Выключен</value></data>
+  <data name="BackportText420" xml:space="preserve"><value>Включен</value></data>
+  <data name="BackportText421" xml:space="preserve"><value>Скрыть</value></data>
+  <data name="BackportText422" xml:space="preserve"><value>Выйти</value></data>
+  <data name="BackportText423" xml:space="preserve"><value>Не удалось обновить видеоподключение: </value></data>
+  <data name="BackportText424" xml:space="preserve"><value>Выключить видео</value></data>
+  <data name="BackportText425" xml:space="preserve"><value>Видео</value></data>
+
+  <data name="BackportText426" xml:space="preserve"><value>сегодня, </value></data>
+  <data name="BackportText427" xml:space="preserve"><value>вчера, </value></data>
+  <data name="BackportText428" xml:space="preserve"><value>Аккаунт изменился. Откройте профиль заново.</value></data>
+  <data name="BackportText429" xml:space="preserve"><value>История</value></data>
+  <data name="BackportText430" xml:space="preserve"><value>Не удалось получить историю от TDLib.</value></data>
+  <data name="BackportText431" xml:space="preserve"><value>Этот тип истории пока не поддерживается.</value></data>
+  <data name="BackportText432" xml:space="preserve"><value>Не удалось загрузить медиа истории.</value></data>
+  <data name="BackportText433" xml:space="preserve"><value>Не удалось открыть историю: </value></data>
+  <data name="BackportText434" xml:space="preserve"><value>Показывать истории на главной</value></data>
+  <data name="BackportText435" xml:space="preserve"><value> · микрофон выключен</value></data>
+  <data name="BackportText436" xml:space="preserve"><value> · микрофон включен</value></data>
+  <data name="BackportText437" xml:space="preserve"><value>Вы</value></data>
+  <data name="BackportText438" xml:space="preserve"><value>говорит</value></data>
+  <data name="BackportText439" xml:space="preserve"><value>микрофон выключен</value></data>
+  <data name="BackportText440" xml:space="preserve"><value>вы в голосовом чате</value></data>
+  <data name="BackportText441" xml:space="preserve"><value>слушает</value></data>
+  <data name="BackportText442" xml:space="preserve"><value> участник</value></data>
+  <data name="BackportText443" xml:space="preserve"><value> участников</value></data>
+  <data name="BackportText444" xml:space="preserve"><value>голосовой чат пуст</value></data>
+  <data name="BackportText445" xml:space="preserve"><value> · нажмите «Войти»</value></data>
+  <data name="BackportText446" xml:space="preserve"><value>Вкл. микр.</value></data>
+  <data name="BackportText447" xml:space="preserve"><value>Выкл. микр.</value></data>
+  <data name="BackportText448" xml:space="preserve"><value>Войти</value></data>
+  <data name="BackportText449" xml:space="preserve"><value>Выкл. кам.</value></data>
+  <data name="BackportText450" xml:space="preserve"><value>Говорит: </value></data>
+  <data name="BackportText451" xml:space="preserve"><value>Сейчас никто не говорит</value></data>
+  <data name="BackportText452" xml:space="preserve"><value>Войдите в голосовой чат, чтобы увидеть участников</value></data>
+  <data name="BackportText453" xml:space="preserve"><value>Сейчас в голосовом чате никого нет</value></data>
+  <data name="BackportText454" xml:space="preserve"><value>Загрузка участников…</value></data>
+  <data name="BackportText455" xml:space="preserve"><value>Подключение</value></data>
+  <data name="BackportText456" xml:space="preserve"><value>Перевести чат</value></data>
+  <data name="BackportText457" xml:space="preserve"><value>Ошибка отправки</value></data>
+  <data name="BackportText458" xml:space="preserve"><value>Причина не указана сервером.</value></data>
+  <data name="BackportText459" xml:space="preserve"><value>Прочитано / реакции</value></data>
+  <data name="BackportText460" xml:space="preserve"><value>Подключение запущено</value></data>
+  <data name="BackportText461" xml:space="preserve"><value>Не удалось подключиться</value></data>
+  <data name="BackportText462" xml:space="preserve"><value>Нажмите, чтобы присоединиться</value></data>
+  <data name="BackportText463" xml:space="preserve"><value>Голосовой чат активен</value></data>
+  <data name="BackportText464" xml:space="preserve"><value>голосовой чат</value></data>
+  <data name="BackportText465" xml:space="preserve"><value>В голосовом чате · микрофон выключен</value></data>
+  <data name="BackportText466" xml:space="preserve"><value>В голосовом чате · микрофон включен</value></data>
+  <data name="BackportText467" xml:space="preserve"><value>В голосовом чате · микрофон выключен · </value></data>
+  <data name="BackportText468" xml:space="preserve"><value>В голосовом чате · микрофон включен · </value></data>
+  <data name="BackportText469" xml:space="preserve"><value>Тема закрыта</value></data>
+  <data name="BackportText470" xml:space="preserve"><value> Stars за сообщение</value></data>
+  <data name="BackportText471" xml:space="preserve"><value>Сообщение за </value></data>
+  <data name="BackportText472" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="BackportText473" xml:space="preserve"><value>Для создания чек-листов требуется Telegram Premium. Получать и отмечать разрешённые задачи можно без Premium.</value></data>
+  <data name="BackportText474" xml:space="preserve"><value>Чек-листы</value></data>
+  <data name="BackportText475" xml:space="preserve"><value>Темы</value></data>
+  <data name="BackportText476" xml:space="preserve"><value> · темы</value></data>
+  <data name="BackportText477" xml:space="preserve"><value>Отметить прочитанным</value></data>
+  <data name="BackportText478" xml:space="preserve"><value>Открепить</value></data>
+  <data name="BackportText479" xml:space="preserve"><value>Закрепить</value></data>
+  <data name="BackportText480" xml:space="preserve"><value>Открыть тему</value></data>
+  <data name="BackportText481" xml:space="preserve"><value>Закрыть тему</value></data>
+  <data name="BackportText482" xml:space="preserve"><value>Удалить тему</value></data>
+  <data name="BackportText483" xml:space="preserve"><value>Удалить тему?</value></data>
+  <data name="BackportText484" xml:space="preserve"><value>Удалить</value></data>
+  <data name="BackportText485" xml:space="preserve"><value>Отмена</value></data>
+  <data name="BackportText486" xml:space="preserve"><value>Название темы</value></data>
+  <data name="BackportText487" xml:space="preserve"><value>Новая тема</value></data>
+  <data name="BackportText488" xml:space="preserve"><value>Не удалось создать тему</value></data>
+  <data name="BackportText489" xml:space="preserve"><value>Тема</value></data>
+  <data name="BackportText490" xml:space="preserve"><value>закрыта</value></data>
+  <data name="BackportText491" xml:space="preserve"><value>закреплена</value></data>
+  <data name="BackportText492" xml:space="preserve"><value>Нет сообщений</value></data>
+  <data name="BackportText493" xml:space="preserve"><value>Фото</value></data>
+  <data name="BackportText494" xml:space="preserve"><value>Голосовое сообщение</value></data>
+  <data name="BackportText495" xml:space="preserve"><value>Видеосообщение</value></data>
+  <data name="BackportText496" xml:space="preserve"><value>Аудио</value></data>
+  <data name="BackportText497" xml:space="preserve"><value>Опрос</value></data>
+  <data name="BackportText498" xml:space="preserve"><value>Загрузка истории…</value></data>
+  <data name="BackportText499" xml:space="preserve"><value>История от </value></data>
+  <data name="BackportText500" xml:space="preserve"><value>Пересланная история</value></data>
+  <data name="BackportText501" xml:space="preserve"><value>История недоступна</value></data>
+  <data name="BackportText502" xml:space="preserve"><value>Загрузка видео…</value></data>
+  <data name="BackportText503" xml:space="preserve"><value>Видео недоступно</value></data>
+  <data name="BackportText504" xml:space="preserve"><value>Не удалось открыть историю</value></data>
+  <data name="BackportText505" xml:space="preserve"><value>Загрузка фото…</value></data>
+  <data name="BackportText506" xml:space="preserve"><value>Фото недоступно</value></data>
+  <data name="BackportText507" xml:space="preserve"><value>Профиль автора</value></data>
+  <data name="BackportText508" xml:space="preserve"><value>Ответить</value></data>
+  <data name="BackportText509" xml:space="preserve"><value>Ответ на историю</value></data>
+  <data name="BackportText510" xml:space="preserve"><value>Ответить на историю</value></data>
+  <data name="BackportText511" xml:space="preserve"><value>Не удалось отправить ответ</value></data>
+  <data name="BackportText512" xml:space="preserve"><value>Не удалось воспроизвести историю</value></data>
+  <data name="BackportText513" xml:space="preserve"><value>Видео · </value></data>
+  <data name="BackportText514" xml:space="preserve"><value> с</value></data>
+  <data name="BackportText515" xml:space="preserve"><value>Открыть фото</value></data>
+  <data name="BackportText516" xml:space="preserve"><value>Открыть видео</value></data>
+  <data name="BackportText517" xml:space="preserve"><value>Медиа недоступно.</value></data>
+  <data name="BackportText518" xml:space="preserve"><value>Этот тип платного медиа пока не поддерживается.</value></data>
+  <data name="BackportText519" xml:space="preserve"><value>Открыть за </value></data>
+  <data name="BackportText520" xml:space="preserve"><value>Не удалось загрузить медиа.</value></data>
+  <data name="BackportText521" xml:space="preserve"><value>Чек-лист: выполнено </value></data>
+  <data name="BackportText522" xml:space="preserve"><value>, возвращено </value></data>
+  <data name="BackportText523" xml:space="preserve"><value>Чек-лист: добавлено задач </value></data>
+  <data name="BackportText524" xml:space="preserve"><value>Платное медиа · </value></data>
+  <data name="BackportText525" xml:space="preserve"><value>Не удалось проверить цену сообщения.</value></data>
+  <data name="BackportText526" xml:space="preserve"><value>Платные сообщения</value></data>
+  <data name="BackportText527" xml:space="preserve"><value>Сообщения в платный чат нельзя отправлять по расписанию.</value></data>
+  <data name="BackportText528" xml:space="preserve"><value>
+Цена за сообщение: </value></data>
+  <data name="BackportText529" xml:space="preserve"><value> Stars
+Сообщений: </value></data>
+  <data name="BackportText530" xml:space="preserve"><value>
+Всего: </value></data>
+  <data name="BackportText531" xml:space="preserve"><value>Отправить за </value></data>
+  <data name="RichShowMore" xml:space="preserve"><value>Развернуть</value></data>
+  <data name="RichShowLess" xml:space="preserve"><value>Свернуть</value></data>
+  <data name="RichReveal" xml:space="preserve"><value>Нажмите, чтобы посмотреть</value></data>
+  <data name="CallAudioHeadset" xml:space="preserve"><value>Гарнитура</value></data>
+  <data name="CallAudioOutput" xml:space="preserve"><value>Динамик звонка</value></data>
+  <data name="CallAudioDefault" xml:space="preserve"><value>Автоматически / гарнитура</value></data>
+  <data name="CallAudioEarpiece" xml:space="preserve"><value>Разговорный динамик</value></data>
+  <data name="CallAudioSpeaker" xml:space="preserve"><value>Громкая связь</value></data>
+  <data name="CallAudioBluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="SwitchCamera" xml:space="preserve"><value>Переключить камеру</value></data>
+  <data name="TapToOpen" xml:space="preserve"><value>Нажмите, чтобы открыть</value></data>
+  <data name="FormatSpoiler" xml:space="preserve"><value>Спойлер</value></data>
+  <data name="FormatQuote" xml:space="preserve"><value>Цитата</value></data>
+  <data name="FormatExpandableQuote" xml:space="preserve"><value>Сворачиваемая цитата</value></data>
+  <data name="FormatCodeBlock" xml:space="preserve"><value>Блок кода</value></data>
+  <data name="FormatCodeLanguage" xml:space="preserve"><value>Язык</value></data>
+  <data name="FormatCodeExample" xml:space="preserve"><value>например: csharp, cpp, python</value></data>
+  <data name="FormatApply" xml:space="preserve"><value>Применить</value></data>
+  <data name="RichTimeNow" xml:space="preserve"><value>сейчас</value></data>
+  <data name="RichTimeFuture" xml:space="preserve"><value>через {0}</value></data>
+  <data name="RichTimePast" xml:space="preserve"><value>{0} назад</value></data>
+  <data name="RichUnsupportedAction" xml:space="preserve"><value>Эта кнопка требует мини-приложение бота или запрос с паролем. Эта сборка пока их не поддерживает.</value></data>
+  <data name="ProxyNotChecked" xml:space="preserve"><value>Не проверен — нажмите для подключения</value></data>
+  <data name="ProfileMusicMore" xml:space="preserve"><value>Загрузить ещё треки</value></data>
+  <data name="ForwardChooseTopic" xml:space="preserve"><value>Выберите тему · Поиск</value></data>
+  <data name="ForwardMoreTopics" xml:space="preserve"><value>Загрузить ещё темы</value></data>
+  <data name="PollDescription" xml:space="preserve"><value>Описание (необязательно)</value></data>
+  <data name="PollAllowRevoting" xml:space="preserve"><value>Разрешить менять голос</value></data>
+  <data name="PollAllowAddingOptions" xml:space="preserve"><value>Разрешить добавлять варианты</value></data>
+  <data name="PollShuffle" xml:space="preserve"><value>Перемешать варианты ответа</value></data>
+  <data name="PollHideResults" xml:space="preserve"><value>Скрывать результаты до закрытия</value></data>
+  <data name="PollMembersOnly" xml:space="preserve"><value>Голосование только для давних участников</value></data>
+  <data name="ProfileMusicSave" xml:space="preserve"><value>Добавить в мой профиль</value></data>
+  <data name="ProfileMusicFirst" xml:space="preserve"><value>Показывать первым в профиле</value></data>
+  <data name="ProfileMusicMoveUp" xml:space="preserve"><value>Переместить выше</value></data>
+  <data name="ProfileMusicMoveDown" xml:space="preserve"><value>Переместить ниже</value></data>
+  <data name="ProfileMusicRemoveConfirm" xml:space="preserve"><value>Удалить этот трек из своего профиля?</value></data>
+  <data name="QuickReplyAttachmentRemove" xml:space="preserve"><value>Убрать вложение</value></data>
+  <data name="QuickReplyMediaPrepareFailed" xml:space="preserve"><value>Не удалось подготовить вложение.</value></data>
+  <data name="QuickReplyMessageRemoveConfirm" xml:space="preserve"><value>Удалить это сообщение из шаблона быстрого ответа?</value></data>
+  <data name="QuickReplyMessageRemoveFailed" xml:space="preserve"><value>Сервер не подтвердил удаление сообщения.</value></data>
+  <data name="LoginPasskeys" xml:space="preserve"><value>Ключи доступа</value></data>
+  <data name="PasskeyPlatformLimit" xml:space="preserve"><value>Здесь можно посмотреть и удалить существующие ключи. Для создания ключа и входа с ним нужно устройство с поддержкой ключей доступа.</value></data>
+  <data name="PasskeyRemoveConfirm" xml:space="preserve"><value>Удалить ключ доступа? С его помощью больше нельзя будет войти в аккаунт.</value></data>
+  <data name="PasskeyNone" xml:space="preserve"><value>Ключей доступа пока нет</value></data>
+  <data name="PollAutoClose" xml:space="preserve"><value>Закрыть автоматически</value></data>
+  <data name="PollNoAutoClose" xml:space="preserve"><value>Без ограничения времени</value></data>
+  <data name="PollClose5Minutes" xml:space="preserve"><value>Через 5 минут</value></data>
+  <data name="PollClose1Hour" xml:space="preserve"><value>Через 1 час</value></data>
+  <data name="PollClose1Day" xml:space="preserve"><value>Через 1 день</value></data>
+  <data name="StoryRemoveProfile" xml:space="preserve"><value>Убрать из профиля</value></data>
+  <data name="StoryShowProfile" xml:space="preserve"><value>Показывать в профиле</value></data>
+  <data name="StoryDeleteConfirm" xml:space="preserve"><value>Удалить эту историю навсегда?</value></data>
+  <data name="ChecklistTasks" xml:space="preserve"><value>Задачи</value></data>
+  <data name="ChecklistAddTask" xml:space="preserve"><value>Добавить задачу</value></data>
+  <data name="ChecklistTaskPlaceholder" xml:space="preserve"><value>Задача</value></data>
+  <data name="StoryPostPremium" xml:space="preserve"><value>Telegram требует Premium для публикации ещё одной истории сейчас.</value></data>
+  <data name="StoryPostBoost" xml:space="preserve"><value>Для публикации историй этому чату нужно больше голосов.</value></data>
+  <data name="StoryPostPeriodLimit" xml:space="preserve"><value>Достигнут лимит публикации историй. Попробуйте позже.</value></data>
+  <data name="StoryPostActiveLimit" xml:space="preserve"><value>Достигнут лимит активных историй.</value></data>
+  <data name="StoryVideoTimelineLoading" xml:space="preserve"><value>Подготавливаю миниатюры видео…</value></data>
+  <data name="StoryVideoTimelineUnavailable" xml:space="preserve"><value>Миниатюры недоступны, но обрезка работает.</value></data>
+  <data name="StoryVideoOpenFailed" xml:space="preserve"><value>Не удалось открыть это видео. Выберите другой файл.</value></data>
+  <data name="StoryVideoTrimControlName" xml:space="preserve"><value>Обрезка видео для истории</value></data>
+  <data name="StoryVideoTrimControlHelp" xml:space="preserve"><value>Перетащите левую и правую границы, чтобы задать начало и конец фрагмента. Перетащите белый маркер, чтобы выбрать обложку.</value></data>
+  <data name="StoryVideoTrimHint" xml:space="preserve"><value>Передвиньте края, чтобы обрезать видео, а белый маркер — чтобы выбрать обложку.</value></data>
+  <data name="StoryVideoTrimRange" xml:space="preserve"><value>Фрагмент {0}–{1} · обложка {2}</value></data>
+  <data name="StoryForward" xml:space="preserve"><value>Переслать историю</value></data>
+  <data name="StoryForwarded" xml:space="preserve"><value>История переслана.</value></data>
+  <data name="StoryForwardFailed" xml:space="preserve"><value>Не удалось переслать историю: </value></data>
+  <data name="ChatPreviewTable" xml:space="preserve"><value>Таблица</value></data>
+  <data name="ChatPreviewCollage" xml:space="preserve"><value>Коллаж</value></data>
+  <data name="ChatPreviewSlideshow" xml:space="preserve"><value>Слайд-шоу</value></data>
+  <data name="PollOptionPhoto" xml:space="preserve"><value>Добавить фото к варианту</value></data>
+  <data name="PollOptionChangePhoto" xml:space="preserve"><value>Заменить фото</value></data>
+  <data name="PollOptionRemovePhoto" xml:space="preserve"><value>Убрать фото</value></data>
+  <data name="PollOptionMediaNeedsText" xml:space="preserve"><value>Добавьте текст к варианту или уберите фото перед отправкой опроса.</value></data>
+  <data name="PollOptionUnsupportedPhoto" xml:space="preserve"><value>Этот формат изображения нельзя прикрепить к варианту опроса.</value></data>
+  <data name="PollOptionUnsupportedVideo" xml:space="preserve"><value>Это видео нельзя прикрепить к варианту опроса.</value></data>
+  <data name="SearchMessagesFilterAll" xml:space="preserve"><value>Все чаты</value></data>
+  <data name="SearchMessagesFilterPrivate" xml:space="preserve"><value>Личные чаты</value></data>
+  <data name="SearchMessagesFilterGroup" xml:space="preserve"><value>Группы</value></data>
+  <data name="SearchMessagesFilterChannels" xml:space="preserve"><value>Каналы</value></data>
+  <data name="DesktopLanguage" xml:space="preserve"><value>Язык</value></data>
+  <data name="DesktopSearch" xml:space="preserve"><value>Поиск</value></data>
+  <data name="DesktopShowTranslateButton" xml:space="preserve"><value>Показывать кнопку «Перевести»</value></data>
+  <data name="DesktopShowTranslateChatButton" xml:space="preserve"><value>Переводить целые чаты</value></data>
+  <data name="DesktopTranslateMessages" xml:space="preserve"><value>Перевод сообщений</value></data>
+  <data name="DesktopTranslateMessagesInfo1" xml:space="preserve"><value>Кнопка «Перевести» доступна в действиях сообщения.</value></data>
+  <data name="DesktopHideReadTime" xml:space="preserve"><value>Скрывать время прочтения</value></data>
+  <data name="DesktopHideReadTimeInfo" xml:space="preserve"><value>Скрывает время, когда вы читаете сообщения от людей, которым недоступно время вашего последнего посещения. Если включить эту настройку, время прочтения их сообщений тоже будет скрыто от вас (кроме пользователей Telegram Premium).
+
+На групповые чаты эта настройка не влияет.</value></data>
+  <data name="DesktopPhotoForRestDescription" xml:space="preserve"><value>Вы можете загрузить публичное фото, которое увидят пользователи, которым недоступны ваши настоящие фотографии профиля.</value></data>
+  <data name="DesktopRemovePublicPhoto" xml:space="preserve"><value>Удалить публичное фото</value></data>
+  <data name="DesktopSetPhotoForRest" xml:space="preserve"><value>Установить публичное фото</value></data>
+  <data name="DesktopMyProfile" xml:space="preserve"><value>Мой профиль</value></data>
+  <data name="DesktopPowerUsage" xml:space="preserve"><value>Экономия заряда</value></data>
+  <data name="DesktopTelegramBusiness" xml:space="preserve"><value>Telegram для бизнеса</value></data>
+  <data name="DesktopTelegramFeatures" xml:space="preserve"><value>Возможности Telegram</value></data>
+  <data name="DesktopDownloadPath" xml:space="preserve"><value>Папка загрузок</value></data>
+  <data name="DesktopTemporaryFolder" xml:space="preserve"><value>Временная</value></data>
+  <data name="DesktopTemporaryFolderHint" xml:space="preserve"><value>Файлы из временной папки удаляются при выходе из аккаунта или удалении приложения.</value></data>
+  <data name="DesktopArchiveSettings" xml:space="preserve"><value>Настройки архива</value></data>
+  <data name="DesktopAutoDeleteMessages" xml:space="preserve"><value>Автоудаление сообщений</value></data>
+  <data name="DesktopPrivacyGifts" xml:space="preserve"><value>Подарки</value></data>
+  <data name="DesktopPrivacyInvites" xml:space="preserve"><value>Приглашения</value></data>
+  <data name="DesktopPrivacyMessages" xml:space="preserve"><value>Сообщения</value></data>
+  <data name="DesktopPrivacyMusic" xml:space="preserve"><value>Сохранённая музыка</value></data>
+  <data name="DesktopPrivacyVoiceMessages" xml:space="preserve"><value>Голосовые сообщения</value></data>
+  <data name="PrivacyBio" xml:space="preserve"><value>Биография</value></data>
+  <data name="PrivacyBioTitle" xml:space="preserve"><value>Кто видит мою биографию?</value></data>
+  <data name="PrivacyBioInfo" xml:space="preserve"><value>Вы можете ограничить, кто видит биографию в вашем профиле.</value></data>
+  <data name="PrivacyBioInfo3" xml:space="preserve"><value>Вы можете добавить пользователей или целые группы, которые не будут видеть вашу биографию.</value></data>
+  <data name="MemberRemovalConfirmation" xml:space="preserve"><value>Удалить этого участника из группы? Он не сможет вернуться, пока администратор не снимет бан.</value></data>
+  <data name="ChannelMemberRemovalConfirmation" xml:space="preserve"><value>Удалить этого участника из канала? Он не сможет вернуться, пока администратор не снимет бан.</value></data>
+  <data name="FolderInviteLinks" xml:space="preserve"><value>Пригласительные ссылки</value></data>
+  <data name="FolderInviteHint" xml:space="preserve"><value>Поделитесь выбранными чатами из сохранённой папки. Для каждой ссылки можно выбрать разные чаты.</value></data>
+  <data name="FolderInviteEmpty" xml:space="preserve"><value>Пригласительных ссылок пока нет</value></data>
+  <data name="FolderInviteRules" xml:space="preserve"><value>Чтобы поделиться папкой, сохраните её с отдельными чатами без типов чатов и исключений.</value></data>
+  <data name="FolderInviteNoEligibleChats" xml:space="preserve"><value>В этой папке нет чатов, которыми можно поделиться.</value></data>
+  <data name="FolderInviteChooseChats" xml:space="preserve"><value>Выберите чаты для ссылки</value></data>
+  <data name="FolderInviteName" xml:space="preserve"><value>Название ссылки (необязательно)</value></data>
+  <data name="FolderInviteRevokeConfirm" xml:space="preserve"><value>Отозвать ссылку? По ней больше нельзя будет присоединиться к папке.</value></data>
+  <data name="FolderInviteImportHint" xml:space="preserve"><value>Выберите нужные чаты. Если вы ещё не состоите в выбранном чате, Telegram добавит вас в него.</value></data>
+  <data name="FolderInviteAlreadyAdded" xml:space="preserve"><value>Эта папка уже есть в вашем списке чатов.</value></data>
+  <data name="SharedPollTab" xml:space="preserve"><value>Опросы</value></data>
+  <data name="NoSharedPolls" xml:space="preserve"><value>Опросы не найдены</value></data>
+  <data name="ChatInviteListTitle" xml:space="preserve"><value>Пригласительные ссылки</value></data>
+  <data name="ChatInviteListPrimary" xml:space="preserve"><value>Основная ссылка</value></data>
+  <data name="ChatInviteListSection" xml:space="preserve"><value>Ваши дополнительные ссылки</value></data>
+  <data name="ChatInviteListEmpty" xml:space="preserve"><value>У вас нет дополнительных пригласительных ссылок.</value></data>
+  <data name="ChatInviteListLoadMore" xml:space="preserve"><value>Показать ещё ссылки</value></data>
+  <data name="ChatInviteListLoadFailed" xml:space="preserve"><value>Не удалось загрузить ваши дополнительные ссылки.</value></data>
+  <data name="ChatInviteListUses" xml:space="preserve"><value>Вступили: {0:N0}</value></data>
+  <data name="ChatInviteListLimitedUses" xml:space="preserve"><value>Вступили: {0:N0} из {1:N0}</value></data>
+  <data name="ChatInviteListActive" xml:space="preserve"><value>Активна</value></data>
+  <data name="ChatInviteListExpired" xml:space="preserve"><value>Истекла</value></data>
+  <data name="ChatInviteListExpires" xml:space="preserve"><value>Истекает {0}, {1}</value></data>
+  <data name="ChatInviteListLimitReached" xml:space="preserve"><value>Лимит достигнут</value></data>
+  <data name="ChatInviteListApproval" xml:space="preserve"><value>Требуется одобрение</value></data>
+  <data name="CallsEmptyMissed" xml:space="preserve"><value>Пропущенных звонков пока нет.</value></data>
+  <data name="CallsFilterMissed" xml:space="preserve"><value>Пропущенные</value></data>
+  <data name="CallRatingValue" xml:space="preserve"><value>Оценка: {0} из 5.</value></data>
+  <data name="CallRatingKeyboardHint" xml:space="preserve"><value>Используйте стрелки влево и вправо для оценки от 1 до 5. Нажмите Home или End для выбора минимальной или максимальной оценки.</value></data>
+  <data name="ProfileStoriesEmpty" xml:space="preserve"><value>Историй пока нет.</value></data>
+  <data name="ChecklistProgress" xml:space="preserve"><value>Выполнено {0} / {1}</value></data>
+  <data name="TopicHistoryForwardContext" xml:space="preserve"><value>Переслано от {0}</value></data>
+  <data name="TopicHistoryReplyQuote" xml:space="preserve"><value>Цитата в ответе: {0}</value></data>
+</root>

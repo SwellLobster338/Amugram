@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Amugram.Services;
+using Amugram.Services.Settings;
+using Windows.Foundation.Metadata;
+using Windows.Storage;
+using Windows.UI;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
+
+namespace Amugram.Common
+{
+    public class Theme : ResourceDictionary
+    {
+        [ThreadStatic]
+        public static Theme Current;
+
+        private readonly ApplicationDataContainer isolatedStore;
+        private readonly List<WeakReference<ResourceDictionary>> _outgoing = new List<WeakReference<ResourceDictionary>>();
+        private readonly Dictionary<string, SolidColorBrush> _paletteBrushes = new Dictionary<string, SolidColorBrush>();
+        private static int _externalResourceFailures;
+        internal ElementTheme AppliedMode { get; private set; }
+
+        public Theme()
+        {
+            try
+            {
+                isolatedStore = ApplicationData.Current.LocalSettings.CreateContainer("Theme", ApplicationDataCreateDisposition.Always);
+                Current = this;
+
+                this.Add("MessageServiceForegroundBrush", GetBrushOrDefault("MessageServiceForegroundBrush", Colors.White));
+                this.Add("MessageServiceBackgroundBrush", GetBrushOrDefault("MessageServiceBackgroundBrush", Color.FromArgb(0x66, 0x7A, 0x8A, 0x96)));
+                this.Add("MessageServiceBackgroundPressedBrush", GetBrushOrDefault("MessageServiceBackgroundPressedBrush", Color.FromArgb(0x88, 0x7A, 0x8A, 0x96)));
+
+                this.Add("MessageServiceBackgroundColor", GetColorOrDefault("MessageServiceBackgroundBrush", Color.FromArgb(0x66, 0x7A, 0x8A, 0x96)));
+
+                this.Add("MessageFontSize", GetValueOrDefault("MessageFontSize", ApiInfo.IsUniversalApiContract7Present ? 14d : 15d));
+
+                var emojiSet = SettingsService.Current.Appearance.EmojiSet;
+                switch (emojiSet.Id)
+                {
+                    case "microsoft":
+                        this.Add("EmojiThemeFontFamily", new FontFamily($"XamlAutoFontFamily"));
+                        break;
+                    case "apple":
+                        this.Add("EmojiThemeFontFamily", new FontFamily($"ms-appx:///Assets/Emoji/{emojiSet.Id}.ttf#Segoe UI Emoji"));
+                        break;
+                    default:
+                        this.Add("EmojiThemeFontFamily", new FontFamily($"ms-appdata:///local/emoji/{emojiSet.Id}.{emojiSet.Version}.ttf#Segoe UI Emoji"));
+                        break;
+                }
+            }
+            catch { }
+        }
+
+        public void Initialize()
+        {
+            var settings = SettingsService.Current.Appearance;
+            if (settings.RequestedThemeType == TelegramThemeType.Custom && File.Exists(settings.RequestedThemeCustom))
+            {
+                InitializeCustom(settings.RequestedThemeCustom);
+            }
+            else if (ThemeAccentInfo.IsAccent(settings.RequestedThemeType))
+            {
+                Update(ThemeAccentInfo.FromAccent(settings.RequestedThemeType, settings.Accents[settings.RequestedThemeType]));
+            }
+            else
+            {
+                Update(settings.RequestedThemeType == TelegramThemeType.System);
+            }
+        }
+
+        // Palette parsing and dependency resolution are pure CPU work. During cold
+        // startup overlap that work with TDLib initialization instead of blocking
+        // the UI dispatcher while the first frame and auth navigation are queued.
+        public async Task InitializeForStartupAsync()
+        {
+            var settings = SettingsService.Current.Appearance;
+            if (settings.RequestedThemeType == TelegramThemeType.Custom && File.Exists(settings.RequestedThemeCustom))
+            {
+                InitializeCustom(settings.RequestedThemeCustom);
+                return;
+            }
+
+            IDictionary<string, Color> overrides = null;
+            var system = false;
+            if (ThemeAccentInfo.IsAccent(settings.RequestedThemeType))
+            {
+                overrides = ThemeAccentInfo.FromAccent(settings.RequestedThemeType, settings.Accents[settings.RequestedThemeType]).Values;
+            }
+            else
+            {
+                system = settings.RequestedThemeType == TelegramThemeType.System;
+            }
+
+            await ApplyPaletteForStartupAsync(overrides, system);
+        }
+
+        private void InitializeCustom(string path)
+        {
+            var lines = File.ReadAllLines(path);
+            var dict = new Dictionary<string, Color>();
+
+            var flags = SettingsService.Current.Appearance.RequestedTheme == ElementTheme.Light ? TelegramTheme.Light : TelegramTheme.Dark;
+
+            foreach (var line in lines)
+            {
+                if (line.StartsWith("name: "))
+                {
+                    continue;
+                }
+                else if (line.StartsWith("parent: "))
+                {
+                    flags = (TelegramTheme)int.Parse(line.Substring("parent: ".Length));
+                }
+                else if (line.Equals("!") || line.Equals("#") || string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+                else
+                {
+                    var split = line.Split(':');
+                    if (split.Length < 2)
+                    {
+                        continue;
+                    }
+
+                    var key = split[0].Trim();
+                    var value = split[1].Trim();
+
+                    if (value.StartsWith("#") && int.TryParse(value.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int hexValue))
+                    {
+                        byte a = (byte)((hexValue & 0xff000000) >> 24);
+                        byte r = (byte)((hexValue & 0x00ff0000) >> 16);
+                        byte g = (byte)((hexValue & 0x0000ff00) >> 8);
+                        byte b = (byte)(hexValue & 0x000000ff);
+
+                        if (key.EndsWith("Brush"))
+                        {
+                            dict[key] = Color.FromArgb(a, r, g, b);
+                        }
+                        else if (key.EndsWith("Color"))
+                        {
+                            dict[key] = Color.FromArgb(a, r, g, b);
+                        }
+                    }
+                }
+            }
+
+            Update(dict);
+
+            if (ApiInfo.HasStatusBar)
+            {
+                try
+                {
+                    TLWindowContext.GetForCurrentView().UpdateTitleBar();
+                }
+                catch { }
+            }
+        }
+
+        public void Update(bool systemTheme = false)
+        {
+            ApplyPalette(null, systemTheme);
+        }
+
+        public void Update(ThemeInfoBase info)
+        {
+            if (info is ThemeCustomInfo custom)
+            {
+                Update(custom.Values);
+            }
+            else if (info is ThemeAccentInfo colorized)
+            {
+                Update(colorized.Values);
+            }
+            else
+            {
+                Update(info is ThemeSystemInfo);
+            }
+        }
+
+        private void Update(IDictionary<string, Color> values)
+        {
+            ApplyPalette(values, false);
+        }
+
+        private void ApplyPalette(IDictionary<string, Color> overrides, bool system)
+        {
+            var startupTimer = System.Diagnostics.Stopwatch.StartNew();
+            var dark = SettingsService.Current.Appearance.GetCalculatedElementTheme() == ElementTheme.Dark;
+            var values = overrides == null ? new Dictionary<string, Color>() : new Dictionary<string, Color>(overrides);
+            if (system) values["SystemAccentColor"] = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
+            // Resolve every dependency before touching live resources. A bad custom
+            // palette cannot leave half the interface on the previous theme.
+            var palette = ThemePalette.Resolve(dark, system, values);
+            StartupDiagnostics.Trace("theme.palette.resolve ms=" + startupTimer.ElapsedMilliseconds + " resources=" + palette.Count);
+            ApplyResolvedPalette(dark, overrides, palette, startupTimer);
+        }
+
+        private async Task ApplyPaletteForStartupAsync(IDictionary<string, Color> overrides, bool system)
+        {
+            var startupTimer = System.Diagnostics.Stopwatch.StartNew();
+            var dark = SettingsService.Current.Appearance.GetCalculatedElementTheme() == ElementTheme.Dark;
+            var values = overrides == null ? new Dictionary<string, Color>() : new Dictionary<string, Color>(overrides);
+            if (system) values["SystemAccentColor"] = new Windows.UI.ViewManagement.UISettings().GetColorValue(Windows.UI.ViewManagement.UIColorType.Accent);
+
+            var palette = await Task.Run(() => ThemePalette.Resolve(dark, system, values));
+            StartupDiagnostics.Trace("theme.palette.resolve.worker ms=" + startupTimer.ElapsedMilliseconds + " resources=" + palette.Count);
+            ApplyResolvedPalette(dark, overrides, palette, startupTimer);
+        }
+
+        private void ApplyResolvedPalette(bool dark, IDictionary<string, Color> overrides,
+            Dictionary<string, ThemePalette.Value> palette, System.Diagnostics.Stopwatch startupTimer)
+        {
+            if (overrides != null)
+            {
+                if (overrides.ContainsKey("PageBackgroundDarkBrush")) palette["AppBackgroundBrush"] = palette["PageBackgroundDarkBrush"];
+                if (overrides.ContainsKey("ApplicationPageBackgroundThemeBrush")) palette["AppContentBackgroundBrush"] = palette["ApplicationPageBackgroundThemeBrush"];
+            }
+            if (MergedDictionaries.Count == 0)
+                MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Themes/ThemeGreen.xaml") });
+            foreach (var item in palette)
+            {
+                object resource;
+                if (item.Value.IsBrush)
+                {
+                    // Resource lookup can return a brush from a merged framework
+                    // dictionary. Own each live brush explicitly instead.
+                    if (!_paletteBrushes.TryGetValue(item.Key, out var brush))
+                    {
+                        // Most palette brushes use full opacity. Initialize their
+                        // color in one native brush construction and avoid a second
+                        // WinRT property write for the default opacity on cold start.
+                        brush = new SolidColorBrush(item.Value.Color);
+                        if (item.Value.Opacity != 1)
+                            brush.Opacity = item.Value.Opacity;
+                        this[item.Key] = brush;
+                        _paletteBrushes.Add(item.Key, brush);
+                    }
+                    else
+                    {
+                        brush.Color = item.Value.Color;
+                        brush.Opacity = item.Value.Opacity;
+                    }
+                    resource = brush;
+                }
+                else resource = this[item.Key] = item.Value.Color;
+                // StaticResource aliases can share ONE brush across unrelated
+                // keys (including Transparent). Never recolor framework/merged
+                // brushes by alias: the last key would change every other user.
+                // Only these explicitly declared application brushes are owned.
+                if (IsApplicationBrush(item.Key))
+                    foreach (var dictionary in Application.Current.Resources.ThemeDictionaries.Values.OfType<ResourceDictionary>())
+                        UpdateExistingResource(dictionary, item.Key, resource);
+            }
+            StartupDiagnostics.Trace("theme.palette.resources ms=" + startupTimer.ElapsedMilliseconds + " resources=" + palette.Count);
+            AppliedMode = dark ? ElementTheme.Dark : ElementTheme.Light;
+            StartupDiagnostics.Trace("theme.palette.applied mode=" + (dark ? "Dark" : "Light") + " resources=" + palette.Count);
+            for (int i = _outgoing.Count - 1; i >= 0; i--)
+            {
+                if (_outgoing[i].TryGetTarget(out var dictionary)) UpdateOutgoingResources(dictionary);
+                else _outgoing.RemoveAt(i);
+            }
+        }
+
+        private static bool IsApplicationBrush(string key) => key == "AppBackgroundBrush"
+            || key == "AppContentBackgroundBrush" || key == "ContentSpacerBrush"
+            || key == "TelegramSeparatorBrush" || key.StartsWith("ExpanderButtonStyle", StringComparison.Ordinal);
+
+        private static void UpdateExistingResource(ResourceDictionary dictionary, string key, object resource)
+        {
+            if (!(resource is SolidColorBrush brush)) return;
+            try
+            {
+                if (dictionary.ContainsKey(key) && dictionary[key] is SolidColorBrush existing && !ReferenceEquals(existing, brush))
+                {
+                    existing.Color = brush.Color;
+                    existing.Opacity = brush.Opacity;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Some framework resources are immutable too. Keep the owned
+                // palette active; a framework brush must not abort app startup.
+                if (System.Threading.Interlocked.Increment(ref _externalResourceFailures) <= 6)
+                    StartupDiagnostics.Trace("theme.external.readonly key=" + key + " type=" + ex.GetType().Name + " hresult=" + ex.HResult);
+            }
+        }
+
+        internal void RegisterOutgoingResources(ResourceDictionary dictionary)
+        {
+            if (dictionary.Source == null || !dictionary.Source.OriginalString.EndsWith("/OutgoingOverride.xaml", StringComparison.Ordinal)) return;
+            if (!_outgoing.Any(reference => reference.TryGetTarget(out var target) && ReferenceEquals(target, dictionary)))
+                _outgoing.Add(new WeakReference<ResourceDictionary>(dictionary));
+            UpdateOutgoingResources(dictionary);
+        }
+
+        private void UpdateOutgoingResources(ResourceDictionary dictionary)
+        {
+            foreach (var key in dictionary.Keys.OfType<string>().ToArray())
+            {
+                if (!key.EndsWith("Brush") || !(dictionary[key] is SolidColorBrush brush)) continue;
+                var colorKey = key.Substring(0, key.Length - 5) + "OutColor";
+                if (this.ContainsKey(colorKey) && this[colorKey] is Color color) brush.Color = color;
+            }
+        }
+
+        #region Settings
+
+        public bool AddOrUpdateColor(string key, Color value)
+        {
+            bool valueChanged = false;
+
+            //var hex = (value.A << 24) | (value.R << 16) | ((byte)(value.G >> 8) << 8) | ((byte)(value.B >> 8));
+            var hex = (value.A << 24) | (value.R << 16) | (value.G << 8) | value.B;
+
+            if (isolatedStore.Values.ContainsKey(key))
+            {
+                if ((int)isolatedStore.Values[key] != hex)
+                {
+                    isolatedStore.Values[key] = hex;
+                    valueChanged = true;
+                }
+            }
+            else
+            {
+                isolatedStore.Values.Add(key, hex);
+                valueChanged = true;
+            }
+
+            if (valueChanged)
+            {
+                try
+                {
+                    if (this.ContainsKey(key))
+                    {
+                        this[key] = new SolidColorBrush(value);
+                    }
+                    else
+                    {
+                        this.Add(key, new SolidColorBrush(value));
+                    }
+                }
+                catch { }
+            }
+
+            return valueChanged;
+        }
+
+        public bool AddOrUpdateValue(string key, Object value)
+        {
+            bool valueChanged = false;
+
+            if (isolatedStore.Values.ContainsKey(key))
+            {
+                if (isolatedStore.Values[key] != value)
+                {
+                    isolatedStore.Values[key] = value;
+                    valueChanged = true;
+                }
+            }
+            else
+            {
+                isolatedStore.Values.Add(key, value);
+                valueChanged = true;
+            }
+
+            if (valueChanged)
+            {
+                try
+                {
+                    if (this.ContainsKey(key))
+                    {
+                        this[key] = value;
+                    }
+                    else
+                    {
+                        this.Add(key, value);
+                    }
+                }
+                catch { }
+            }
+
+            return valueChanged;
+        }
+
+        public Brush GetBrushOrDefault(string key, Color defaultValue)
+        {
+            return new SolidColorBrush(GetColorOrDefault(key, defaultValue));
+        }
+
+        public Color GetColorOrDefault(string key, Color defaultValue)
+        {
+            Color value;
+
+            if (isolatedStore.Values.ContainsKey(key))
+            {
+                var hex = (int)isolatedStore.Values[key];
+                value = Color.FromArgb((byte)((hex >> 24) & 0xff), (byte)((hex >> 16) & 0xff), (byte)((hex >> 8) & 0xff), (byte)(hex & 0xff));
+            }
+            else
+            {
+                value = defaultValue;
+            }
+
+            return value;
+        }
+
+        public valueType GetValueOrDefault<valueType>(string key, valueType defaultValue)
+        {
+            valueType value;
+
+            if (isolatedStore.Values.ContainsKey(key))
+            {
+                value = (valueType)isolatedStore.Values[key];
+            }
+            else
+            {
+                value = defaultValue;
+            }
+
+            return value;
+        }
+
+        #endregion
+    }
+}

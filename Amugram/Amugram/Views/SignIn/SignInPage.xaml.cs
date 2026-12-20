@@ -1,0 +1,166 @@
+using System.Numerics;
+using Amugram.Common;
+using Amugram.ViewModels.Delegates;
+using Amugram.ViewModels.SignIn;
+using Windows.ApplicationModel;
+using Windows.Foundation;
+using Windows.UI.Composition;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Automation.Peers;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Navigation;
+
+namespace Amugram.Views.SignIn
+{
+    public sealed partial class SignInPage : Page, ISignInDelegate
+    {
+        public SignInViewModel ViewModel => DataContext as SignInViewModel;
+
+        public SignInPage()
+        {
+            InitializeComponent();
+            DataContext = TLContainer.Current.Resolve<SignInViewModel, ISignInDelegate>(this);
+
+            Transitions = ApiInfo.CreateSlideTransition();
+
+            Diagnostics.Text = Package.Current.DisplayName + " " + GetVersion() + "\r\nPUBLIC BUILD";
+
+
+        }
+
+        protected override void OnNavigatedTo(NavigationEventArgs e)
+        {
+            ViewModel.PropertyChanged += OnPropertyChanged;
+            UpdateQrCodeMode(ViewModel.PreferPhone ? QrCodeMode.Secondary
+                : ViewModel.ProtoService.GetAuthorizationState() is Telegram.Td.Api.AuthorizationStateWaitOtherDeviceConfirmation
+                    ? QrCodeMode.Primary : QrCodeMode.Secondary);
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            ViewModel.PropertyChanged -= OnPropertyChanged;
+        }
+
+        private string GetVersion()
+        {
+            PackageVersion version = Services.SettingsService.GetAppVersion();
+            return $"{version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
+        }
+
+        private void OnPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            switch (e.PropertyName)
+            {
+                case "PHONE_NUMBER_INVALID":
+                    VisualUtilities.ShakeView(PrimaryInput);
+                    PhoneLoadingText.Visibility = Visibility.Collapsed;
+                    PhoneErrorText.Visibility = Visibility.Visible;
+                    AnnounceLiveRegion(PhoneErrorText);
+                    break;
+                case "IsLoading":
+                    PhoneLoadingText.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+                    if (ViewModel.IsLoading)
+                    {
+                        PhoneErrorText.Visibility = Visibility.Collapsed;
+                        AnnounceLiveRegion(PhoneLoadingText);
+                    }
+                    break;
+            }
+        }
+
+        private void PhoneNumber_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (PhoneErrorText.Visibility == Visibility.Visible)
+            {
+                PhoneErrorText.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void AnnounceLiveRegion(TextBlock textBlock)
+        {
+            var peer = FrameworkElementAutomationPeer.FromElement(textBlock);
+            if (peer != null)
+            {
+                peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            }
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (PhonePanel.Visibility == Visibility.Visible) PrimaryInput.Focus(FocusState.Keyboard);
+        }
+
+        private void Countries_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.AddedItems?.Count > 0)
+            {
+                PrimaryInput.Focus(FocusState.Keyboard);
+            }
+        }
+
+        private void PhoneNumber_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                ViewModel.SendCommand.Execute(null);
+                e.Handled = true;
+            }
+        }
+
+        private int _advanced;
+
+        private void Diagnostics_Click(object sender, RoutedEventArgs e)
+        {
+            _advanced++;
+
+            if (_advanced >= 10)
+            {
+                _advanced = 0;
+
+                Frame.Navigate(typeof(DiagnosticsPage));
+            }
+        }
+
+        private void Switch1_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.PreferPhone = true;
+            UpdateQrCodeMode(QrCodeMode.Secondary);
+            PrimaryInput.Focus(FocusState.Keyboard);
+        }
+
+        public void UpdateQrCodeMode(QrCodeMode mode)
+        {
+            if (mode == QrCodeMode.Loading)
+            {
+                LoadingVisualization.IsActive = true;
+                TokenPanel.Visibility = Visibility.Collapsed;
+                PhonePanel.Visibility = Visibility.Collapsed;
+            }
+            else if (mode == QrCodeMode.Disabled || mode == QrCodeMode.Secondary)
+            {
+                LoadingVisualization.IsActive = false;
+                TokenPanel.Visibility = Visibility.Collapsed;
+                PhonePanel.Visibility = Visibility.Visible;
+                Switch2.Visibility = mode == QrCodeMode.Secondary
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            }
+            else if (mode == QrCodeMode.Primary)
+            {
+                LoadingVisualization.IsActive = false;
+                TokenPanel.Visibility = Visibility.Visible;
+                PhonePanel.Visibility = Visibility.Collapsed;
+                Switch2.Visibility = Visibility.Visible;
+            }
+        }
+
+        public void UpdateQrCode(string code)
+        {
+            // Every rotated TDLib token replaces the image, including after switching pages.
+            Token.Text = code;
+        }
+    }
+}

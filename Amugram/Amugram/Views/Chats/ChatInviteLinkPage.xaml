@@ -1,0 +1,192 @@
+<!-- Invite-list layout adapted from Unigram 2738a52 (Fela Ameghino, GPL-3.0). -->
+<local:HostedPage
+    x:Class="Amugram.Views.Chats.ChatInviteLinkPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:chat="using:Amugram.ViewModels.Chats">
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource Additional.ChatInviteListTitle}"/>
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <ListView
+            x:Name="ScrollingHost"
+            ItemsSource="{x:Bind ViewModel.AdditionalLinks}"
+            SelectionMode="None"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            ScrollViewer.HorizontalScrollMode="Disabled"
+            ScrollViewer.VerticalScrollBarVisibility="Auto"
+            ScrollViewer.VerticalScrollMode="Auto"
+            ScrollViewer.ZoomMode="Disabled">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource AmugramMobileListRowStyle}">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="12,0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Orientation="Vertical"/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+
+            <ListView.Header>
+                <StackPanel Margin="12,8,12,0">
+                    <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                            Padding="12"
+                            Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="{CustomResource Additional.ChatInviteListPrimary}"
+                                       Style="{StaticResource AmugramMobileSectionTextStyle}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{x:Bind ConvertLinkInfo(ViewModel.Chat), Mode=OneWay}"
+                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,8"/>
+
+                            <TextBox x:Name="InviteLinkTextBox"
+                                     Text="{x:Bind ViewModel.InviteLink, Mode=OneWay}"
+                                     AutomationProperties.Name="{CustomResource InviteLink}"
+                                     AutomationProperties.HelpText="{x:Bind ConvertLinkInfo(ViewModel.Chat), Mode=OneWay}"
+                                     IsReadOnly="True"
+                                     IsSpellCheckEnabled="False"
+                                     IsTextPredictionEnabled="False"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     MinHeight="56"
+                                     MaxHeight="144"
+                                     MinWidth="0"
+                                     FontSize="{StaticResource AmugramMobileTypeBody}"
+                                     Margin="0,2,0,8"
+                                     Padding="8,6"
+                                     Visibility="{x:Bind ViewModel.InviteLink, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"/>
+
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="0,2,0,8"
+                                        Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                              Width="20" Height="20" Margin="0,0,8,0"/>
+                                <TextBlock Text="{CustomResource Loading}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                                       Visibility="{x:Bind ViewModel.ErrorMessage, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                       TextWrapping="Wrap"/>
+
+                            <Grid Visibility="{x:Bind ViewModel.InviteLink, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:BadgeButton Command="{x:Bind ViewModel.CopyCommand}"
+                                                      Content="{CustomResource CopyLink}"
+                                                      AutomationProperties.Name="{CustomResource CopyLink}"
+                                                      MinHeight="{StaticResource AmugramMobileTouchPreferred}"/>
+                                <controls:BadgeButton Grid.Column="1"
+                                                      Click="Share_Click"
+                                                      Content="{CustomResource ShareLink}"
+                                                      AutomationProperties.Name="{CustomResource ShareLink}"
+                                                      MinHeight="{StaticResource AmugramMobileTouchPreferred}"/>
+                            </Grid>
+
+                            <controls:BadgeButton Command="{x:Bind ViewModel.RevokeCommand}"
+                                                  Content="{CustomResource RevokeLink}"
+                                                  Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                                  MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                                                  Visibility="{x:Bind ViewModel.CanRevokeInviteLink, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <controls:BadgeButton Command="{x:Bind ViewModel.CreateCommand}"
+                                                  Content="{CustomResource CreateLink}"
+                                                  MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                                                  Visibility="{x:Bind ViewModel.CanCreateInviteLink, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <controls:BadgeButton Command="{x:Bind ViewModel.RetryCommand}"
+                                                  Content="{CustomResource Retry}"
+                                                  MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                                                  Visibility="{x:Bind ViewModel.CanRetryPrimaryInviteLink, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="{CustomResource Additional.ChatInviteListSection}"
+                               Style="{StaticResource AmugramMobileSectionTextStyle}"
+                               TextWrapping="Wrap"
+                               Margin="4,0,4,8"
+                               Visibility="{x:Bind ViewModel.AdditionalLinksVisible, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
+            </ListView.Header>
+
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="chat:AdditionalChatInviteLink">
+                    <Grid Background="{StaticResource AmugramMobileSurfaceBrush}"
+                          BorderBrush="{StaticResource AmugramMobileSeparatorBrush}"
+                          BorderThickness="0,0,0,1"
+                          MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                          Padding="12,8,4,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon Glyph="&#xE71B;"
+                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                  Foreground="{StaticResource AmugramMobileAccentBrush}"
+                                  FontSize="16"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.AccessibilityView="Raw"/>
+                        <StackPanel Grid.Column="1" Margin="0,0,4,0">
+                            <TextBlock Text="{x:Bind Title}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"
+                                       MaxLines="2"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{x:Bind Uses}"
+                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{x:Bind State}"
+                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Click="CopyAdditionalLink_Click"
+                                Tag="{x:Bind}"
+                                Style="{StaticResource EmptyButtonStyle}"
+                                Width="{StaticResource AmugramMobileTouchPreferred}"
+                                Height="{StaticResource AmugramMobileTouchPreferred}"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{CustomResource CopyLink}"
+                                AutomationProperties.HelpText="{x:Bind Title}">
+                            <FontIcon Glyph="&#xE8C8;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="16"/>
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+
+            <ListView.Footer>
+                <StackPanel Margin="16,0,16,24">
+                    <TextBlock Text="{x:Bind ViewModel.AdditionalLinksStatus, Mode=OneWay}"
+                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,4"
+                               AutomationProperties.LiveSetting="Polite"
+                               Visibility="{x:Bind ViewModel.AdditionalLinksStatus, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"/>
+                    <Button Command="{x:Bind ViewModel.LoadMoreAdditionalLinksCommand}"
+                            Content="{x:Bind ViewModel.AdditionalLinksAction, Mode=OneWay}"
+                            Style="{StaticResource AmugramMobileTouchButtonStyle}"
+                            Visibility="{x:Bind ViewModel.CanLoadMoreAdditionalLinks, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
+            </ListView.Footer>
+        </ListView>
+    </Grid>
+</local:HostedPage>

@@ -1,0 +1,19 @@
+﻿<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0. PaintEntityLayer, Unigram 2738a528. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style x:Key="DesktopPaintTextBoxStyle" TargetType="TextBox">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Grid>
+            <ContentPresenter x:Name="PlaceholderTextContentPresenter" Content="{TemplateBinding PlaceholderText}" Foreground="#60FFFFFF" TextWrapping="{TemplateBinding TextWrapping}" IsHitTestVisible="False" />
+            <ScrollViewer x:Name="ContentElement" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden" IsHorizontalRailEnabled="False" IsVerticalRailEnabled="False" ZoomMode="Disabled" IsTabStop="False" Padding="{TemplateBinding Padding}" AutomationProperties.AccessibilityView="Raw" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

@@ -1,0 +1,204 @@
+<local:HostedPage
+    x:Class="Amugram.Views.Settings.SettingsShortcutsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:common="using:Amugram.Common"
+    xmlns:services="using:Amugram.Services"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:HostedPage.Resources>
+        <Style TargetType="controls:HeaderedControl">
+            <Setter Property="Radius" Value="{StaticResource AmugramMobileRadiusCard}" />
+            <Setter Property="Padding" Value="0,12,0,0" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:HeaderedControl">
+                        <Grid x:Name="ContentRoot"
+                              Padding="{TemplateBinding Padding}"
+                              Margin="12,0"
+                              MaxWidth="640">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="HeaderLabel"
+                                       Grid.Row="0"
+                                       Text="{TemplateBinding Header}"
+                                       TextWrapping="Wrap"
+                                       Margin="12,0,12,8"
+                                       Style="{StaticResource AmugramMobileSectionTextStyle}"
+                                       Visibility="{Binding Header, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}" />
+                            <Border x:Name="ContentPanel"
+                                    Grid.Row="1"
+                                    Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                                    CornerRadius="{TemplateBinding Radius}">
+                                <ItemsPresenter x:Name="Presenter" Margin="0,0,0,-1" />
+                            </Border>
+                            <TextBlock x:Name="FooterLabel"
+                                       Grid.Row="2"
+                                       common:TextBlockHelper.Markdown="{TemplateBinding Footer}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Visibility="{Binding Footer, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}"
+                                       Margin="12,8,12,8" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ShortcutBadgeButtonStyle" TargetType="controls:BadgeButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource AmugramMobileTextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource AmugramMobileSeparatorBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:BadgeButton">
+                        <StackPanel>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Background" Storyboard.TargetName="RootGrid">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlBackgroundListLowBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Background" Storyboard.TargetName="RootGrid">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlBackgroundListMediumBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Foreground" Storyboard.TargetName="ContentPresenter">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseLowBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Foreground" Storyboard.TargetName="BadgePresenter">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseLowBrush}" />
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid x:Name="RootGrid" Background="{TemplateBinding Background}" MinHeight="{TemplateBinding MinHeight}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter x:Name="ContentPresenter"
+                                                  Grid.Column="0"
+                                                  AutomationProperties.AccessibilityView="Raw"
+                                                  BorderBrush="{TemplateBinding BorderBrush}"
+                                                  BorderThickness="{TemplateBinding BorderThickness}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                  Content="{TemplateBinding Content}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  Padding="16,8,4,8"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <ContentControl x:Name="BadgePresenter"
+                                                Grid.Column="1"
+                                                Content="{TemplateBinding Badge}"
+                                                Visibility="{TemplateBinding BadgeVisibility}"
+                                                MaxWidth="176"
+                                                Margin="0,0,12,0"
+                                                VerticalContentAlignment="Center"
+                                                HorizontalContentAlignment="Right"
+                                                IsTabStop="False">
+                                    <ContentControl.ContentTransitions>
+                                        <TransitionCollection>
+                                            <EntranceThemeTransition />
+                                        </TransitionCollection>
+                                    </ContentControl.ContentTransitions>
+                                </ContentControl>
+                            </Grid>
+                            <Rectangle Fill="{TemplateBinding BorderBrush}" Height="1" Margin="16,0,16,0" />
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </local:HostedPage.Resources>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource KeyboardShortcuts}" />
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <muxc:ItemsRepeaterScrollHost>
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          VerticalScrollMode="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          HorizontalScrollMode="Disabled"
+                          IsTabStop="False">
+                <muxc:ItemsRepeater
+                    Layout="{StaticResource ThreadStackLayout}"
+                    ItemsSource="{x:Bind ViewModel.Items}">
+                    <muxc:ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="services:ShortcutList">
+                            <controls:HeaderedControl Header="{x:Bind Key}"
+                                                      Margin="0,0,0,8">
+                                <muxc:ItemsRepeater
+                                    ItemsSource="{x:Bind}"
+                                    ElementPrepared="OnElementPrepared">
+                                    <muxc:ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="services:ShortcutInfo">
+                                            <controls:BadgeButton Style="{StaticResource ShortcutBadgeButtonStyle}">
+                                                <controls:BadgeButton.Badge>
+                                                    <ItemsControl ItemsSource="{x:Bind Shortcut.Components, Mode=OneWay}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="x:String">
+                                                                <Border Background="{StaticResource AmugramMobileSurfaceBrush}"
+                                                                        BorderBrush="{StaticResource AmugramMobileSeparatorBrush}"
+                                                                        BorderThickness="1,1,1,3"
+                                                                        CornerRadius="6"
+                                                                        Margin="4,0,0,0"
+                                                                        MinWidth="32"
+                                                                        Height="32">
+                                                                    <TextBlock Text="{x:Bind}"
+                                                                               TextAlignment="Center"
+                                                                               VerticalAlignment="Center"
+                                                                               FontSize="12"
+                                                                               Padding="4,0" />
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                    </ItemsControl>
+                                                </controls:BadgeButton.Badge>
+                                            </controls:BadgeButton>
+                                        </DataTemplate>
+                                    </muxc:ItemsRepeater.ItemTemplate>
+                                </muxc:ItemsRepeater>
+                            </controls:HeaderedControl>
+                        </DataTemplate>
+                    </muxc:ItemsRepeater.ItemTemplate>
+                </muxc:ItemsRepeater>
+            </ScrollViewer>
+        </muxc:ItemsRepeaterScrollHost>
+    </Grid>
+</local:HostedPage>

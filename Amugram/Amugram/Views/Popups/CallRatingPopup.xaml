@@ -1,0 +1,58 @@
+<controls:ContentPopup
+    x:Class="Amugram.Views.Popups.CallRatingPopup"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views.Popups"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="Telegram"
+    PrimaryButtonText="OK"
+    SecondaryButtonText="Cancel"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+    SecondaryButtonClick="ContentDialog_SecondaryButtonClick">
+
+    <StackPanel Padding="16,8,16,16">
+        <TextBlock Text="{CustomResource VoipRateCallAlert}"
+                   Style="{StaticResource AmugramMobileBodyTextStyle}"
+                   TextWrapping="Wrap"
+                   Margin="4,12,4,0"/>
+        <controls:RatingBar x:Name="RatingBar"
+                            FontSize="32"
+                            Padding="12"
+                            Margin="0,8,0,12"
+                            HorizontalAlignment="Center"
+                            IsTabStop="True"
+                            AutomationProperties.Name="{CustomResource VoipRateCallAlert}"
+                            AutomationProperties.HelpText="{CustomResource Additional.CallRatingKeyboardHint}"
+                            ValueChanged="RatingBar_ValueChanged"/>
+        <TextBlock x:Name="RatingValueLabel"
+                   Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                   HorizontalAlignment="Center"
+                   Visibility="Collapsed"
+                   AutomationProperties.LiveSetting="Polite"/>
+
+        <Border x:Name="CommentContainer" MinHeight="{ThemeResource TextControlThemeMinHeight}">
+            <TextBox x:Name="CommentField"
+                     Visibility="Collapsed"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     MinHeight="88"
+                     MaxHeight="136"
+                     Margin="4,0"/>
+        </Border>
+
+        <StackPanel x:Name="Debug" Visibility="Collapsed">
+            <CheckBox x:Name="DebugLogs"
+                      Content="{CustomResource CallReportIncludeLogs}"
+                      Margin="14,9,14,2"/>
+            <TextBlock
+                Text="{CustomResource CallReportLogsExplain}" 
+                Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                Margin="12,8,12,12"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Grid.Row="6"/>
+        </StackPanel>
+    </StackPanel>
+</controls:ContentPopup>

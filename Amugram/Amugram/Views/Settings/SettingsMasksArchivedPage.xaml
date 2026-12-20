@@ -1,0 +1,96 @@
+<local:HostedPage
+    x:Class="Amugram.Views.Settings.SettingsMasksArchivedPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:HostedPage.Resources>
+        <ResourceDictionary>
+            <DataTemplate x:Key="ArchivedMaskSetItemTemplate">
+                <Grid Margin="0,4" MinHeight="{StaticResource AmugramMobileRowMinimum}" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Keep this child order in sync with OnContainerContentChanging. -->
+                    <Image
+                        Width="48"
+                        Height="48"
+                        Margin="0,0,16,0"
+                        VerticalAlignment="Center"
+                        Grid.RowSpan="2" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Bottom"
+                        Style="{StaticResource AmugramMobileBodyTextStyle}"
+                        FontWeight="SemiBold"
+                        TextWrapping="NoWrap"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Grid.Row="1"
+                        VerticalAlignment="Top"
+                        Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                        TextWrapping="NoWrap"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </local:HostedPage.Resources>
+
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <DrillInNavigationTransitionInfo/>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource ArchivedMasks}"/>
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <controls:TableListView
+            ItemsSource="{x:Bind ViewModel.Items}"
+            ItemTemplate="{StaticResource ArchivedMaskSetItemTemplate}"
+            ItemClick="ListView_ItemClick"
+            IsItemClickEnabled="True"
+            ContainerContentChanging="OnContainerContentChanging"
+            SelectionMode="None"
+            Background="Transparent"
+            ItemsPanelCornerRadius="{StaticResource AmugramMobileRadiusCard}">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}"/>
+                    <Setter Property="Padding" Value="{StaticResource AmugramMobileListRowPadding}"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.Header>
+                <Border
+                    Margin="12,12,12,8"
+                    Padding="16"
+                    Style="{StaticResource AmugramMobileSurfaceCardStyle}">
+                    <TextBlock
+                        Text="{CustomResource ArchivedMasksInfo}"
+                        Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                        TextWrapping="Wrap" />
+                </Border>
+            </ListView.Header>
+            <ListView.Footer>
+                <Border Height="{StaticResource AmugramMobileSpace24}" />
+            </ListView.Footer>
+        </controls:TableListView>
+    </Grid>
+</local:HostedPage>

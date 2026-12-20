@@ -1,0 +1,33 @@
+﻿<!-- Copyright (c) Fela Ameghino 2015-2026. GPL-3.0.
+     EditStoryPopup crop workspace and CropToolbar, Unigram 2738a528. -->
+<controls:OverlayPage x:Class="Amugram.Views.Desktop.DesktopStoryCropPopup"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="using:Amugram.Controls" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+ Background="{x:Null}" OverlayBrush="#CC000000" RequestedTheme="Dark">
+ <controls:OverlayPage.Resources>
+  <SolidColorBrush x:Key="AppContentBackgroundBrush" Color="{ThemeResource SystemChromeMediumLowColor}"/>
+  <SolidColorBrush x:Key="TelegramSeparatorBrush" Color="{ThemeResource SystemBaseLowColor}"/>
+ </controls:OverlayPage.Resources>
+ <Grid Background="#171717">
+  <VisualStateManager.VisualStateGroups><VisualStateGroup>
+   <VisualState><VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="360"/></VisualState.StateTriggers>
+    <VisualState.Setters><Setter Target="CropLabel.Visibility" Value="Visible"/></VisualState.Setters>
+   </VisualState>
+  </VisualStateGroup></VisualStateManager.VisualStateGroups>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="56"/><RowDefinition/></Grid.RowDefinitions>
+  <controls:DesktopImageCropper x:Name="Cropper" Padding="24" Grid.Row="2"/>
+  <Grid Padding="12,0">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <controls:GlyphButton Click="Cancel_Click" Glyph="&#xE711;" Width="40" Height="40" Padding="0" AutomationProperties.Name="{CustomResource Desktop.Close}"/>
+    <Rectangle Fill="{ThemeResource SystemControlForegroundBaseMediumLowBrush}" Margin="8,12" Width="1"/>
+    <controls:GlyphButton x:Name="Undo" Click="Undo_Click" Glyph="&#xE7A7;" IsEnabled="False" Width="40" Height="40" Padding="0" AutomationProperties.Name="{CustomResource Desktop.Undo}"/>
+    <controls:GlyphButton x:Name="Redo" Click="Redo_Click" Glyph="&#xE7A6;" IsEnabled="False" Width="40" Height="40" Padding="0" AutomationProperties.Name="{CustomResource Desktop.Redo}"/>
+   </StackPanel>
+   <TextBlock x:Name="CropLabel" Visibility="Collapsed" Text="{CustomResource Desktop.StoryCrop}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold" Grid.Column="1"/>
+   <Button x:Name="Next" Click="Next_Click" Content="{CustomResource Desktop.Next}" Style="{StaticResource AccentButtonStyle}"
+    AllowFocusOnInteraction="False" MinWidth="80" HorizontalAlignment="Right" VerticalAlignment="Center" IsEnabled="False" Grid.Column="2"/>
+  </Grid>
+  <controls:DesktopCropToolbar x:Name="Toolbar" Margin="12,8,12,0" Grid.Row="1"/>
+ </Grid>
+</controls:OverlayPage>

@@ -1,0 +1,33 @@
+﻿import "Telegram.Native.Calls.idl";
+import "RemoteMediaStateUpdatedEventArgs.idl";
+import "VoipDescriptor.idl";
+import "VoipCallProtocol.idl";
+
+namespace Telegram.Native.Calls
+{
+    delegate void SignalingDataEmittedDelegate(UInt8[] data);
+
+    runtimeclass VoipManager
+    {
+        static VoipCallProtocol Protocol{ get; };
+        VoipManager();
+        void Start(VoipDescriptor descriptor);
+        void Stop();
+        Boolean IsMuted;
+        void SetAudioOutputGainControlEnabled(Boolean enabled);
+        void SetEchoCancellationStrength(Int32 strength);
+        void SetAudioInputDevice(String id);
+        void SetAudioOutputDevice(String id);
+        void SetAudioOutputDuckingEnabled(Boolean enabled);
+        void SetIsLowBatteryLevel(Boolean isLowBatteryLevel);
+        String GetDebugInfo();
+        Int64 GetPreferredRelayId();
+        void ReceiveSignalingData(UInt8[] data);
+        event Windows.Foundation.TypedEventHandler<VoipManager, VoipReadyState> StateUpdated;
+        event Windows.Foundation.TypedEventHandler<VoipManager, Int32> SignalBarsUpdated;
+        event Windows.Foundation.TypedEventHandler<VoipManager, Single> AudioLevelUpdated;
+        event Windows.Foundation.TypedEventHandler<VoipManager, Boolean> RemoteBatteryLevelIsLowUpdated;
+        event Windows.Foundation.TypedEventHandler<VoipManager, RemoteMediaStateUpdatedEventArgs> RemoteMediaStateUpdated;
+        void SetSignalingDataEmitted(SignalingDataEmittedDelegate handler);
+    }
+}

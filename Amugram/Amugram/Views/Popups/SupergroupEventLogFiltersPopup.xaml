@@ -1,0 +1,136 @@
+<controls:ContentPopup
+    x:Class="Amugram.Views.Popups.SupergroupEventLogFiltersPopup"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+    SecondaryButtonClick="ContentDialog_SecondaryButtonClick">
+
+    <Grid MinWidth="300">
+        <ListView
+            x:Name="List"
+            SelectionMode="Multiple"
+            SelectionChanged="Admin_Toggled"
+            ContainerContentChanging="OnContainerContentChanging"
+            MaxHeight="520"
+            IsItemClickEnabled="False">
+
+            <ListView.Header>
+                <StackPanel>
+                    <TextBlock
+                        Text="{CustomResource EventLogFilterAll}"
+                        Style="{StaticResource BaseTextBlockStyle}"
+                        FontWeight="SemiBold"
+                        Margin="12,8,12,4"/>
+
+                    <CheckBox
+                        x:Name="FieldAllEvents"
+                        Content="{CustomResource EventLogFilterAll}"
+                        FontWeight="SemiBold"
+                        Click="AllEvents_Toggled"
+                        Margin="12,0,12,6"/>
+
+                    <StackPanel x:Name="EventFilters">
+                        <CheckBox
+                            x:Name="MemberPromotions"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterNewAdmins}"
+                            Margin="12,0,12,2"/>
+                        <CheckBox
+                            x:Name="MemberRestrictions"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterNewRestrictions}"
+                            Margin="12,0,12,2"/>
+                        <CheckBox
+                            x:Name="MemberJoins"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterNewMembers}"
+                            Margin="12,0,12,2"/>
+                        <CheckBox
+                            x:Name="MemberLeaves"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterLeavingMembers}"
+                            Margin="12,0,12,2"/>
+
+                        <Rectangle Height="1"
+                                   Margin="12,8"
+                                   Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"/>
+
+                        <CheckBox
+                            x:Name="InfoChanges"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterGroupInfo}"
+                            Margin="12,0,12,2"/>
+
+                        <Rectangle Height="1"
+                                   Margin="12,8"
+                                   Fill="{ThemeResource SystemControlForegroundBaseLowBrush}"/>
+
+                        <CheckBox
+                            x:Name="MessageDeletions"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterDeletedMessages}"
+                            Margin="12,0,12,2"/>
+                        <CheckBox
+                            x:Name="MessageEdits"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterEditedMessages}"
+                            Margin="12,0,12,2"/>
+                        <CheckBox
+                            x:Name="MessagePins"
+                            Click="Event_Toggled"
+                            Content="{CustomResource EventLogFilterPinnedMessages}"
+                            Margin="12,0,12,2"/>
+                    </StackPanel>
+
+                    <TextBlock
+                        Text="{CustomResource EventLogAllAdmins}"
+                        Style="{StaticResource BaseTextBlockStyle}"
+                        FontWeight="SemiBold"
+                        Margin="12,16,12,4"/>
+
+                    <CheckBox
+                        x:Name="FieldAllAdmins"
+                        Content="{CustomResource EventLogAllAdmins}"
+                        FontWeight="SemiBold"
+                        Click="AllAdmins_Toggled"
+                        Margin="12,0,12,6"/>
+                </StackPanel>
+            </ListView.Header>
+
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="MinHeight" Value="44"/>
+                    <Setter Property="Padding" Value="12,4"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Padding="0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <controls:ProfilePicture
+                            IsEnabled="False"
+                            Width="32"
+                            Height="32"
+                            Margin="0,0,10,0"/>
+
+                        <TextBlock
+                            Grid.Column="1"
+                            TextWrapping="NoWrap"
+                            TextTrimming="CharacterEllipsis"
+                            VerticalAlignment="Center"/>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</controls:ContentPopup>

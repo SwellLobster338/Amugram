@@ -1,0 +1,368 @@
+<!-- Unigram 2738a528, GPL-3.0; mobile privacy and security layout. -->
+<local:HostedPage x:Class="Amugram.Views.Settings.SettingsPrivacyAndSecurityPage"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                  xmlns:common="using:Amugram.Common"
+                  xmlns:controls="using:Amugram.Controls"
+                  xmlns:local="using:Amugram.Views"
+                  d:DesignHeight="2000"
+                  mc:Ignorable="d">
+
+    <Page.Resources>
+        <!-- Keep the app's settings grouping control, using the shared mobile card tokens. -->
+        <Style TargetType="controls:HeaderedControl">
+            <Setter Property="Radius" Value="{StaticResource AmugramMobileRadiusCard}" />
+            <Setter Property="Padding" Value="0,16,0,0" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:HeaderedControl">
+                        <Grid x:Name="ContentRoot"
+                              Padding="{TemplateBinding Padding}"
+                              Margin="12,0"
+                              MaxWidth="640">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0"
+                                  Margin="12,0,12,8"
+                                  Visibility="{Binding Header, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Width="3"
+                                        Height="20"
+                                        CornerRadius="{StaticResource AmugramMobileRadiusSmall}"
+                                        Background="{StaticResource AmugramMobileAccentBrush}"
+                                        VerticalAlignment="Center" />
+                                <TextBlock x:Name="HeaderLabel"
+                                           Grid.Column="1"
+                                           Text="{TemplateBinding Header}"
+                                           TextWrapping="Wrap"
+                                           Margin="8,0,0,0"
+                                           Style="{StaticResource AmugramMobileSectionTextStyle}" />
+                            </Grid>
+                            <Border x:Name="ContentPanel"
+                                    Grid.Row="1"
+                                    Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                                    CornerRadius="{TemplateBinding Radius}">
+                                <ItemsPresenter x:Name="Presenter" Margin="0,0,0,-1" />
+                            </Border>
+                            <TextBlock x:Name="FooterLabel"
+                                       Grid.Row="2"
+                                       common:TextBlockHelper.Markdown="{TemplateBinding Footer}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Visibility="{Binding Footer, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}"
+                                       Margin="12,8,12,8" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="controls:DesktopSettingsButton">
+            <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}" />
+            <Setter Property="Padding" Value="{StaticResource AmugramMobileListRowPadding}" />
+            <Setter Property="FontSize" Value="{StaticResource AmugramMobileTypeBody}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource AmugramMobileTextPrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
+        <Style TargetType="controls:DesktopSettingsCheckBox">
+            <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}" />
+            <Setter Property="Padding" Value="{StaticResource AmugramMobileListRowPadding}" />
+            <Setter Property="FontSize" Value="{StaticResource AmugramMobileTypeBody}" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+    </Page.Resources>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource PrivacySettings}" />
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <ScrollViewer x:Name="ScrollingHost"
+                      Background="{StaticResource AmugramMobileCanvasBrush}"
+                      VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled">
+            <StackPanel Margin="0,8,0,32">
+                <controls:HeaderedControl Header="{CustomResource SecurityTitle}">
+                    <controls:DesktopSettingsButton Content="{CustomResource BlockedUsers}"
+                                                    Badge="{x:Bind ViewModel.BlockedUsers, Mode=OneWay}"
+                                                    Glyph="&#xE98B;"
+                                                    Click="BlockedUsers_Click"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Passcode}"
+                                                    Badge="{x:Bind ConvertOnOff(ViewModel.IsPasscodeEnabled), Mode=OneWay}"
+                                                    Glyph="&#xE72E;"
+                                                    Command="{x:Bind ViewModel.PasscodeCommand}"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Additional.LoginPasskeys}"
+                                                    Badge="{x:Bind ConvertOnOff(ViewModel.HasPasskeys), Mode=OneWay}"
+                                                    Glyph="&#xE192;"
+                                                    Click="Passkeys_Click"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource TwoStepVerification}"
+                                                    Badge="{x:Bind ConvertOnOff(ViewModel.IsPasswordEnabled), Mode=OneWay}"
+                                                    Glyph="&#xE9F9;"
+                                                    Command="{x:Bind ViewModel.PasswordCommand}"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.AutoDeleteMessages}"
+                                                    Badge="{x:Bind ConvertDefaultTtl(ViewModel.DefaultTtl), Mode=OneWay}"
+                                                    Glyph="&#xE916;"
+                                                    Click="AutoDelete_Click"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource PrivacyTitle}">
+                    <controls:DesktopSettingsButton Content="{CustomResource PrivacyPhone}"
+                                                    Badge="{x:Bind ViewModel.ShowPhoneRules.Badge, Mode=OneWay}"
+                                                    Click="ShowPhone_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xF61B;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource PrivacyLastSeen}"
+                                                    Badge="{x:Bind ViewModel.ShowStatusRules.Badge, Mode=OneWay}"
+                                                    Click="StatusTimestamp_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE9A8;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource PrivacyProfilePhoto}"
+                                                    Badge="{x:Bind ViewModel.ShowPhotoRules.Badge, Mode=OneWay}"
+                                                    Click="ProfilePhoto_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE9A9;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource UserBio}"
+                                                    Badge="{x:Bind ViewModel.ShowBioRules.Badge, Mode=OneWay}"
+                                                    Click="Bio_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xEA0A;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.PrivacyGifts}"
+                                                    Badge="{x:Bind ViewModel.AutosaveGiftsRules.Badge, Mode=OneWay}"
+                                                    Click="Gifts_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE9D4;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource ContactBirthday}"
+                                                    Badge="{x:Bind ViewModel.ShowBirthdateRules.Badge, Mode=OneWay}"
+                                                    Click="Birthdate_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xEA84;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.PrivacyMusic}"
+                                                    Badge="{x:Bind ViewModel.ShowProfileAudioRules.Badge, Mode=OneWay}"
+                                                    Click="ProfileAudio_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE99D;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource PrivacyAdvanced}"
+                                          Footer="{CustomResource GroupsAndChannelsHelp}">
+                    <controls:DesktopSettingsButton Content="{CustomResource PrivacyForwards}"
+                                                    Badge="{x:Bind ViewModel.ShowForwardedRules.Badge, Mode=OneWay}"
+                                                    Click="Forwards_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE72D;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Calls}"
+                                                    Badge="{x:Bind ViewModel.AllowCallsRules.Badge, Mode=OneWay}"
+                                                    Click="PhoneCall_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE717;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton x:Name="PrivacyVoiceMessages"
+                                                    Content="{CustomResource Desktop.PrivacyVoiceMessages}"
+                                                    Badge="{x:Bind ViewModel.VoiceRules.Badge, Mode=OneWay}"
+                                                    IsPremiumVisible="{x:Bind ViewModel.IsPremium, Mode=OneWay}"
+                                                    Click="Voice_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE720;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton x:Name="PrivacyMessages"
+                                                    Content="{CustomResource Desktop.PrivacyMessages}"
+                                                    Badge="{x:Bind ViewModel.NewChatRules.Badge, Mode=OneWay}"
+                                                    IsPremiumVisible="{x:Bind ViewModel.IsPremium, Mode=OneWay}"
+                                                    Click="Messages_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE8BD;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.PrivacyInvites}"
+                                                    Badge="{x:Bind ViewModel.AllowChatInvitesRules.Badge, Mode=OneWay}"
+                                                    Click="ChatInvite_Click"
+                                                    IsChevronVisible="True"
+                                                    Glyph="&#xE716;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource Desktop.ArchiveSettings}"
+                                                    Click="Archive_Click"
+                                                    Glyph="&#xE7B8;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource PrivacyDeleteCloudDrafts}"
+                                                    Command="{x:Bind ViewModel.ClearDraftsCommand}"
+                                                    Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                                    Glyph="&#xE74D;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource DeleteMyAccount}"
+                                          Footer="{CustomResource DeleteAccountHelp}">
+                    <controls:DesktopSettingsButton Content="{CustomResource DeleteAccountIfAwayFor3}"
+                                                    Badge="{x:Bind ConvertTtl(ViewModel.AccountTTL), Mode=OneWay}"
+                                                    Command="{x:Bind ViewModel.AccountTTLCommand}"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource PrivacyBots}"
+                                          Footer="{CustomResource PrivacyBotsInfo}">
+                    <controls:DesktopSettingsButton Command="{x:Bind ViewModel.ClearPaymentsCommand}"
+                                                    Content="{CustomResource PrivacyPaymentsClear}"
+                                                    Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                                    Glyph="&#xE74D;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="68,0,16,0" />
+                    <controls:DesktopSettingsButton Click="WebSessions_Click"
+                                                    Content="{CustomResource WebSessionsTitle}"
+                                                    Glyph="&#xE774;"
+                                                    IsChevronVisible="True"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource Contacts}"
+                                          Footer="{CustomResource SuggestContactsInfo}">
+                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.IsContactsSuggestEnabled, Mode=TwoWay}"
+                                                      Content="{CustomResource SuggestContacts}"
+                                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                      Padding="16,8,16,8"
+                                                      Background="Transparent"
+                                                      BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0" />
+                    <controls:DesktopSettingsCheckBox Content="{CustomResource SyncContacts}"
+                                                      IsChecked="{x:Bind ViewModel.IsContactsSyncEnabled, Mode=TwoWay}"
+                                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                      Padding="16,8,16,8"
+                                                      Background="Transparent"
+                                                      BorderThickness="0" />
+                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0" />
+                    <controls:DesktopSettingsButton Content="{CustomResource SyncContactsDelete}"
+                                                    Command="{x:Bind ViewModel.ClearContactsCommand}"
+                                                    Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                                    Glyph="&#xE74D;"
+                                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                    Background="Transparent"
+                                                    BorderThickness="0" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl Header="{CustomResource SecretChat}"
+                                          Footer="{CustomResource SecretWebPageInfo}">
+                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.IsSecretPreviewsEnabled, Mode=TwoWay}"
+                                                      Content="{CustomResource SecretWebPage}"
+                                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                      Padding="16,8,16,8"
+                                                      Background="Transparent"
+                                                      BorderThickness="0" />
+                </controls:HeaderedControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</local:HostedPage>

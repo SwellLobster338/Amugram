@@ -1,0 +1,222 @@
+﻿using System;
+using System.Threading;
+using Telegram.Td.Api;
+using Unigram.Common;
+using Unigram.Services;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
+
+namespace Unigram.Controls.Messages.Content
+{
+    public abstract class WebPageContentBase : StackPanel
+    {
+        public WebPageContentBase()
+        {
+
+        }
+
+        protected void UpdateWebPage(LinkPreview LinkPreview, RichTextBlock label, Run title, Run subtitle, Run content)
+        {
+            var empty = true;
+
+            if (string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_background", StringComparison.OrdinalIgnoreCase))
+            {
+                empty = false;
+                title.Text = Strings.Resources.ChatBackground;
+                subtitle.Text = string.Empty;
+                content.Text = string.Empty;
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(LinkPreview.SiteName))
+                {
+                    empty = false;
+                    title.Text = LinkPreview.SiteName;
+                }
+                else
+                {
+                    title.Text = string.Empty;
+                }
+
+                if (!string.IsNullOrWhiteSpace(LinkPreview.Title))
+                {
+                    if (title.Text.Length > 0)
+                    {
+                        subtitle.Text = Environment.NewLine;
+                    }
+
+                    empty = false;
+                    subtitle.Text += LinkPreview.Title;
+                }
+                else if (!string.IsNullOrWhiteSpace(LinkPreview.Author))
+                {
+                    if (title.Text.Length > 0)
+                    {
+                        subtitle.Text = Environment.NewLine;
+                    }
+
+                    empty = false;
+                    subtitle.Text += LinkPreview.Author;
+                }
+                else
+                {
+                    subtitle.Text = string.Empty;
+                }
+
+                if (!string.IsNullOrWhiteSpace(LinkPreview.Description?.Text))
+                {
+                    if (title.Text.Length > 0 || subtitle.Text.Length > 0)
+                    {
+                        content.Text = Environment.NewLine;
+                    }
+
+                    empty = false;
+                    content.Text += LinkPreview.Description.Text;
+                }
+                else
+                {
+                    content.Text = string.Empty;
+                }
+            }
+
+            label.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        protected void UpdateInstantView(LinkPreview LinkPreview, Button button, Run run1, Run run2, Run run3)
+        {
+            if (LinkPreview.InstantViewVersion != 0)
+            {
+                if (LinkPreview.IsInstantGallery())
+                {
+                    button.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    if (run1 != null)
+                    {
+                        run1.Text = run3.Text = "\uE611";
+                        run2.Text = $"  {Strings.Resources.InstantView}  ";
+                        run3.Foreground = null;
+                    }
+
+                    button.Visibility = Visibility.Visible;
+                }
+            }
+            else if (string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_megagroup", StringComparison.OrdinalIgnoreCase))
+            {
+                if (run1 != null)
+                {
+                    run1.Text = run3.Text = string.Empty;
+                    run2.Text = Strings.Resources.OpenGroup;
+                    run3.Foreground = null;
+                }
+
+                button.Visibility = Visibility.Visible;
+            }
+            else if (string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_channel", StringComparison.OrdinalIgnoreCase))
+            {
+                if (run1 != null)
+                {
+                    run1.Text = run3.Text = string.Empty;
+                    run2.Text = Strings.Resources.OpenChannel;
+                    run3.Foreground = null;
+                }
+
+                button.Visibility = Visibility.Visible;
+            }
+            else if (string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_message", StringComparison.OrdinalIgnoreCase))
+            {
+                if (run1 != null)
+                {
+                    run1.Text = run3.Text = string.Empty;
+                    run2.Text = Strings.Resources.OpenMessage;
+                    run3.Foreground = null;
+                }
+
+                button.Visibility = Visibility.Visible;
+            }
+            else if (string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_background", StringComparison.OrdinalIgnoreCase))
+            {
+                if (run1 != null)
+                {
+                    run1.Text = run3.Text = string.Empty;
+                    run2.Text = Strings.Resources.OpenBackground;
+                    run3.Foreground = null;
+                }
+
+                button.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                button.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        protected async void UpdateInstantView(IProtoService protoService, CancellationToken token, LinkPreview LinkPreview, Border border, TextBlock label)
+        {
+            if (LinkPreview.IsInstantGallery())
+            {
+                var response = await protoService.SendAsync(new GetWebPageInstantView(LinkPreview.Url, false));
+                if (response is WebPageInstantView instantView && instantView.IsFull && !token.IsCancellationRequested)
+                {
+                    var count = CountWebPageMedia(instantView);
+
+                    border.Visibility = Visibility.Visible;
+                    label.Text = string.Format(Strings.Resources.Of, 1, count);
+                }
+                else
+                {
+                    border.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                border.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private static int CountBlock(WebPageInstantView LinkPreview, PageBlock pageBlock, int count)
+        {
+            if (pageBlock is PageBlockPhoto photoBlock)
+            {
+                return count + 1;
+            }
+            else if (pageBlock is PageBlockVideo videoBlock)
+            {
+                return count + 1;
+            }
+            else if (pageBlock is PageBlockAnimation animationBlock)
+            {
+                return count + 1;
+            }
+
+            return count;
+        }
+
+        public static int CountWebPageMedia(WebPageInstantView LinkPreview)
+        {
+            var result = 0;
+
+            foreach (var block in LinkPreview.Blocks)
+            {
+                if (block is PageBlockSlideshow slideshow)
+                {
+                    foreach (var item in slideshow.Blocks)
+                    {
+                        result = CountBlock(LinkPreview, item, result);
+                    }
+                }
+                else if (block is PageBlockCollage collage)
+                {
+                    foreach (var item in collage.Blocks)
+                    {
+                        result = CountBlock(LinkPreview, item, result);
+                    }
+                }
+            }
+
+            return result;
+        }
+    }
+}

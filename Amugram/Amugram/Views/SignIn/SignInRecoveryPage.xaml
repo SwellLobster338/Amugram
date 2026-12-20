@@ -1,0 +1,185 @@
+<Page
+    x:Class="Amugram.Views.SignIn.SignInRecoveryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:common="using:Amugram.Common"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    Loaded="OnLoaded"
+    mc:Ignorable="d">
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition common:TitleBar.IsAttached="True"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" Background="{StaticResource AmugramMobileCanvasBrush}"/>
+
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="48"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <controls:BackButton Grid.Row="0" TabIndex="0"/>
+
+            <ScrollViewer
+                x:Name="RecoveryScrollViewer"
+                Grid.Row="1"
+                VerticalScrollBarVisibility="Hidden"
+                VerticalScrollMode="Auto"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                ZoomMode="Disabled"
+                IsTabStop="False">
+                <StackPanel
+                    x:Name="ContentPanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Padding="20,20,20,112"
+                    MaxWidth="440">
+
+                    <Border
+                        Width="64"
+                        Height="64"
+                        CornerRadius="32"
+                        Background="{StaticResource AmugramMobilePressedBrush}"
+                        HorizontalAlignment="Center"
+                        Margin="0,0,0,16">
+                        <FontIcon
+                            Glyph="&#xE715;"
+                            FontFamily="{StaticResource SymbolThemeFontFamily}"
+                            FontSize="30"
+                            Foreground="{StaticResource AmugramMobileAccentBrush}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw"/>
+                    </Border>
+
+                    <TextBlock
+                        x:Name="TitleLabel"
+                        Text="{CustomResource RecoveryEmail}"
+                        Style="{StaticResource AmugramMobileTitleTextStyle}"
+                        TextAlignment="Center"
+                        TextTrimming="None"
+                        TextWrapping="Wrap"
+                        Margin="0,0,0,8"/>
+                    <TextBlock
+                        Text="{CustomResource RestoreEmailSentInfo}"
+                        Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                        TextAlignment="Center"
+                        TextTrimming="None"
+                        TextWrapping="Wrap"
+                        Margin="0,0,0,16"/>
+
+                    <Border
+                        x:Name="RecoveryEmailCard"
+                        Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Padding="12,10">
+                        <StackPanel>
+                            <TextBlock
+                                Text="{CustomResource RecoveryEmail}"
+                                Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                TextAlignment="Center"
+                                Margin="4,0,4,4"/>
+                            <TextBlock
+                                x:Name="RecoveryEmailAddress"
+                                Text="{x:Bind ViewModel.RecoveryEmailAddressPattern, Mode=OneWay}"
+                                Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                FontWeight="SemiBold"
+                                TextAlignment="Center"
+                                TextTrimming="None"
+                                TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border
+                        x:Name="RecoveryCodeCard"
+                        Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Padding="12,8"
+                        Margin="0,16,0,0">
+                        <StackPanel>
+                            <TextBlock
+                                Text="{CustomResource PasswordCode}"
+                                Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                Margin="4,0,4,2"/>
+                            <PasswordBox
+                                x:Name="PrimaryInput"
+                                Password="{x:Bind ViewModel.RecoveryCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                PasswordRevealMode="Hidden"
+                                PlaceholderText="{CustomResource PasswordCode}"
+                                AutomationProperties.Name="{CustomResource PasswordCode}"
+                                KeyDown="PasswordBox_KeyDown"
+                                MinHeight="56"
+                                MinWidth="0"
+                                HorizontalContentAlignment="Center"
+                                Margin="0"
+                                TabIndex="1"/>
+                        </StackPanel>
+                    </Border>
+
+                    <ProgressBar
+                        x:Name="LoadingProgress"
+                        IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                        Background="Transparent"
+                        Height="3"
+                        Margin="0,8,0,0"/>
+
+                    <Button
+                        x:Name="NextButton"
+                        Content="{CustomResource OK}"
+                        Command="{x:Bind ViewModel.SendCommand}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Stretch"
+                        MinHeight="56"
+                        Margin="0,12,0,4"
+                        TabIndex="2"/>
+
+                    <HyperlinkButton
+                        x:Name="ForgotButton"
+                        Command="{x:Bind ViewModel.ForgotCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        MinHeight="48"
+                        Padding="12,8"
+                        TabIndex="3">
+                        <TextBlock
+                            Text="{x:Bind ConvertForgot(ViewModel.RecoveryEmailAddressPattern), Mode=OneWay}"
+                            Foreground="{StaticResource AmugramMobileAccentBrush}"
+                            TextAlignment="Center"
+                            TextTrimming="None"
+                            TextWrapping="Wrap"/>
+                    </HyperlinkButton>
+
+                    <StackPanel
+                        x:Name="ResetPanel"
+                        Visibility="{x:Bind (Visibility)ViewModel.IsResettable, Mode=OneWay}"
+                        Margin="0,16,0,0">
+                        <Border
+                            Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                            Padding="12,8">
+                            <StackPanel>
+                                <HyperlinkButton
+                                    x:Name="ResetButton"
+                                    Command="{x:Bind ViewModel.ResetCommand}"
+                                    Content="{CustomResource ResetMyAccount}"
+                                    Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                                    HorizontalAlignment="Center"
+                                    MinHeight="48"
+                                    TabIndex="4"/>
+                                <TextBlock
+                                    Text="{CustomResource ResetMyAccountText}"
+                                    Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                    TextAlignment="Center"
+                                    TextTrimming="None"
+                                    TextWrapping="Wrap"
+                                    Margin="4,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

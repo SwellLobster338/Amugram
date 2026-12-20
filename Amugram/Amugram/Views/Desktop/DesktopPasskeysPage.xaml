@@ -1,0 +1,99 @@
+﻿<!-- Unigram 2738a528, GPL-3.0. -->
+<local:HostedPage x:Class="Amugram.Views.Desktop.DesktopPasskeysPage"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                  xmlns:common="using:Amugram.Common"
+                  xmlns:controls="using:Amugram.Controls"
+                  xmlns:local="using:Amugram.Views"
+                  mc:Ignorable="d"
+                  >
+
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <SlideNavigationTransitionInfo />
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <local:HostedPage.Header><controls:PageHeader Text="{CustomResource Additional.LoginPasskeys}" /></local:HostedPage.Header>
+    <Grid Background="{ThemeResource PageBackgroundDarkBrush}">
+        <controls:TableListView x:Name="ScrollingHost"
+                                ItemsSource="{x:Bind ViewModel.Items}"
+                                IsItemClickEnabled="True" ItemClick="ListView_ItemClick"
+                                ContainerContentChanging="OnContainerContentChanging"
+                                
+                                SelectionMode="None">
+            <ListView.Header>
+                <controls:DesktopSettingsPanel HasTopPadding="False">
+                    <controls:LottieView Source="ms-appx:///Assets/Animations/DesktopPasskey.tgs" AutoPlay="True" IsCachingEnabled="False" IsLoopingEnabled="False" Width="140" Height="140" Margin="0,16,0,0" />
+                    <TextBlock Text="{CustomResource Additional.LoginPasskeys}" FontSize="24" TextAlignment="Center" Margin="0,0,0,16" />
+                    <TextBlock common:TextBlockHelper.Markdown="{CustomResource Desktop.PasskeyTopInfo}"
+                               Style="{StaticResource InfoBodyTextBlockStyle}"
+                               TextAlignment="Center"
+                               Margin="12,0,12,0"
+                               MaxWidth="480" />
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                  Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                  HorizontalAlignment="Center" Width="32" Height="32" Margin="0,16,0,0" />
+                    <TextBlock Text="{CustomResource Additional.PasskeyNone}"
+                               Visibility="{x:Bind ViewModel.HasNoPasskeys, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               Style="{StaticResource InfoBodyTextBlockStyle}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="24,16" />
+                </controls:DesktopSettingsPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
+                          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                          Padding="12,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid
+                              Margin="0,6,10,6"
+                              Grid.RowSpan="2">
+                            <TextBlock Text="&#xE192;"
+                                       FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram"
+                                       FontSize="20"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <TextBlock x:Name="TitleLabel"
+                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                   TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis"
+                                   Grid.Column="1"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Bottom" />
+                        <TextBlock x:Name="SubtitleLabel"
+                                   VerticalAlignment="Top"
+                                   Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextWrapping="NoWrap"
+                                   Grid.Column="1"
+                                   Grid.Row="1"
+                                   MaxLines="1" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <controls:DesktopSettingsPanel IsFooter="True" Margin="0,2,0,0">
+                    <TextBlock x:Name="ErrorLabel" Text="{x:Bind ViewModel.ErrorText, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind ViewModel.ErrorText, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}" Margin="24,0,24,16" Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}" />
+                    <Button Content="{CustomResource Retry}" Click="Retry_Click" MinHeight="44" Margin="24,0,24,16"
+                            Visibility="{x:Bind ViewModel.CanRetryLoad, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock Text="{CustomResource Additional.PasskeyPlatformLimit}" TextWrapping="Wrap"
+                               Style="{StaticResource InfoCaptionTextBlockStyle}" Margin="24,0,24,16" />
+                </controls:DesktopSettingsPanel>
+            </ListView.Footer>
+        </controls:TableListView>
+    </Grid>
+</local:HostedPage>

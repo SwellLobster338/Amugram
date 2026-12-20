@@ -1,0 +1,212 @@
+<local:HostedPage
+    x:Class="Amugram.Views.Settings.SettingsNotificationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:settings="using:Amugram.ViewModels.Settings"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:HostedPage.Resources>
+        <ResourceDictionary>
+            <StaticResource x:Key="ApplicationPageBackgroundThemeBrush" ResourceKey="AmugramMobileSurfaceBrush" />
+        </ResourceDictionary>
+    </local:HostedPage.Resources>
+
+    <local:HostedPage.Header>
+        <controls:PageHeader Text="{CustomResource NotificationsAndSounds}"/>
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <ScrollViewer x:Name="ScrollingHost"
+                      AutomationProperties.Name="{CustomResource NotificationsAndSounds}"
+                      AutomationProperties.LandmarkType="Main"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Auto">
+            <StackPanel Margin="0,8,0,24">
+                <controls:HeaderedControl
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}"
+                    Header="{CustomResource ShowNotificationsFor}"
+                    Footer="{CustomResource ShowNotificationsForInfo}"
+                    AutomationProperties.Name="{CustomResource ShowNotificationsFor}">
+                    <ToggleSwitch
+                        IsOn="{x:Bind ViewModel.IsAllAccountsNotifications, Mode=TwoWay}"
+                        Header="{CustomResource AllAccounts}"
+                        AutomationProperties.Name="{CustomResource AllAccounts}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Style="{StaticResource CheckButtonStyle}"/>
+                </controls:HeaderedControl>
+
+                <ItemsControl AutomationProperties.Name="{CustomResource NotificationsAndSounds}"
+                              ItemsSource="{x:Bind ViewModel.Scopes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="settings:SettingsNotificationsScope">
+                            <controls:HeaderedControl
+                                Margin="0,0,0,8"
+                                Padding="0,8,0,0"
+                                Radius="{StaticResource AmugramMobileRadiusCard}"
+                                Header="{x:Bind Title}"
+                                AutomationProperties.Name="{x:Bind Title}">
+                                <CheckBox
+                                    Click="{x:Bind SendExecute}"
+                                    IsEnabled="{x:Bind IsEditable, Mode=OneWay}"
+                                    IsChecked="{x:Bind Alert, Mode=TwoWay}"
+                                    Content="{CustomResource Alert}"
+                                    AutomationProperties.Name="{CustomResource Alert}"
+                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    FontSize="{StaticResource AmugramMobileTypeBody}"
+                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                    Margin="12,0"/>
+                                <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
+                                
+                                <CheckBox
+                                    Click="{x:Bind SendExecute}"
+                                    IsEnabled="{x:Bind IsEditable, Mode=OneWay}"
+                                    IsChecked="{x:Bind Preview, Mode=TwoWay}"
+                                    Content="{CustomResource MessagePreview}"
+                                    AutomationProperties.Name="{CustomResource MessagePreview}"
+                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    FontSize="{StaticResource AmugramMobileTypeBody}"
+                                    Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                    Margin="12,0"/>
+                                <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
+                                
+                                <controls:BadgeButton
+                                    IsEnabled="False"
+                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                    HorizontalAlignment="Stretch"
+                                    Content="{CustomResource Sound}"
+                                    Badge="{CustomResource SoundDefault}"
+                                    AutomationProperties.Name="{CustomResource Sound}"/>
+                                
+                                <controls:BadgeButton
+                                    Click="{x:Bind ExceptionsExecute}"
+                                    MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                    HorizontalAlignment="Stretch"
+                                    Content="{CustomResource NotificationsExceptions}"
+                                    Badge="{x:Bind ExceptionsCount, Mode=OneWay}"
+                                    AutomationProperties.Name="{CustomResource NotificationsExceptions}"/>
+                            </controls:HeaderedControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                
+                <controls:HeaderedControl
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}"
+                    Header="{CustomResource InAppNotifications}">
+                    <CheckBox
+                        IsChecked="{x:Bind ViewModel.InAppSounds, Mode=TwoWay}"
+                        Content="{CustomResource InAppSounds}"
+                        AutomationProperties.Name="{CustomResource InAppSounds}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Margin="12,0,12,0"/>
+                    <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
+
+                    <StackPanel Visibility="{x:Bind (Visibility)ViewModel.IsVibrationAvailable, Mode=OneWay}">
+                        <CheckBox
+                            IsChecked="{x:Bind ViewModel.InAppVibrate, Mode=TwoWay}"
+                            Content="{CustomResource InAppVibrate}"
+                            AutomationProperties.Name="{CustomResource InAppVibrate}"
+                            MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            FontSize="{StaticResource AmugramMobileTypeBody}"
+                            Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                            Margin="12,0,12,0"/>
+                        <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
+                    </StackPanel>
+
+                    <CheckBox 
+                        IsChecked="{x:Bind ViewModel.InAppPreview, Mode=TwoWay}"
+                        Content="{CustomResource InAppPreview}"
+                        AutomationProperties.Name="{CustomResource InAppPreview}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Margin="12,0"/>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}"
+                    Header="{CustomResource Events}">
+                    <ToggleSwitch
+                        IsOn="{x:Bind ViewModel.IsContactEnabled, Mode=TwoWay}"
+                        Header="{CustomResource ContactJoined}"
+                        AutomationProperties.Name="{CustomResource ContactJoined}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Style="{StaticResource CheckButtonStyle}"/>
+                    <ToggleSwitch
+                        IsOn="{x:Bind ViewModel.IsPinnedEnabled, Mode=TwoWay}"
+                        Header="{CustomResource PinnedMessages}"
+                        AutomationProperties.Name="{CustomResource PinnedMessages}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Style="{StaticResource CheckButtonStyle}"/>
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}"
+                    Header="{CustomResource BadgeNumber}">
+                    <ToggleSwitch
+                        IsOn="{x:Bind ViewModel.IncludeMutedChats, Mode=TwoWay}"
+                        Header="{CustomResource BadgeNumberMutedChats}"
+                        AutomationProperties.Name="{CustomResource BadgeNumberMutedChats}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Style="{StaticResource CheckButtonStyle}"/>
+                    <ToggleSwitch
+                        IsOn="{x:Bind ViewModel.CountUnreadMessages, Mode=TwoWay}"
+                        Header="{CustomResource BadgeNumberUnread}"
+                        AutomationProperties.Name="{CustomResource BadgeNumberUnread}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        FontSize="{StaticResource AmugramMobileTypeBody}"
+                        Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                        Style="{StaticResource CheckButtonStyle}"/>
+                    <!--<TextBlock Text="{x:Bind ConvertCountInfo(ViewModel.CountUnreadMessages),Mode=OneWay}" Margin="12,8,12,0" Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}" Style="{StaticResource CaptionTextBlockStyle}"/>-->
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl
+                    Margin="0,0,0,8"
+                    Padding="0,8,0,0"
+                    Radius="{StaticResource AmugramMobileRadiusCard}"
+                    Footer="{CustomResource UndoAllCustom}">
+                    <controls:BadgeButton
+                        Content="{CustomResource ResetAllNotifications}"
+                        AutomationProperties.Name="{CustomResource ResetAllNotifications}"
+                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        HorizontalAlignment="Stretch"
+                        Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}"
+                        Command="{x:Bind ViewModel.ResetCommand}"/>
+                </controls:HeaderedControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</local:HostedPage>

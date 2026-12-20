@@ -1,0 +1,611 @@
+<local:HostedPage
+    x:Class="Amugram.Views.ProfilePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Amugram.Views"
+    xmlns:controls="using:Amugram.Controls"
+    xmlns:chats="using:Amugram.Views.Chats"
+    xmlns:common="using:Amugram.Common"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Loaded="OnLoaded">
+
+    <local:HostedPage.Resources>
+        <Style x:Key="ProfileSectionStyle" TargetType="controls:HeaderedControl">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Radius" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="controls:HeaderedControl">
+                        <Grid x:Name="ContentRoot" Padding="{TemplateBinding Padding}" Margin="12,0" MaxWidth="640">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{TemplateBinding Header}"
+                                       Margin="12,8,12,6"
+                                       Style="{StaticResource SettingsGroupTextBlockStyle}"
+                                       Visibility="{Binding Header, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}"/>
+                            <Border Grid.Row="1"
+                                    Background="{StaticResource AmugramMobileSurfaceBrush}"
+                                    CornerRadius="{TemplateBinding Radius}">
+                                <ItemsPresenter/>
+                            </Border>
+                            <TextBlock Grid.Row="2"
+                                       common:TextBlockHelper.Markdown="{TemplateBinding Footer}"
+                                       Margin="12,8"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                       Visibility="{Binding Footer, RelativeSource={RelativeSource Mode=TemplatedParent}, Converter={StaticResource NullToVisibilityConverter}}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ProfileDetailsRowStyle" TargetType="controls:BadgeButton" BasedOn="{StaticResource GlyphSubtitleBadgeButtonStyle}">
+            <Setter Property="BorderBrush" Value="{StaticResource AmugramMobileSeparatorBrush}"/>
+        </Style>
+        <Style x:Key="ProfileActionRowStyle" TargetType="controls:BadgeButton" BasedOn="{StaticResource GlyphBadgeButtonStyle}">
+            <Setter Property="BorderBrush" Value="{StaticResource AmugramMobileSeparatorBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </local:HostedPage.Resources>
+
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <EntranceNavigationTransitionInfo/>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <local:HostedPage.Header>
+        <controls:ContentPageHeader
+            Background="{StaticResource AmugramMobileSurfaceBrush}"
+            BorderBrush="{StaticResource AmugramMobileSeparatorBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="ScrollingInfo">
+                    <TextBlock
+                        Text="{CustomResource Info}"
+                        Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                        Style="{StaticResource BaseTextBlockStyle}"
+                        VerticalAlignment="Center"
+                        Margin="12,0"/>
+                </Border>
+
+                <Grid x:Name="InfoPanel" Margin="8,0,0,0" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <controls:ProfilePicture
+                        x:Name="PhotoInfo"
+                        AutomationProperties.Name="{CustomResource AccDescrProfilePicture}"
+                        Width="{ThemeResource ChatPhotoSize}"
+                        Height="{ThemeResource ChatPhotoSize}"
+                        Margin="0,0,8,0"/>
+
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,4,0" Grid.Column="1" MinWidth="0">
+                        <TextBlock
+                            x:Name="TitleInfo"
+                            Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                            Style="{StaticResource BaseTextBlockStyle}"
+                            FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                            TextWrapping="NoWrap"
+                            TextTrimming="CharacterEllipsis"
+                            MaxLines="1"/>
+                        <Grid HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="0"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Name="SubtitleInfo"
+                                Foreground="{ThemeResource PageHeaderDisabledBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextWrapping="NoWrap"
+                                TextTrimming="CharacterEllipsis"/>
+                            <ContentControl x:Name="EmojiStatusInfo"
+                                            Grid.Column="1"
+                                            Width="17"
+                                            Height="17"
+                                            Margin="4,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="Collapsed"
+                                            IsHitTestVisible="False"/>
+                            <Border x:Name="ProfileAccentBadgeInfo"
+                                    Grid.Column="2"
+                                    Width="12"
+                                    Height="12"
+                                    Margin="5,0,0,0"
+                                    CornerRadius="6"
+                                    BorderThickness="1"
+                                    BorderBrush="{ThemeResource PageHeaderDisabledBrush}"
+                                    VerticalAlignment="Center"
+                                    Visibility="Collapsed"
+                                    IsHitTestVisible="False"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <controls:GlyphButton
+                    x:Name="Call"
+                    Glyph="&#xE13A;"
+                    AutomationProperties.Name="{CustomResource Call}"
+                    ToolTipService.ToolTip="{CustomResource Call}"
+                    Visibility="Collapsed"
+                    Command="{x:Bind ViewModel.CallCommand}"
+                    Style="{StaticResource HeaderGlyphButtonStyle}"
+                    Grid.Column="1"/>
+
+                <controls:GlyphButton
+                    x:Name="GroupInvite"
+                    Glyph="&#xE8FA;"
+                    AutomationProperties.Name="{CustomResource AddMember}"
+                    ToolTipService.ToolTip="{CustomResource AddMember}"
+                    Visibility="Collapsed"
+                    Command="{x:Bind ViewModel.InviteCommand}"
+                    Style="{StaticResource HeaderGlyphButtonStyle}"
+                    Grid.Column="1"/>
+
+                <controls:GlyphButton
+                    x:Name="Edit"
+                    Glyph="&#xE713;"
+                    AutomationProperties.Name="{CustomResource Edit}"
+                    ToolTipService.ToolTip="{CustomResource Edit}"
+                    Visibility="Collapsed"
+                    Command="{x:Bind ViewModel.EditCommand}"
+                    Style="{StaticResource HeaderGlyphButtonStyle}"
+                    Grid.Column="2"/>
+
+                <Rectangle
+                    Height="1"
+                    VerticalAlignment="Bottom"
+                    Grid.ColumnSpan="4"
+                    Fill="{ThemeResource TelegramSeparatorMediumBrush}"
+                    IsHitTestVisible="False"/>
+
+                <Button Click="Menu_ContextRequested"
+                        Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                        MinWidth="48"
+                        Padding="{StaticResource EllipsisButtonPadding}"
+                        Style="{StaticResource EllipsisButton}"
+                        AutomationProperties.Name="{CustomResource AccDescrMoreOptions}"
+                        ToolTipService.ToolTip="{CustomResource AccDescrMoreOptions}"
+                        Grid.Column="3">
+                    <FontIcon
+                        x:Name="EllipsisIcon"
+                        VerticalAlignment="Center"
+                        FontFamily="{StaticResource SymbolThemeFontFamily}"
+                        FontSize="16"
+                        Glyph="&#xE10C;"
+                        Height="{ThemeResource AppBarExpandButtonCircleDiameter}" />
+                </Button>
+            </Grid>
+        </controls:ContentPageHeader>
+    </local:HostedPage.Header>
+
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+        <Grid x:Name="ContentPanel" SizeChanged="OnSizeChanged">
+            <ScrollViewer
+                x:Name="ScrollingHost"
+                HorizontalScrollMode="Disabled"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                VerticalScrollMode="Auto"
+                Grid.Row="1">
+                <StackPanel x:Name="Test" Padding="0,0,0,16">
+                    <StackPanel.Resources>
+                        <Style TargetType="controls:HeaderedControl" BasedOn="{StaticResource ProfileSectionStyle}"/>
+                        <Style TargetType="controls:ContentPageHeader">
+                            <Setter Property="Background" Value="{StaticResource AmugramMobileSurfaceBrush}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource AmugramMobileSeparatorBrush}"/>
+                            <Setter Property="MinHeight" Value="48"/>
+                        </Style>
+                        <Style TargetType="controls:TopNavView">
+                            <Setter Property="MinHeight" Value="48"/>
+                            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Enabled"/>
+                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+                            <Setter Property="ScrollViewer.IsHorizontalScrollChainingEnabled" Value="False"/>
+                            <Setter Property="ScrollViewer.IsHorizontalRailEnabled" Value="True"/>
+                            <Setter Property="ScrollViewer.IsVerticalScrollChainingEnabled" Value="True"/>
+                            <Setter Property="ScrollViewer.BringIntoViewOnFocusChange" Value="True"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <Border Background="{StaticResource AmugramMobileSurfaceBrush}"
+                            BorderBrush="{StaticResource AmugramMobileSeparatorBrush}"
+                            BorderThickness="0,0,0,1">
+                        <Grid x:Name="HeaderPanel" Padding="16,16,16,12" MaxWidth="640">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border x:Name="HeaderOverlay" Grid.RowSpan="3" IsHitTestVisible="False"/>
+
+                            <Grid x:Name="ProfileIdentity">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*" MinWidth="0"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:ProfilePicture
+                                    x:Name="Photo"
+                                    Width="88"
+                                    Height="88"
+                                    VerticalAlignment="Center"
+                                    Click="Photo_Click"
+                                    AutomationProperties.Name="{CustomResource AccDescrProfilePicture}"/>
+
+                                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="0">
+                                    <Grid x:Name="LabelTitle" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MinWidth="0"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="Title"
+                                                   Grid.Column="0"
+                                                   HorizontalAlignment="Left"
+                                                   MinWidth="0"
+                                                   MaxWidth="240"
+                                                   MaxLines="2"
+                                                   TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   IsTextSelectionEnabled="True"
+                                                   Style="{StaticResource AmugramMobileTitleTextStyle}"
+                                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"/>
+                                        <ContentControl x:Name="EmojiStatus"
+                                                        Grid.Column="1"
+                                                        Width="19"
+                                                        Height="19"
+                                                        Margin="4,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="Collapsed"
+                                                        IsHitTestVisible="False"/>
+                                        <Border x:Name="ProfileAccentBadge"
+                                                Grid.Column="2"
+                                                Width="12"
+                                                Height="12"
+                                                Margin="5,0,0,0"
+                                                CornerRadius="6"
+                                                BorderThickness="1"
+                                                BorderBrush="{ThemeResource PageHeaderDisabledBrush}"
+                                                VerticalAlignment="Center"
+                                                Visibility="Collapsed"
+                                                IsHitTestVisible="False"/>
+                                        <Grid x:Name="Verified" Grid.Column="3" Visibility="Collapsed" Margin="5,0,0,0" VerticalAlignment="Center">
+                                            <Path Width="16" Height="16" Stretch="Uniform" Data="F1M33,0L23,3 12.999,0 9,9 0,13 2.999,23 0,33 9,37 12.999,46 23,43 33,46 37,37 46,33 43,23 46,13 37,9z M31.485,14.514L35.727,18.757 23.707,30.778 19.464,35.021 15.221,30.778 10.271,25.828 14.514,21.586 19.464,26.535z" Fill="{ThemeResource ChatVerifiedBadgeBrush}" StrokeThickness="0" />
+                                        </Grid>
+                                    </Grid>
+
+                                    <TextBlock x:Name="Subtitle"
+                                               Margin="0,4,0,0"
+                                               HorizontalAlignment="Left"
+                                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                               MaxWidth="280"
+                                               MaxLines="2"
+                                               TextWrapping="Wrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border x:Name="SendMessage"
+                                    Grid.Row="1"
+                                    Height="48"
+                                    CornerRadius="{StaticResource AmugramMobileRadiusPill}"
+                                    Margin="0,12,0,0">
+                                <Border.Background>
+                                    <SolidColorBrush Opacity="0.16" Color="{ThemeResource SystemAccentColor}"/>
+                                </Border.Background>
+                                <controls:BadgeButton
+                                    Glyph="&#xE8BD;"
+                                    Command="{x:Bind ViewModel.SendMessageCommand}"
+                                    Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
+                                    AutomationProperties.Name="{CustomResource AccDescrOpenChat}"
+                                    ToolTipService.ToolTip="{CustomResource AccDescrOpenChat}"
+                                    Style="{StaticResource GlyphBadgeButtonStyle}"
+                                    MinHeight="48"
+                                    BorderBrush="Transparent"
+                                    Padding="12,0"
+                                    HorizontalContentAlignment="Left">
+                                    <TextBlock Text="{CustomResource AccDescrOpenChat}"
+                                               VerticalAlignment="Center"
+                                               Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                               Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               TextWrapping="NoWrap"/>
+                                </controls:BadgeButton>
+                            </Border>
+
+                            <Button x:Name="ModernProfileAudio"
+                                    Tag="profileAudio"
+                                    Click="ModernProfile_Click"
+                                    AutomationProperties.Name="{Binding ElementName=ModernProfileAudioTitle, Path=Text}"
+                                    Grid.Row="2"
+                                    Margin="0,4,0,0"
+                                    Visibility="Collapsed"
+                                    MinHeight="48"
+                                    Padding="12,0"
+                                    Style="{StaticResource EmptyButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="24"/>
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ModernProfileAudioTitle"
+                                               Grid.Column="1"
+                                               FontSize="14"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               TextWrapping="NoWrap"/>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <controls:HeaderedControl
+                        x:Name="ProfileDetailsSection"
+                        EdgeToEdge="False"
+                        Margin="0,8,0,0">
+                        <Grid x:Name="DescriptionPanel" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="48"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="{CustomResource Copy}" Command="{x:Bind ViewModel.CopyDescriptionCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;"/>
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Grid.ContextFlyout>
+                            <Border Height="48" VerticalAlignment="Top">
+                                <TextBlock
+                                    FontSize="16"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    Text="&#xE946;"
+                                    FontFamily="{StaticResource SymbolThemeFontFamily}"/>
+                            </Border>
+
+                            <RichTextBlock x:Name="DescriptionLabel"
+                                           ContextRequested="About_ContextRequested"
+                                           ContextMenuOpening="About_ContextMenuOpening"
+                                           Padding="0,12,12,12"
+                                           Style="{StaticResource BodyRichTextBlockStyle}"
+                                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                           Grid.Column="1">
+                                <Paragraph>
+                                    <Span x:Name="DescriptionSpan"/>
+                                </Paragraph>
+                            </RichTextBlock>
+
+                            <TextBlock x:Name="DescriptionTitle"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                       Margin="0,0,12,12"
+                                       Grid.Column="1"
+                                       Grid.Row="1"/>
+
+                            <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="48,0,12,0" Grid.Row="2" Grid.ColumnSpan="2"/>
+                        </Grid>
+
+                        <controls:BadgeButton
+                            x:Name="UserPhone"
+                            Visibility="Collapsed"
+                            Content="{CustomResource Phone}"
+                            Style="{StaticResource ProfileDetailsRowStyle}"
+                            Glyph="&#xE717;"
+                            MinHeight="56">
+                            <Button.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="{CustomResource Copy}" Command="{x:Bind ViewModel.CopyPhoneCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;"/>
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.ContextFlyout>
+                        </controls:BadgeButton>
+
+                        <controls:BadgeButton
+                            x:Name="Username"
+                            Visibility="Collapsed"
+                            Content="{CustomResource Username}"
+                            Style="{StaticResource ProfileDetailsRowStyle}"
+                            Glyph="&#xE168;"
+                            MinHeight="56">
+                            <Button.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="{CustomResource Copy}" Command="{x:Bind ViewModel.CopyUsernameCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;"/>
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="{CustomResource CopyLink}" Command="{x:Bind ViewModel.CopyUsernameLinkCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE71B;"/>
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.ContextFlyout>
+                        </controls:BadgeButton>
+
+                        <controls:BadgeButton
+                            x:Name="Location"
+                            Visibility="Collapsed"
+                            Content="{CustomResource AttachLocation}"
+                            Style="{StaticResource ProfileDetailsRowStyle}"
+                            Glyph="&#xE1C4;"
+                            MinHeight="56">
+                            <Button.ContextFlyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="{CustomResource Copy}" Command="{x:Bind ViewModel.CopyUsernameCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8C8;"/>
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.ContextFlyout>
+                        </controls:BadgeButton>
+
+                        <Grid x:Name="NotificationsPanel">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="48"/>
+                                <ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock
+                                x:Name="NotificationGlyph"
+                                FontSize="16"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                AutomationProperties.AccessibilityView="Raw"
+                                Text="&#xEA8F;"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"/>
+
+                            <ToggleSwitch x:Name="Notifications"
+                                          Padding="48,8,12,8"
+                                          Header="{CustomResource Notifications}"
+                                          Style="{StaticResource CheckButtonStyle}"
+                                          Toggled="Notifications_Toggled"
+                                          MinHeight="56"
+                                          Grid.ColumnSpan="2"/>
+                        </Grid>
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl
+                        x:Name="ModernProfileFeatures"
+                        EdgeToEdge="False"
+                        Margin="0,8,0,0"
+                        Visibility="Collapsed">
+                        <controls:BadgeButton x:Name="ModernSendGift" Content="{CustomResource Additional.BackportText302}" Tag="sendGift" Click="ModernProfile_Click" Style="{StaticResource ProfileActionRowStyle}" FontFamily="Segoe MDL2 Assets" Glyph="&#xE734;" MinHeight="56"/>
+                        <controls:BadgeButton x:Name="ModernCreateStory" Content="{CustomResource Additional.BackportText123}" Tag="createStory" Click="ModernProfile_Click" Style="{StaticResource TextGlyphButtonStyle}" FontFamily="Segoe MDL2 Assets" Glyph="&#xE710;" Visibility="Collapsed" MinHeight="56"/>
+                        <controls:BadgeButton x:Name="ModernChannelMessages" Content="{CustomResource Additional.BackportText090}" Tag="messages" Click="ModernProfile_Click" Style="{StaticResource TextGlyphButtonStyle}" FontFamily="Segoe MDL2 Assets" Glyph="&#xE8F2;" Visibility="Collapsed" MinHeight="56"/>
+                        <controls:BadgeButton x:Name="ModernChannelMessagesSettings" Content="{CustomResource Additional.BackportText091}" Tag="messagesSettings" Click="ModernProfile_Click" Style="{StaticResource TextGlyphButtonStyle}" FontFamily="Segoe MDL2 Assets" Glyph="&#xE713;" Visibility="Collapsed" MinHeight="56"/>
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl
+                        x:Name="ChannelMembersPanel"
+                        EdgeToEdge="False"
+                        Header="{CustomResource ChannelMembers}"
+                        Radius="{StaticResource AmugramMobileRadiusCard}"
+                        Margin="0,8,0,0"
+                        Visibility="Collapsed">
+                        <controls:BadgeButton
+                            x:Name="Members"
+                            Content="{CustomResource ChannelSubscribers}"
+                            Command="{x:Bind ViewModel.MembersCommand}"
+                            Style="{StaticResource ProfileActionRowStyle}"
+                            Glyph="&#xE902;"
+                            MinHeight="56"/>
+                        <controls:BadgeButton
+                            x:Name="Admins"
+                            Content="{CustomResource ChannelAdministrators}"
+                            Command="{x:Bind ViewModel.AdminsCommand}"
+                            Style="{StaticResource ProfileActionRowStyle}"
+                            Glyph="&#xE734;"
+                            MinHeight="56"/>
+                        <controls:BadgeButton
+                            x:Name="Banned"
+                            Content="{CustomResource ChannelBlockedUsers}"
+                            Command="{x:Bind ViewModel.BannedCommand}"
+                            Style="{StaticResource ProfileActionRowStyle}"
+                            Glyph="&#xF140;"
+                            MinHeight="56"/>
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl
+                        x:Name="CommunityPanel"
+                        EdgeToEdge="False"
+                        Margin="0,8,0,0"
+                        Visibility="Collapsed">
+                        <controls:BadgeButton
+                            x:Name="CommunityButton"
+                            Content="{CustomResource CommunityTitle}"
+                            Command="{x:Bind ViewModel.OpenCommunityCommand}"
+                            Style="{StaticResource ProfileActionRowStyle}"
+                            Glyph="&#xE902;"
+                            MinHeight="56"/>
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl
+                        x:Name="MiscPanel"
+                        EdgeToEdge="False"
+                        Margin="0,8,0,0">
+                        <controls:BadgeButton x:Name="SecretLifetime"
+                                              Visibility="Collapsed"
+                                              Command="{x:Bind ViewModel.SetTimerCommand}"
+                                              Content="{CustomResource MessageLifetime}"
+                                              MinHeight="56"/>
+
+                        <controls:BadgeButton x:Name="SecretHashKey"
+                                              Visibility="Collapsed"
+                                              Content="{CustomResource EncryptionKey}"
+                                              Command="{x:Bind ViewModel.IdenticonCommand}"
+                                              MinHeight="56"/>
+
+                        <controls:BadgeButton
+                            x:Name="UserStartSecret"
+                            Visibility="Collapsed"
+                            Content="{CustomResource StartEncryptedChat}"
+                            Command="{x:Bind ViewModel.SecretChatCommand}"
+                            MinHeight="56"
+                            Foreground="{ThemeResource TelegramSecretChatForegroundBrush}"/>
+
+                        <controls:BadgeButton
+                            x:Name="GroupLeave"
+                            Visibility="Collapsed"
+                            Content="{CustomResource LeaveChannel}"
+                            Command="{x:Bind ViewModel.DeleteCommand}"
+                            MinHeight="56"
+                            Foreground="Red"/>
+                    </controls:HeaderedControl>
+
+                    <Border
+                        x:Name="MembersPanel"
+                        Visibility="Collapsed"
+                        Margin="12,16,12,0">
+                        <TextBlock Text="{CustomResource ChannelMembers}" Margin="12,0,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
+                    </Border>
+
+                    <chats:ChatSharedMediaView
+                        x:Name="SharedMedia"
+                        Margin="0,8,0,0"
+                        IsEmbedded="True"
+                        Height="64"
+                        MinHeight="64"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</local:HostedPage>

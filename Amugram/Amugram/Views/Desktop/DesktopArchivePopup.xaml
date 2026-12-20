@@ -1,0 +1,68 @@
+﻿<!-- SettingsArchivePopup, Unigram 2738a528, GPL-3.0. -->
+<controls:ContentPopup x:Class="Amugram.Views.Desktop.DesktopArchivePopup"
+                       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                       xmlns:local="using:Amugram.Views.Settings.Popups"
+                       xmlns:controls="using:Amugram.Controls"
+                       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                       mc:Ignorable="d"
+                       PrimaryButtonClick="ContentDialog_PrimaryButtonClick">
+
+    <StackPanel>
+        <TextBlock x:Name="Error" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource SystemControlErrorTextForegroundBrush}" />
+        <StackPanel BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="0,0,0,16"
+                    Margin="0,0,0,16">
+            <TextBlock Text="{CustomResource Desktop.ArchiveSettingUnmutedFolders}"
+                       Style="{StaticResource BaseTextBlockStyle}" />
+
+            <CheckBox x:Name="UnmutedChats"
+                      Content="{CustomResource Desktop.ArchiveSettingUnmutedFoldersCheck}"
+                      Margin="0,4,0,2" />
+
+            <TextBlock Text="{CustomResource Desktop.ArchiveSettingUnmutedFoldersInfo}"
+                       Style="{StaticResource InfoCaptionTextBlockStyle}" />
+        </StackPanel>
+
+        <StackPanel x:Name="ChatsFromFoldersPanel"
+                    Visibility="{x:Bind UnmutedChats.IsChecked, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}"
+                    BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="0,0,0,16"
+                    Margin="0,0,0,16">
+            <TextBlock Text="{CustomResource Desktop.ArchiveSettingUnmutedChats}"
+                       Style="{StaticResource BaseTextBlockStyle}" />
+
+            <CheckBox x:Name="ChatsFromFolders"
+                      Content="{CustomResource Desktop.ArchiveSettingUnmutedChatsCheck}"
+                      Margin="0,4,0,2" />
+
+            <TextBlock Text="{CustomResource Desktop.ArchiveSettingUnmutedChatsInfo}"
+                       Style="{StaticResource InfoCaptionTextBlockStyle}" />
+        </StackPanel>
+
+        <StackPanel x:Name="NewChatsPanel">
+            <TextBlock Text="{CustomResource Desktop.NewChatsFromNonContacts}"
+                       Style="{StaticResource BaseTextBlockStyle}" />
+
+            <Grid Margin="0,4,0,2">
+                <TextBlock x:Name="NewChatsLock"
+                           Text="&#xE9BE;"
+                           Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                           FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram"
+                           FontSize="16"
+                           Padding="2,8,2,6" />
+                <CheckBox x:Name="NewChats"
+                                       Click="NewChats_Click"
+                                       
+                                       Content="{CustomResource Desktop.NewChatsFromNonContactsCheck}"
+                                        />
+            </Grid>
+
+            <TextBlock Text="{CustomResource Desktop.ArchiveAndMuteInfo}"
+                       Style="{StaticResource InfoCaptionTextBlockStyle}" />
+        </StackPanel>
+    </StackPanel>
+</controls:ContentPopup>
