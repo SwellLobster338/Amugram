@@ -28,6 +28,10 @@ Amugram may read a location when you request a map or choose to share a location
 
 For push notifications, Amugram obtains a Windows Push Notification Services (WNS) channel URI and registers it with Telegram through TDLib. Telegram uses that registration to request notifications for your account, and Microsoft/Windows delivers them to the device. Notification content shown on the lock screen depends on Telegram and Windows notification settings. The WNS channel URI and registration identifier are stored in the application's private settings.
 
+### Bots and Mini Apps
+
+Bots and Mini Apps are operated by their respective developers. Opening a Mini App connects to its website, which can receive ordinary web connection information such as your IP address. Telegram can provide the app with launch data, including account or chat information where applicable. Some features request additional access, such as contact information or permission to send messages. Review the request and the developer's privacy policy before granting access. Information you submit to a bot or Mini App may be processed by that developer under its own policy.
+
 ### Payments
 
 If you open a Telegram payment flow, Telegram and the payment provider shown in that flow process the payment information. Some card-tokenization flows in the application connect to Stripe. Amugram does not operate a payment-processing server; provider-specific privacy terms apply.
@@ -97,6 +101,10 @@ Amugram может получить координаты, когда вы отк
 ### Уведомления
 
 Для push-уведомлений Amugram получает URI канала Windows Push Notification Services (WNS) и регистрирует его в Telegram через TDLib. Telegram использует регистрацию для запроса уведомлений вашей учётной записи, а Microsoft/Windows доставляет их на устройство. Содержание уведомлений на экране блокировки зависит от настроек Telegram и Windows. URI канала WNS и идентификатор регистрации хранятся в закрытых настройках приложения.
+
+### Боты и мини-приложения
+
+Ботами и мини-приложениями управляют их разработчики. При открытии мини-приложения устанавливается соединение с его сайтом, которому могут быть доступны обычные данные веб-соединения, включая IP-адрес. Telegram может передать приложению данные запуска, в том числе сведения об учётной записи или чате, когда это применимо. Некоторые функции запрашивают дополнительный доступ, например к контактным данным или отправке сообщений. Перед предоставлением доступа ознакомьтесь с запросом и политикой разработчика. Данные, которые вы отправляете боту или мини-приложению, могут обрабатываться его разработчиком по собственным правилам.
 
 ### Платежи
 
