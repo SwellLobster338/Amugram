@@ -457,7 +457,7 @@ namespace Amugram.ViewModels
             }
 
             await Launcher.LaunchFileAsync(file);
-            Application.Current.Exit();
+            Amugram.App.ExitWithMiniDiagnostic("exit_update_main");
         }
 #endif
         public RelayCommand CreateSecretChatCommand { get; }

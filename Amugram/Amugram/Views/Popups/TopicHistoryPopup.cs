@@ -37,6 +37,8 @@ namespace Amugram.Views.Popups
         private StorageFile _attachment;
         private bool _asDocument;
         private bool _sending;
+        private Message _replyTarget;
+        private Action<Message> _setReply;
         private int _generation;
         private bool _scrollAttached;
         private IEventAggregator _aggregator;
@@ -45,6 +47,9 @@ namespace Amugram.Views.Popups
         public sealed class HistoryRow
         {
             public Message Message { get; set; }
+            public RelayCommand ReplyCommand { get; set; }
+            public string ReplyLabel { get; set; }
+            public Visibility ReplyVisibility { get; set; }
             public string Text { get; set; }
             public string Context { get; set; }
             public Visibility ContextVisibility { get; set; }
@@ -64,6 +69,7 @@ namespace Amugram.Views.Popups
         [Windows.UI.Xaml.Data.Bindable]
         public sealed class HistoryReaction
         {
+            public FormattedText Formatted { get; set; }
             public Message Message { get; set; }
             public ReactionType Type { get; set; }
             public bool IsChosen { get; set; }
@@ -91,6 +97,21 @@ namespace Amugram.Views.Popups
             input.MaxHeight = 120;
             var selected = new TextBlock { TextWrapping = TextWrapping.Wrap };
             var composer = new MobileStackPanel { ItemSpacing = 6, Margin = new Thickness(12) };
+            var replyLabel = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+            var cancelReply = new Button { Content = new SymbolIcon(Symbol.Cancel), MinWidth = 44, MinHeight = 44 };
+            Compact(cancelReply, Symbol.Cancel);
+            var replyBar = new Grid { Visibility = Visibility.Collapsed };
+            replyBar.ColumnDefinitions.Add(new ColumnDefinition()); replyBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(cancelReply, 1); replyBar.Children.Add(replyLabel); replyBar.Children.Add(cancelReply);
+            composer.Children.Add(replyBar);
+            _setReply = message =>
+            {
+                if (_sending || IsClosed) return;
+                _replyTarget = message;
+                replyBar.Visibility = message == null ? Visibility.Collapsed : Visibility.Visible;
+                replyLabel.Text = message == null ? "" : message.Content.GetCaption()?.Text ?? ModernMessageHelper.Summary(message.Content) ?? message.Content.GetType().Name.Replace("Message", "");
+            };
+            cancelReply.Click += (s, e) => _setReply(null);
             composer.Children.Add(selected);
             Func<bool, Task> pick = async asDocument =>
             {
@@ -137,11 +158,13 @@ namespace Amugram.Views.Popups
                     }
                     if (IsClosed) return;
                     var options = TdExtensions.CreateLegacyMessageSendOptions(false, false, null); options.PaidMessageStarCount = cost;
-                    var response = await Request(new SendMessage(chatId, topicId, null, options, null, content)) as Message;
+                    var reply = _replyTarget == null ? null : TdExtensions.CreateLegacyReplyTo(_replyTarget.Id);
+                    var response = await Request(new SendMessage(chatId, topicId, reply, options, null, content)) as Message;
                     if (response?.SendingState is MessageSendingStateFailed failed) throw new InvalidOperationException(failed.Error?.Message ?? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText365"));
                     if (response == null) throw new InvalidOperationException(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText366"));
                     if (IsClosed) return;
-                    input.Text = ""; _attachment = null; selected.Text = "";
+                    input.Text = ""; _attachment = null; selected.Text = ""; _replyTarget = null;
+                    replyBar.Visibility = Visibility.Collapsed; replyLabel.Text = "";
                     ++_generation; _from = 0; _end = false; _messages.Clear(); await LoadAsync();
                 }
                 finally { _sending = false; if (!IsClosed) { input.IsEnabled = true; attach.IsEnabled = true; } }
@@ -166,7 +189,7 @@ namespace Amugram.Views.Popups
             Compact(search, Symbol.Find); Compact(refresh, Symbol.Refresh);
             Grid.SetColumn(search, 1); Grid.SetColumn(refresh, 2); line.Children.Add(_search); line.Children.Add(search); line.Children.Add(refresh); header.Children.Add(line); header.Children.Add(Status);
             _body.Children.Add(header); Grid.SetRow(_items, 1); _body.Children.Add(_items);
-            _items.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:common='using:Amugram.Common'><Border Background='{ThemeResource SystemControlBackgroundListLowBrush}' CornerRadius='8' Padding='12' Margin='0,4' HorizontalAlignment='{Binding Alignment}'><StackPanel><TextBlock Text='{Binding Context}' Visibility='{Binding ContextVisibility}' FontSize='12' Foreground='{ThemeResource SystemControlHighlightAccentBrush}' TextTrimming='CharacterEllipsis' Margin='0,0,0,3'/><Image Source='{Binding Thumbnail}' Visibility='{Binding ThumbnailVisibility}' Height='144' MaxWidth='320' Stretch='UniformToFill' HorizontalAlignment='Left'/><TextBlock Text='{Binding ReplyQuote}' Visibility='{Binding ReplyQuoteVisibility}' TextWrapping='WrapWholeWords' MaxLines='2' FontSize='12' Opacity='0.75' TextTrimming='CharacterEllipsis' Margin='0,4,0,0'/><TextBlock common:TextBlockHelper.FormattedText='{Binding Formatted}' TextWrapping='Wrap' Margin='0,4,0,0'/><ScrollViewer HorizontalScrollMode='Enabled' VerticalScrollMode='Disabled' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Disabled' IsTabStop='False'><ItemsControl ItemsSource='{Binding Reactions}' Visibility='{Binding ReactionButtonsVisibility}' Margin='0,4,0,0'><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation='Horizontal'/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Button Content='{Binding Label}' Command='{Binding Command}' Tag='{Binding}' AutomationProperties.Name='{Binding Label}' MinHeight='44' MinWidth='48' Padding='8,2' Margin='0,0,4,0'/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer><TextBlock Text='{Binding Footer}' FontSize='12' Opacity='0.6' Margin='0,6,0,0'/></StackPanel></Border></DataTemplate>");
+            _items.ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:common='using:Amugram.Common'><Border Background='{ThemeResource SystemControlBackgroundListLowBrush}' CornerRadius='8' Padding='12' Margin='0,4' HorizontalAlignment='{Binding Alignment}'><StackPanel><TextBlock Text='{Binding Context}' Visibility='{Binding ContextVisibility}' FontSize='12' Foreground='{ThemeResource SystemControlHighlightAccentBrush}' TextTrimming='CharacterEllipsis' Margin='0,0,0,3'/><Image Source='{Binding Thumbnail}' Visibility='{Binding ThumbnailVisibility}' Height='144' MaxWidth='320' Stretch='UniformToFill' HorizontalAlignment='Left'/><TextBlock Text='{Binding ReplyQuote}' Visibility='{Binding ReplyQuoteVisibility}' TextWrapping='WrapWholeWords' MaxLines='2' FontSize='12' Opacity='0.75' TextTrimming='CharacterEllipsis' Margin='0,4,0,0'/><TextBlock common:TextBlockHelper.FormattedText='{Binding Formatted}' TextWrapping='Wrap' Margin='0,4,0,0'/><ScrollViewer HorizontalScrollMode='Enabled' VerticalScrollMode='Disabled' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Disabled' IsTabStop='False'><ItemsControl ItemsSource='{Binding Reactions}' Visibility='{Binding ReactionButtonsVisibility}' Margin='0,4,0,0'><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation='Horizontal'/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Button Command='{Binding Command}' Tag='{Binding}' AutomationProperties.Name='{Binding Label}' MinHeight='44' MinWidth='48' Padding='8,2' Margin='0,0,4,0'><TextBlock common:TextBlockHelper.FormattedText='{Binding Formatted}'/></Button></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer><Button Content='{Binding ReplyLabel}' Command='{Binding ReplyCommand}' Visibility='{Binding ReplyVisibility}' MinHeight='44' HorizontalAlignment='Left'/><TextBlock Text='{Binding Footer}' FontSize='12' Opacity='0.6' Margin='0,6,0,0'/></StackPanel></Border></DataTemplate>");
             _items.ItemClick += async (s, e) => await OpenMessageAsync(((HistoryRow)e.ClickedItem).Message);
             _items.Loaded += (s, e) =>
             {
@@ -248,7 +271,7 @@ namespace Amugram.Views.Popups
                 var reactions = CreateReactionsSummary(message.InteractionInfo);
                 var reactionButtons = CreateReactionButtons(message);
                 var replyQuote = CreateReplyQuote(message);
-                rows.Add(new HistoryRow { Message = message, Text = kind + text, Context = context, ContextVisibility = string.IsNullOrEmpty(context) ? Visibility.Collapsed : Visibility.Visible, ReactionsSummary = reactions, ReactionsVisibility = string.IsNullOrEmpty(reactions) ? Visibility.Collapsed : Visibility.Visible, Reactions = reactionButtons, ReactionButtonsVisibility = reactionButtons.Count == 0 ? Visibility.Collapsed : Visibility.Visible, ReplyQuote = replyQuote, ReplyQuoteVisibility = string.IsNullOrEmpty(replyQuote) ? Visibility.Collapsed : Visibility.Visible, Formatted = CreateDisplayText(kind, caption, text), Footer = DateTimeOffset.FromUnixTimeSeconds(message.Date).LocalDateTime.ToString("g") + state, Alignment = message.IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left, Thumbnail = thumbnail, ThumbnailVisibility = thumbnail == null ? Visibility.Collapsed : Visibility.Visible });
+                rows.Add(new HistoryRow { Message = message, ReplyLabel = Strings.Resources.Reply, ReplyVisibility = message.SendingState == null ? Visibility.Visible : Visibility.Collapsed, ReplyCommand = message.SendingState == null ? new RelayCommand(() => _setReply?.Invoke(message)) : null, Text = kind + text, Context = context, ContextVisibility = string.IsNullOrEmpty(context) ? Visibility.Collapsed : Visibility.Visible, ReactionsSummary = reactions, ReactionsVisibility = string.IsNullOrEmpty(reactions) ? Visibility.Collapsed : Visibility.Visible, Reactions = reactionButtons, ReactionButtonsVisibility = reactionButtons.Count == 0 ? Visibility.Collapsed : Visibility.Visible, ReplyQuote = replyQuote, ReplyQuoteVisibility = string.IsNullOrEmpty(replyQuote) ? Visibility.Collapsed : Visibility.Visible, Formatted = CreateDisplayText(kind, caption, text), Footer = DateTimeOffset.FromUnixTimeSeconds(message.Date).LocalDateTime.ToString("g") + state, Alignment = message.IsOutgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left, Thumbnail = thumbnail, ThumbnailVisibility = thumbnail == null ? Visibility.Collapsed : Visibility.Visible });
             }
             var viewer = FindScroll(_items);
             var bottom = viewer != null && viewer.ScrollableHeight - viewer.VerticalOffset < 80;
@@ -295,8 +318,9 @@ namespace Amugram.Views.Popups
             var summary = new List<string>(6);
             foreach (var reaction in reactions)
             {
-                if (reaction == null || reaction.TotalCount <= 0 || !(reaction.Type is ReactionTypeEmoji emoji) || string.IsNullOrEmpty(emoji.Emoji)) continue;
-                summary.Add(emoji.Emoji + " " + reaction.TotalCount);
+                var symbol = ReactionSymbol(reaction?.Type);
+                if (reaction == null || reaction.TotalCount <= 0 || string.IsNullOrEmpty(symbol)) continue;
+                summary.Add(symbol + " " + reaction.TotalCount);
                 if (summary.Count == 6) break;
             }
             return string.Join("  ·  ", summary);
@@ -308,18 +332,43 @@ namespace Amugram.Views.Popups
             if (reactions == null) return result;
             foreach (var reaction in reactions)
             {
-                if (reaction == null || reaction.TotalCount <= 0 || !(reaction.Type is ReactionTypeEmoji emoji) || string.IsNullOrEmpty(emoji.Emoji)) continue;
+                var symbol = ReactionSymbol(reaction?.Type);
+                if (reaction == null || reaction.TotalCount <= 0 || string.IsNullOrEmpty(symbol)) continue;
                 result.Add(new HistoryReaction
                 {
                     Message = message,
                     Type = reaction.Type,
                     IsChosen = reaction.IsChosen,
-                    Label = (reaction.IsChosen ? "✓ " : "") + emoji.Emoji + "  " + reaction.TotalCount,
+                    Label = (reaction.IsChosen ? "✓ " : "") + symbol + "  " + reaction.TotalCount,
+                    Formatted = ReactionText(reaction.Type, reaction.IsChosen, reaction.TotalCount),
                     Command = new RelayCommand(() => ToggleReaction(message, reaction.Type, reaction.IsChosen))
                 });
                 if (result.Count == 6) break;
             }
             return result;
+        }
+        private static string ReactionSymbol(ReactionType type)
+        {
+            if (type is ReactionTypeEmoji emoji) return emoji.Emoji;
+            if (type is ReactionTypeCustomEmoji custom && custom.CustomEmojiId != 0) return "★";
+            return string.Empty;
+        }
+        private static FormattedText ReactionText(ReactionType type, bool chosen, int count)
+        {
+            var prefix = chosen ? "✓ " : "";
+            var symbol = ReactionSymbol(type);
+            var entities = new List<TextEntity>();
+            if (type is ReactionTypeCustomEmoji custom && custom.CustomEmojiId != 0)
+                entities.Add(new TextEntity(prefix.Length, symbol.Length, new TextEntityTypeCustomEmoji(custom.CustomEmojiId)));
+            return new FormattedText(prefix + symbol + "  " + count, entities);
+        }
+
+        private static bool SameReaction(ReactionType first, ReactionType second)
+        {
+            if (first is ReactionTypeEmoji a && second is ReactionTypeEmoji b)
+                return string.Equals(a.Emoji, b.Emoji, StringComparison.Ordinal);
+            return first is ReactionTypeCustomEmoji x && second is ReactionTypeCustomEmoji y
+                && x.CustomEmojiId == y.CustomEmojiId;
         }
         private void ToggleReaction(Message message, ReactionType type, bool isChosen)
         {
@@ -328,13 +377,12 @@ namespace Amugram.Views.Popups
 
         private async void ToggleReactionAsync(Message message, ReactionType type, bool isChosen)
         {
-            if (message == null || !(type is ReactionTypeEmoji requestedEmoji) || IsClosed || !BelongsToChat(message)) return;
+            if (message == null || string.IsNullOrEmpty(ReactionSymbol(type)) || IsClosed || !BelongsToChat(message)) return;
             var current = _messages.FirstOrDefault(x => x.Id == message.Id && BelongsToChat(x));
             if (current == null || !_reactionRequests.Add(current.Id)) return;
 
             var loadedReaction = current.InteractionInfo?.Reactions?.Reactions?.FirstOrDefault(x => x != null
-                && x.TotalCount > 0 && x.Type is ReactionTypeEmoji emoji
-                && string.Equals(emoji.Emoji, requestedEmoji.Emoji, StringComparison.Ordinal));
+                && x.TotalCount > 0 && SameReaction(x.Type, type));
             if (loadedReaction == null)
             {
                 _reactionRequests.Remove(current.Id);

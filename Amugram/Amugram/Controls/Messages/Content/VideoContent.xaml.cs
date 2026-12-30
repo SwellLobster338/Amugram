@@ -28,7 +28,7 @@ namespace Amugram.Controls.Messages.Content
             if (video == null)
             {
                 _message = message;
-                Texture.Source = null;
+                Texture.Background = null;
                 _thumbnailSource = null;
                 _thumbnailFileId = 0;
                 _thumbnailPath = null;
@@ -47,7 +47,7 @@ namespace Amugram.Controls.Messages.Content
 
             _message = message;
             Constraint = message;
-            Texture.Source = _thumbnailSource;
+            SetTextureSource(_thumbnailSource);
 
             if (video.Thumbnail != null)
             {
@@ -153,7 +153,7 @@ namespace Amugram.Controls.Messages.Content
                     Overlay.Progress = SafeProgress(file.Local.DownloadedSize, size);
                     Overlay.ProgressVisibility = Visibility.Visible;
 
-                    Subtitle.Text = video.GetDuration() + Environment.NewLine + string.Format("{0} / {1}", FileSizeConverter.Convert(file.Local.DownloadedSize, size), FileSizeConverter.Convert(size));
+                    Subtitle.Text = video.GetDuration();
                 }
                 else if (file.Remote.IsUploadingActive || message.SendingState is MessageSendingStateFailed)
                 {
@@ -165,11 +165,11 @@ namespace Amugram.Controls.Messages.Content
 
                     if (generating)
                     {
-                        Subtitle.Text = video.GetDuration() + Environment.NewLine + string.Format("{0}%", file.Local.DownloadedSize);
+                        Subtitle.Text = video.GetDuration();
                     }
                     else
                     {
-                        Subtitle.Text = video.GetDuration() + Environment.NewLine + string.Format("{0} / {1}", FileSizeConverter.Convert(file.Remote.UploadedSize, size), FileSizeConverter.Convert(size));
+                        Subtitle.Text = video.GetDuration();
                     }
                 }
                 else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingCompleted)
@@ -180,7 +180,7 @@ namespace Amugram.Controls.Messages.Content
                     Overlay.Progress = 0;
                     Overlay.ProgressVisibility = Visibility.Visible;
 
-                    Subtitle.Text = video.GetDuration() + Environment.NewLine + FileSizeConverter.Convert(size);
+                    Subtitle.Text = video.GetDuration();
 
                     if (message.Delegate.CanBeDownloaded(message))
                     {
@@ -214,17 +214,30 @@ namespace Amugram.Controls.Messages.Content
                     // Keep one thumbnail image per recycled content control. UpdateMessage
                     // can run repeatedly for the same row, and decoding the same file again
                     // synchronously would block the UI thread each time.
-                    _thumbnailSource = PlaceholderHelper.GetBlurred(file.Local.Path);
+                    // Video thumbnails are already intentionally low-cost previews.
+                    // Blurring them again made the first frame look out of focus.
+                    _thumbnailSource = new Windows.UI.Xaml.Media.Imaging.BitmapImage(UriEx.GetLocal(file.Local.Path));
                     _thumbnailFileId = file.Id;
                     _thumbnailPath = file.Local.Path;
                 }
 
-                Texture.Source = _thumbnailSource;
+                SetTextureSource(_thumbnailSource);
             }
             else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
             {
                 message.ProtoService.DownloadFile(file.Id, 1);
             }
+        }
+
+        private void SetTextureSource(ImageSource source)
+        {
+            Texture.Background = source == null ? null : new ImageBrush
+            {
+                ImageSource = source,
+                Stretch = Stretch.UniformToFill,
+                AlignmentX = AlignmentX.Center,
+                AlignmentY = AlignmentY.Center
+            };
         }
 
         public bool IsValid(MessageContent content, bool primary)

@@ -29,11 +29,19 @@ using Amugram.ViewModels.Delegates;
 using Amugram.ViewModels.Users;
 using Amugram.Views.Chats;
 using Amugram.Views.Popups;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
+using Microsoft.Graphics.Canvas.UI.Xaml;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Devices.Input;
 using Windows.Foundation;
+using Windows.Graphics.Imaging;
 using Windows.Foundation.Metadata;
+using Windows.Media.Editing;
+using Windows.Media;
+using Windows.Media.Capture;
+using Windows.Media.MediaProperties;
 using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Core;
@@ -49,6 +57,8 @@ using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Media.Imaging;
+using Windows.Storage;
+using Windows.Storage.Streams;
 using Point = Windows.Foundation.Point;
 
 namespace Amugram.Views
@@ -56,6 +66,13 @@ namespace Amugram.Views
     public sealed partial class ChatView : HostedPage, INavigablePage, ISearchablePage, IDialogDelegate, IActivablePage
     {
         public DialogViewModel ViewModel => DataContext as DialogViewModel;
+
+        internal bool IsGroupCallBannerVisible(int groupCallId)
+        {
+            return groupCallId != 0 && ViewModel?.Type == DialogType.History
+                && ViewModel.Chat?.VideoChat?.GroupCallId == groupCallId
+                && GroupCallBanner.Visibility == Visibility.Visible;
+        }
 
         public BindConvert Convert => BindConvert.Current;
 
@@ -73,6 +90,11 @@ namespace Amugram.Views
         private DispatcherTimer _slowModeTimer;
         private DateTime _slowModeExpiresAtUtc;
         private bool _isLoaded;
+        private Visibility _contextMenuVisibilityBeforeRecording = Visibility.Collapsed;
+        private Visibility _stickerVisibilityBeforeRecording = Visibility.Visible;
+        private float? _attachButtonOffsetBeforeRecording;
+        private IRandomAccessStream _videoReviewStream;
+        private int _videoReviewGeneration;
 
         // Phase22.3: lightweight voice-chat UI state. The actual media engine stays in
         // VoIPService; ChatView only mirrors TDLib participant updates for presentation.
@@ -111,15 +133,32 @@ namespace Amugram.Views
 
         private Compositor _compositor;
 
+        private DispatcherTimer _videoPreviewTimer;
+        private MediaCapture _liveVideoPreviewCapture;
+        private CanvasBitmap _liveVideoPreviewBitmap;
+        private bool _liveVideoPreviewFramePending;
+        private bool _liveVideoPreviewFramePresented;
+        private int _liveVideoPreviewConsecutiveFailures;
+        private int _liveVideoPreviewGeneration;
+
         private ZoomableListHandler _autocompleteZoomer;
         private AnimatedListHandler<Sticker> _autocompleteHandler;
 
         public ChatView(Func<IDialogDelegate, DialogViewModel> getViewModel)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var chatViewCtorTimer = System.Diagnostics.Stopwatch.StartNew();
+#endif
 #if DEBUG
             Amugram.Common.StartupDiagnostics.ChatStage = "V0";
 #endif
             InitializeComponent();
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("chat.view.xaml.ms=" + chatViewCtorTimer.ElapsedMilliseconds);
+            chatViewCtorTimer.Restart();
+#endif
+            btnVoiceMessage.ModeChanged += VoiceButton_ModeChanged;
+            UpdateCameraSwitchVisibility();
 #if DEBUG
             Amugram.Common.StartupDiagnostics.ChatStage = "V1";
 #endif
@@ -127,7 +166,15 @@ namespace Amugram.Views
             {
                 _viewModel = ViewModel;
             };
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("chat.view.preViewModel.ms=" + chatViewCtorTimer.ElapsedMilliseconds);
+            chatViewCtorTimer.Restart();
+#endif
             DataContext = getViewModel(this);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("chat.view.viewmodel.resolve.ms=" + chatViewCtorTimer.ElapsedMilliseconds);
+            chatViewCtorTimer.Restart();
+#endif
 #if DEBUG
             Amugram.Common.StartupDiagnostics.ChatStage = "V2";
 #endif
@@ -235,7 +282,7 @@ namespace Amugram.Views
             _rootVisual = ElementCompositionPreview.GetElementVisual(TextArea);
             _compositor = _slideVisual.Compositor;
 
-            _ellipseVisual.CenterPoint = new Vector3(48);
+            _ellipseVisual.CenterPoint = new Vector3(28);
             _ellipseVisual.Scale = new Vector3(0);
 
             _rootVisual.Clip = _compositor.CreateInsetClip(0, -100, 0, 0);
@@ -302,6 +349,9 @@ namespace Amugram.Views
 
             _textShadowVisual = DropShadowEx.Attach(Separator, 20, 0.25f);
             _textShadowVisual.IsVisible = false;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("chat.view.postViewModelCtor.ms=" + chatViewCtorTimer.ElapsedMilliseconds);
+#endif
 #if DEBUG
             Amugram.Common.StartupDiagnostics.ChatStage = "V11";
 #endif
@@ -614,7 +664,15 @@ namespace Amugram.Views
 
             CheckMessageBoxEmpty();
 
-            SearchMask.Update(ViewModel.Search);
+            if (ViewModel.Search != null)
+            {
+                EnsureSearchMaskLoaded();
+            }
+
+            if (SearchMask != null)
+            {
+                SearchMask.Update(ViewModel.Search);
+            }
 
             ViewModel.PropertyChanged += OnPropertyChanged;
             //ViewModel.Items.CollectionChanged += OnCollectionChanged;
@@ -781,7 +839,15 @@ namespace Amugram.Views
             }
             else if (e.PropertyName.Equals("Search"))
             {
-                SearchMask.Update(ViewModel.Search);
+                if (ViewModel.Search != null)
+                {
+                    EnsureSearchMaskLoaded();
+                }
+
+                if (SearchMask != null)
+                {
+                    SearchMask.Update(ViewModel.Search);
+                }
             } else if (TextField.IsFormattingVisible != ViewModel.Settings.IsTextFormattingVisible)
             {
                 TextField.IsFormattingVisible = ViewModel.Settings.IsTextFormattingVisible;
@@ -940,6 +1006,10 @@ namespace Amugram.Views
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var loadedTimer = System.Diagnostics.Stopwatch.StartNew();
+            Amugram.Common.StartupDiagnostics.Stage("ChatView.loaded.begin");
+#endif
             _isLoaded = true;
             if (btnVoiceMessage.IsRecording)
             {
@@ -972,6 +1042,10 @@ namespace Amugram.Views
             UnloadVisibleMessages();
             ViewVisibleMessages(false);
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("ChatView.loaded.visibleMedia.done ms=" + loadedTimer.ElapsedMilliseconds);
+#endif
+
 
 
             TextField.Focus(FocusState.Programmatic);
@@ -979,6 +1053,15 @@ namespace Amugram.Views
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Stage("ChatView.unloaded.begin");
+            _firstVisibleChatPassId = 0;
+#endif
+            if (VideoReviewPanel != null && VideoReviewPanel.Visibility == Visibility.Visible)
+            {
+                CloseVideoReview();
+                btnVoiceMessage.CancelPendingRecording();
+            }
             _isLoaded = false;
             _lastReportedVisibleChatId = 0;
             _lastReportedVisibleMessageIds = null;
@@ -1271,7 +1354,10 @@ namespace Amugram.Views
         {
             if (ViewModel.Search != null)
             {
-                args.Handled = SearchMask.OnBackRequested();
+                if (EnsureSearchMaskLoaded())
+                {
+                    args.Handled = SearchMask.OnBackRequested();
+                }
             }
 
             if (ReplyMarkupPanel.Visibility == Visibility.Visible && ButtonMarkup.Visibility == Visibility.Visible)
@@ -1546,7 +1632,7 @@ namespace Amugram.Views
                         }
                         else
                         {
-                            viewModel.ComposerHeader = new MessageComposerHeader { EditingMessage = embedded.EditingMessage, ReplyToMessage = embedded.ReplyToMessage, WebPagePreview = LinkPreview, WebPageUrl = LinkPreview.Url };
+                            viewModel.ComposerHeader = new MessageComposerHeader { EditingMessage = embedded.EditingMessage, ReplyToMessage = embedded.ReplyToMessage, ReplyToQuote = embedded.ReplyToQuote, WebPagePreview = LinkPreview, WebPageUrl = LinkPreview.Url };
                         }
                     }
                     else if (embedded != null)
@@ -1557,7 +1643,7 @@ namespace Amugram.Views
                         }
                         else if (embedded.WebPagePreview != null)
                         {
-                            viewModel.ComposerHeader = new MessageComposerHeader { EditingMessage = embedded.EditingMessage, ReplyToMessage = embedded.ReplyToMessage, WebPagePreview = null };
+                            viewModel.ComposerHeader = new MessageComposerHeader { EditingMessage = embedded.EditingMessage, ReplyToMessage = embedded.ReplyToMessage, ReplyToQuote = embedded.ReplyToQuote, WebPagePreview = null };
                         }
                     }
                 });
@@ -1640,7 +1726,7 @@ namespace Amugram.Views
                     return;
                 }
 
-                ViewModel.NavigationService.Navigate(typeof(ProfilePage), chat.Id, infoOverride: ApiInfo.CanUseDirectComposition ? new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight } : null);
+                ViewModel.NavigationService.Navigate(typeof(ProfilePage), "current-chat:" + chat.Id, infoOverride: ApiInfo.CanUseDirectComposition ? new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromRight } : null);
             }
         }
 
@@ -1901,8 +1987,75 @@ namespace Amugram.Views
             }
         }
 
-        private void Commands_Click(object sender, RoutedEventArgs e)
+        private bool HasBotMenuOrCommands()
         {
+            var chat = ViewModel.Chat;
+            return ViewModel.HasBotCommands || (chat?.Type is ChatTypePrivate peer && ViewModel.ProtoService.GetUser(peer.UserId)?.Type is UserTypeBot);
+        }
+
+        private async void OpenBotMainApp_Click(object sender, RoutedEventArgs e)
+        {
+            var chatId = ViewModel.Chat?.Id;
+            var service = ViewModel.ProtoService;
+            if (_composerBotMenu != null && await ViewModel.OpenBotMenuWebAppAsync()) return;
+            if (ViewModel.Chat?.Id != chatId || !ReferenceEquals(service, ViewModel.ProtoService)) return;
+            await ViewModel.OpenBotMainWebAppAsync();
+        }
+
+        private object _composerBotMenuService;
+        private long _composerBotMenuUserId;
+        private BotMenuButton _composerBotMenu;
+        private int _composerBotMenuGeneration;
+
+        private async void UpdateBotMainAppButton(Chat chat, User user = null, UserFullInfo fullInfo = null)
+        {
+            if (chat?.Id != ViewModel.Chat?.Id) return;
+            var service = ViewModel.ProtoService;
+            var peer = chat?.Type as ChatTypePrivate;
+            user = peer == null ? null : user?.Id == peer.UserId ? user : service.GetUser(peer.UserId);
+            var bot = user?.Type as UserTypeBot;
+            var userId = bot == null ? 0 : user.Id;
+            if (fullInfo == null && ReferenceEquals(_composerBotMenuService, service) && _composerBotMenuUserId == userId)
+            {
+                ButtonOpenBotMainApp.Visibility = bot != null && (bot.HasMainWebApp || _composerBotMenu != null)
+                    ? Visibility.Visible : Visibility.Collapsed;
+                return;
+            }
+            var generation = ++_composerBotMenuGeneration;
+            _composerBotMenuService = service;
+            _composerBotMenuUserId = userId;
+            _composerBotMenu = null;
+            BotMainAppIcon.Visibility = Visibility.Visible;
+            BotMenuWebAppIcon.Visibility = Visibility.Collapsed;
+            ButtonOpenBotMainAppText.Text = Strings.Resources.Open;
+            UpdateComposerBotButtonLayout(TextFieldPanel.ActualWidth);
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(ButtonOpenBotMainApp, Strings.Resources.Open);
+            ButtonOpenBotMainApp.Visibility = bot?.HasMainWebApp == true ? Visibility.Visible : Visibility.Collapsed;
+            if (bot == null) return;
+            try
+            {
+                var menu = fullInfo != null ? fullInfo.BotInfo?.MenuButton :
+                    await MessageHelper.GetBotWebAppMenuAsync(service, userId);
+                if (generation != _composerBotMenuGeneration || ViewModel.Chat?.Id != chat.Id ||
+                    !ReferenceEquals(service, ViewModel.ProtoService)) return;
+                if (!MessageHelper.TryGetBotMenuWebAppUri(menu, out _)) return;
+                _composerBotMenu = menu;
+                BotMainAppIcon.Visibility = Visibility.Collapsed;
+                BotMenuWebAppIcon.Visibility = Visibility.Visible;
+                ButtonOpenBotMainAppText.Text = string.IsNullOrWhiteSpace(menu.Text) ? Strings.Resources.Open : menu.Text;
+                UpdateComposerBotButtonLayout(TextFieldPanel.ActualWidth);
+                Windows.UI.Xaml.Automation.AutomationProperties.SetName(ButtonOpenBotMainApp, ButtonOpenBotMainAppText.Text);
+                ButtonOpenBotMainApp.Visibility = Visibility.Visible;
+            }
+            catch (Exception error)
+            {
+                if (generation == _composerBotMenuGeneration) _composerBotMenuService = null;
+                StartupDiagnostics.Trace("miniapp.bot_menu.lookup.failed type=" + error.GetType().Name);
+            }
+        }
+        private async void Commands_Click(object sender, RoutedEventArgs e)
+        {
+            if (await ViewModel.OpenBotMenuWebAppAsync()) return;
             TextField.SetText("/", null);
             TextField.Focus(FocusState.Keyboard);
         }
@@ -2431,7 +2584,7 @@ namespace Amugram.Views
 
             var keyboardWasOpen = InputPane.GetForCurrentView().OccludedRect.Height > 0;
             var bar = new MenuFlyoutReactionsBar();
-            bar.SetReactions(reactions);
+            bar.SetReactions(reactions, message.ProtoService);
             bar.ReactionSelected += (sender, reaction) =>
             {
                 if (!keyboardWasOpen)
@@ -2608,7 +2761,7 @@ namespace Amugram.Views
                         var reaction = new TextBlock
                         {
                             Text = viewer.Reaction is ReactionTypeEmoji emoji ? emoji.Emoji : "✦",
-                            FontFamily = App.Current.Resources["EmojiThemeFontFamily"] as FontFamily,
+                            FontFamily = App.Current.Resources["SelectedEmojiFontFamily"] as FontFamily,
                             FontSize = 22,
                             Margin = new Thickness(8, 0, 4, 0),
                             VerticalAlignment = VerticalAlignment.Center
@@ -3036,15 +3189,19 @@ namespace Amugram.Views
             TextField.Focus(FocusState.Programmatic);
         }
 
-        private void CustomEmoji_ItemClick(long customEmojiId, string emoji)
+        private async void CustomEmoji_ItemClick(long customEmojiId, string emoji)
         {
             var value = string.IsNullOrEmpty(emoji) ? "🙂" : emoji;
-            TextField.Focus(FocusState.Programmatic);
             TextField.InsertText(value, new List<TextEntity>
             {
                 new TextEntity(0, value.Length, new TextEntityTypeCustomEmoji(customEmojiId))
             });
 
+            // Match normal emoji insertion: let the popup selection finish
+            // before returning focus to the editor. InsertText keeps the
+            // custom-emoji entity on the fallback text for TDLib sending.
+            await Task.Delay(100);
+            TextField.Focus(FocusState.Programmatic);
         }
 
         private void Stickers_ItemClick(object sender, ItemClickEventArgs e)
@@ -3092,6 +3249,118 @@ namespace Amugram.Views
             _rootVisual.Size = e.NewSize.ToVector2();
         }
 
+        private void ComposerWaveBackdrop_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateComposerWaveGeometry(e.NewSize.Width, e.NewSize.Height);
+        }
+
+        private void UpdateComposerWaveGeometry(double width, double height)
+        {
+            if (width <= 0 || height <= 0 || TextRoot == null ||
+                ComposerWaveLight == null || ComposerWaveMiddle == null || ComposerWaveFront == null)
+                return;
+
+            // The wave is stretched to the composer width. Compensate for that
+            // stretch so its bottom corners follow the actual composer radius.
+            var radius = Math.Min(TextRoot.CornerRadius.BottomLeft, Math.Min(width / 2, height / 2));
+            var rx = radius * 720 / width;
+            var ry = radius * 96 / height;
+            ComposerWaveLight.Data = CreateComposerWaveGeometry(rx, ry,
+                72,58,122,75,184,66, 248,58,278,38,344,42, 409,46,435,74,496,72, 565,70,616,52,720,48);
+            ComposerWaveMiddle.Data = CreateComposerWaveGeometry(rx, ry,
+                84,56,130,72,198,68, 258,64,286,48,348,52, 414,56,446,76,506,74, 576,72,622,54,720,48);
+            ComposerWaveFront.Data = CreateComposerWaveGeometry(rx, ry,
+                90,54,140,68,208,66, 270,64,300,54,360,56, 424,58,460,72,520,72, 590,72,636,52,720,48);
+        }
+
+        private static PathGeometry CreateComposerWaveGeometry(double rx, double ry, params double[] points)
+        {
+            const double k = 0.5522847498;
+            var figure = new PathFigure { StartPoint = new Point(0, 48), IsClosed = true };
+            for (var i = 0; i < points.Length; i += 6)
+            {
+                figure.Segments.Add(new BezierSegment
+                {
+                    Point1 = new Point(points[i], points[i + 1]),
+                    Point2 = new Point(points[i + 2], points[i + 3]),
+                    Point3 = new Point(points[i + 4], points[i + 5])
+                });
+            }
+            figure.Segments.Add(new LineSegment { Point = new Point(720, 96 - ry) });
+            figure.Segments.Add(new BezierSegment
+            {
+                Point1 = new Point(720, 96 - ry + k * ry),
+                Point2 = new Point(720 - rx + k * rx, 96),
+                Point3 = new Point(720 - rx, 96)
+            });
+            figure.Segments.Add(new LineSegment { Point = new Point(rx, 96) });
+            figure.Segments.Add(new BezierSegment
+            {
+                Point1 = new Point(rx - k * rx, 96),
+                Point2 = new Point(0, 96 - ry + k * ry),
+                Point3 = new Point(0, 96 - ry)
+            });
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            return geometry;
+        }
+
+        private void TextFieldPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateComposerBotButtonLayout(e.NewSize.Width);
+        }
+
+        private void UpdateComposerBotButtonLayout(double panelWidth)
+        {
+            // Reserve room for the message placeholder. On a narrow phone the
+            // bot action uses its app icon, with the full name available to
+            // accessibility and the tooltip.
+            const double attachWidth = 48;
+            const double textReserve = 100;
+            const double buttonMargin = 4;
+            const double minimumButtonWidth = 48;
+            if (TextRoot.ActualWidth <= 0 || panelWidth <= 0) return;
+            var available = panelWidth - attachWidth - textReserve - buttonMargin;
+            var measure = new TextBlock
+            {
+                Text = ButtonOpenBotMainAppText.Text,
+                FontFamily = ButtonOpenBotMainAppText.FontFamily,
+                FontSize = ButtonOpenBotMainAppText.FontSize,
+                FontWeight = ButtonOpenBotMainAppText.FontWeight
+            };
+            measure.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // Icon, padding and spacing occupy 40 pixels of the pill.
+            var labelWidth = Math.Max(minimumButtonWidth, measure.DesiredSize.Width + 40);
+            var compact = available < labelWidth;
+            // Balance the visible gaps between attachment, badge and editor.
+            BotBadgeOffset.X = compact ? -6 : 0;
+            var attachmentWidth = compact ? 40 : 48;
+            ComposerAttachmentColumn.Width = new GridLength(attachmentWidth);
+            ComposerAttachmentSpacer.Width = new GridLength(attachmentWidth);
+            ButtonAttach.MinWidth = attachmentWidth;
+            var minimum = compact ? 40 : minimumButtonWidth;
+            var maximum = compact ? minimum : Math.Max(minimumButtonWidth, available);
+            var visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            if (ButtonOpenBotMainAppText.Visibility != visibility)
+                ButtonOpenBotMainAppText.Visibility = visibility;
+            var badgeWidth = compact ? 32 : double.NaN;
+            if (!ButtonOpenBotMainAppBadge.Width.Equals(badgeWidth))
+                ButtonOpenBotMainAppBadge.Width = badgeWidth;
+            var padding = compact ? new Thickness(6, 0, 6, 0) : new Thickness(8, 0, 8, 0);
+            if (!ButtonOpenBotMainAppBadge.Padding.Equals(padding))
+                ButtonOpenBotMainAppBadge.Padding = padding;
+            var badgeAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            if (ButtonOpenBotMainAppBadge.HorizontalAlignment != badgeAlignment)
+                ButtonOpenBotMainAppBadge.HorizontalAlignment = badgeAlignment;
+            var margin = compact ? new Thickness(0) : new Thickness(0, 0, 4, 0);
+            if (!ButtonOpenBotMainApp.Margin.Equals(margin))
+                ButtonOpenBotMainApp.Margin = margin;
+            if (ButtonOpenBotMainApp.MinWidth != minimum)
+                ButtonOpenBotMainApp.MinWidth = minimum;
+            if (ButtonOpenBotMainApp.MaxWidth != maximum)
+                ButtonOpenBotMainApp.MaxWidth = maximum;
+        }
+
         private void ElapsedPanel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             var point = _elapsedVisual.Offset;
@@ -3122,6 +3391,16 @@ namespace Amugram.Views
 
         private void VoiceButton_RecordingStarted(object sender, EventArgs e)
         {
+            UpdateCameraSwitchVisibility();
+            // Android keeps the explicit cancel action hidden while the
+            // recording is held. It appears only after the upward swipe locks
+            // recording, when the user can safely release the record button.
+            ButtonCancelRecording.Visibility = Visibility.Collapsed;
+            _contextMenuVisibilityBeforeRecording = ContextMenu.Visibility;
+            _stickerVisibilityBeforeRecording = ButtonStickers.Visibility;
+            ContextMenu.Visibility = Visibility.Collapsed;
+            ButtonStickers.Visibility = Visibility.Collapsed;
+            btnAttach.Visibility = Visibility.Collapsed;
             var slideWidth = (float)SlidePanel.ActualWidth;
             var elapsedWidth = (float)ElapsedPanel.ActualWidth;
 
@@ -3147,7 +3426,7 @@ namespace Amugram.Views
             elapsedAnimation.Duration = TimeSpan.FromMilliseconds(300);
 
             var ellipseAnimation = _compositor.CreateVector3KeyFrameAnimation();
-            ellipseAnimation.InsertKeyFrame(0, new Vector3(56f / 96f));
+            ellipseAnimation.InsertKeyFrame(0, new Vector3(0.82f));
             ellipseAnimation.InsertKeyFrame(1, new Vector3(1));
             ellipseAnimation.Duration = TimeSpan.FromMilliseconds(200);
 
@@ -3175,6 +3454,7 @@ namespace Amugram.Views
 
         private void VoiceButton_RecordingStopped(object sender, EventArgs e)
         {
+            UpdateCameraSwitchVisibility();
             AttachExpression();
             AttachTextAreaExpression();
 
@@ -3193,18 +3473,34 @@ namespace Amugram.Views
             messageAnimation.InsertKeyFrame(1, 0);
             messageAnimation.Duration = TimeSpan.FromMilliseconds(200);
 
+            var ellipseAnimation = _compositor.CreateVector3KeyFrameAnimation();
+            ellipseAnimation.InsertKeyFrame(0, _ellipseVisual.Scale);
+            ellipseAnimation.InsertKeyFrame(1, Vector3.Zero);
+            ellipseAnimation.Duration = TimeSpan.FromMilliseconds(200);
+
             _slideVisual.StartAnimation("Offset.X", slideAnimation);
             _messageVisual.StartAnimation("Offset.Y", messageAnimation);
+            _ellipseVisual.StartAnimation("Scale", ellipseAnimation);
 
             batch.Completed += (s, args) =>
             {
                 _elapsedTimer.Stop();
 
                 DetachExpression();
+                _ellipseVisual.Scale = Vector3.Zero;
                 //DetachTextAreaExpression();
 
                 ButtonCancelRecording.Visibility = Visibility.Collapsed;
                 ElapsedLabel.Text = "0:00,0";
+                ContextMenu.Visibility = _contextMenuVisibilityBeforeRecording;
+                ButtonStickers.Visibility = _stickerVisibilityBeforeRecording;
+                if (!btnVoiceMessage.IsRecording)
+                {
+                    RestoreAttachButtonOffset();
+                }
+                // Completion can arrive after review opened or another recording
+                // started. Restore the idle paperclip from current state.
+                RestoreComposerAttachmentVisibility();
 
                 var point = _slideVisual.Offset;
                 point.X = _slideVisual.Size.X + 36;
@@ -3230,6 +3526,400 @@ namespace Amugram.Views
             ViewModel.ChatActionManager.CancelTyping();
 
             TextField.Focus(FocusState.Programmatic);
+        }
+
+        private void VoiceButton_ModeChanged(object sender, EventArgs e)
+        {
+            UpdateCameraSwitchVisibility();
+        }
+
+        private void UpdateCameraSwitchVisibility()
+        {
+            if (ButtonCameraSwitch == null || btnVoiceMessage == null) return;
+            ButtonCameraSwitch.Visibility = btnVoiceMessage.Mode == ChatRecordMode.Video && btnVoiceMessage.IsRecording
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void CameraSwitch_Click(object sender, RoutedEventArgs e)
+        {
+            btnVoiceMessage.ToggleCameraFacing();
+        }
+
+        private bool EnsureVideoReviewUiLoaded()
+        {
+            return VideoReviewPanel != null || FindName(nameof(VideoReviewPanel)) is Grid;
+        }
+
+        private bool EnsureVideoRecordingPreviewUiLoaded()
+        {
+            return VideoRecordingPreviewPanel != null || FindName(nameof(VideoRecordingPreviewPanel)) is Grid;
+        }
+
+        private bool EnsureSearchMaskLoaded()
+        {
+            return SearchMask != null || FindName(nameof(SearchMask)) is ChatSearchBar;
+        }
+
+        private async void VoiceButton_RecordingReadyForReview(object sender, RecordingReviewEventArgs e)
+        {
+            if (e?.File == null)
+            {
+                return;
+            }
+
+            if (!EnsureVideoReviewUiLoaded()) return;
+
+            var generation = ++_videoReviewGeneration;
+            VideoReviewPanel.Visibility = Visibility.Visible;
+            TextFieldPanel.Visibility = Visibility.Collapsed;
+            btnAttach.Visibility = Visibility.Collapsed;
+            ButtonsPanel.Visibility = Visibility.Collapsed;
+            VideoReviewDuration.Text = e.Duration.ToString("m\\:ss");
+            try
+            {
+                VideoReviewPoster.Source = null;
+                VideoReviewPlayer.Opacity = 0;
+                try
+                {
+                    var clip = await MediaClip.CreateFromFileAsync(e.File);
+                    var composition = new MediaComposition();
+                    composition.Clips.Add(clip);
+                    var props = clip.GetVideoEncodingProperties();
+                    var frameWidth = props.Width >= props.Height ? 192 : Math.Max(96, (int)(192d * props.Width / Math.Max(1u, props.Height)));
+                    var frameHeight = props.Height >= props.Width ? 192 : Math.Max(96, (int)(192d * props.Height / Math.Max(1u, props.Width)));
+                    using (var thumbnail = await composition.GetThumbnailAsync(TimeSpan.FromMilliseconds(100), frameWidth, frameHeight, VideoFramePrecision.NearestKeyFrame))
+                    {
+                        if (generation != _videoReviewGeneration || VideoReviewPanel.Visibility != Visibility.Visible)
+                            return;
+                        var poster = new BitmapImage { DecodePixelWidth = frameWidth, DecodePixelHeight = frameHeight };
+                        await poster.SetSourceAsync(thumbnail);
+                        if (generation == _videoReviewGeneration && VideoReviewPanel.Visibility == Visibility.Visible)
+                            VideoReviewPoster.Source = poster;
+                    }
+                }
+                catch (Exception posterError)
+                {
+                    // Poster extraction is an enhancement only. Still open the
+                    // recorded clip if this codec cannot produce a keyframe.
+                    StartupDiagnostics.Trace("record.review poster failed type=" + posterError.GetType().Name + " hresult=0x" + posterError.HResult.ToString("X8"));
+                    VideoReviewPlayer.Opacity = 1;
+                }
+
+                if (_videoReviewStream != null)
+                {
+                    _videoReviewStream.Dispose();
+                    _videoReviewStream = null;
+                }
+
+                _videoReviewStream = await e.File.OpenAsync(FileAccessMode.Read);
+                if (generation != _videoReviewGeneration || VideoReviewPanel.Visibility != Visibility.Visible)
+                {
+                    _videoReviewStream.Dispose();
+                    _videoReviewStream = null;
+                    return;
+                }
+                VideoReviewPlayer.SetSource(_videoReviewStream, "video/mp4");
+                VideoReviewPlayer.Play();
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Trace("record.review preview failed type=" + ex.GetType().Name + " hresult=0x" + ex.HResult.ToString("X8"));
+            }
+        }
+
+        private async void VoiceButton_VideoPreviewStarting(object sender, RecordingPreviewEventArgs e)
+        {
+            try
+            {
+                if (!EnsureVideoRecordingPreviewUiLoaded())
+                {
+                    e.Complete();
+                    return;
+                }
+
+                _liveVideoPreviewGeneration++;
+                _liveVideoPreviewCapture = e.Capture;
+                _liveVideoPreviewFramePresented = false;
+                _liveVideoPreviewConsecutiveFailures = 0;
+                VideoRecordingPreviewFallbackBorder.Visibility = Visibility.Collapsed;
+                VideoRecordingPreviewPanel.Visibility = Visibility.Visible;
+                VideoPreviewSink.Source = e.Capture;
+                await e.Capture.StartPreviewAsync();
+                if (_videoPreviewTimer == null)
+                {
+                    _videoPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                    _videoPreviewTimer.Tick += VideoPreviewTimer_Tick;
+                }
+                _videoPreviewTimer.Start();
+                await UpdateLiveVideoPreviewAsync();
+                StartupDiagnostics.Trace("record.preview live-ready");
+                e.Complete();
+            }
+            catch (Exception ex)
+            {
+                VideoPreviewSink.Source = null;
+                StopLiveVideoPreviewFrames();
+                ShowLiveVideoPreviewFallback(ex);
+                StartupDiagnostics.Trace("record.preview start failed type=" + ex.GetType().Name + " hresult=0x" + ex.HResult.ToString("X8"));
+                // A preview failure must not block video-note recording.
+                e.Complete();
+            }
+        }
+
+        private async void VideoPreviewTimer_Tick(object sender, object e)
+        {
+            await UpdateLiveVideoPreviewAsync();
+        }
+
+        private async Task UpdateLiveVideoPreviewAsync()
+        {
+            var capture = _liveVideoPreviewCapture;
+            if (capture == null || _liveVideoPreviewFramePending) return;
+            _liveVideoPreviewFramePending = true;
+            var generation = _liveVideoPreviewGeneration;
+            try
+            {
+                // Lumia drivers can reject a caller-provided BGRA frame with
+                // E_NOINTERFACE. Request the native frame and copy its surface
+                // only when the driver does not expose a software bitmap.
+                using (var frame = await capture.GetPreviewFrameAsync())
+                {
+                    if (frame == null) return;
+                    SoftwareBitmap copied = null;
+                    SoftwareBitmap converted = null;
+                    try
+                    {
+                        var bitmap = frame.SoftwareBitmap;
+                        if (bitmap == null && frame.Direct3DSurface != null)
+                            bitmap = copied = await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Direct3DSurface);
+                        if (bitmap == null) throw new InvalidOperationException("Preview frame has no readable bitmap.");
+                        if (bitmap.BitmapPixelFormat != BitmapPixelFormat.Bgra8 || bitmap.BitmapAlphaMode != BitmapAlphaMode.Premultiplied)
+                            bitmap = converted = SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                        if (generation != _liveVideoPreviewGeneration || !ReferenceEquals(capture, _liveVideoPreviewCapture)) return;
+                        var image = CanvasBitmap.CreateFromSoftwareBitmap(CanvasDevice.GetSharedDevice(), bitmap);
+                        var previous = _liveVideoPreviewBitmap;
+                        _liveVideoPreviewBitmap = image;
+                        VideoRecordingCanvas.Invalidate();
+                        previous?.Dispose();
+                        _liveVideoPreviewConsecutiveFailures = 0;
+                        VideoRecordingPreviewFallbackBorder.Visibility = Visibility.Collapsed;
+                        if (!_liveVideoPreviewFramePresented)
+                        {
+                            _liveVideoPreviewFramePresented = true;
+                            StartupDiagnostics.Trace("record.preview frame-presented size=" + bitmap.PixelWidth + "x" + bitmap.PixelHeight);
+                        }
+                    }
+                    finally { converted?.Dispose(); copied?.Dispose(); }
+                }
+            }
+            catch (Exception ex)
+            {
+                RegisterLiveVideoPreviewFrameFailure(ex);
+                StartupDiagnostics.Trace("record.preview frame failed hresult=0x" + ex.HResult.ToString("X8"));
+            }
+            finally { _liveVideoPreviewFramePending = false; }
+        }
+
+        private void RegisterLiveVideoPreviewFrameFailure(Exception error)
+        {
+            _liveVideoPreviewConsecutiveFailures++;
+            if (error != null && _liveVideoPreviewConsecutiveFailures == 1)
+                StartupDiagnostics.Trace("record.preview BGRA frame failed hresult=0x" + error.HResult.ToString("X8"));
+            if (_liveVideoPreviewConsecutiveFailures >= 5 && !_liveVideoPreviewFramePresented)
+                ShowLiveVideoPreviewFallback(error);
+        }
+
+        private void ShowLiveVideoPreviewFallback(Exception error)
+        {
+            if (!EnsureVideoRecordingPreviewUiLoaded()) return;
+            VideoRecordingPreviewPanel.Visibility = Visibility.Visible;
+            if (VideoRecordingPreviewFallbackBorder.Visibility == Visibility.Visible) return;
+            VideoRecordingPreviewFallbackBorder.Visibility = Visibility.Visible;
+            if (error != null)
+                StartupDiagnostics.Trace("record.preview fallback shown hresult=0x" + error.HResult.ToString("X8"));
+        }
+
+        private void VideoRecordingCanvas_Draw(CanvasControl sender, CanvasDrawEventArgs e)
+        {
+            var bitmap = _liveVideoPreviewBitmap;
+            var width = sender.ActualWidth;
+            var height = sender.ActualHeight;
+            if (bitmap == null || width <= 0 || height <= 0) return;
+
+            var size = Math.Min(width, height);
+            var center = new Vector2((float)(width / 2.0), (float)(height / 2.0));
+            var radius = (float)(size / 2.0);
+            var sourceWidth = bitmap.Size.Width;
+            var sourceHeight = bitmap.Size.Height;
+            var cropSize = Math.Min(sourceWidth, sourceHeight);
+            var source = new Rect((sourceWidth - cropSize) / 2.0, (sourceHeight - cropSize) / 2.0, cropSize, cropSize);
+            using (var circle = CanvasGeometry.CreateCircle(sender, center, radius))
+            using (e.DrawingSession.CreateLayer(1, circle))
+            {
+                e.DrawingSession.DrawImage(bitmap, new Rect((width - size) / 2.0, (height - size) / 2.0, size, size), source);
+            }
+        }
+
+        private void StopLiveVideoPreviewFrames()
+        {
+            _liveVideoPreviewGeneration++;
+            _liveVideoPreviewCapture = null;
+            _liveVideoPreviewFramePresented = false;
+            _liveVideoPreviewConsecutiveFailures = 0;
+            _videoPreviewTimer?.Stop();
+            var bitmap = _liveVideoPreviewBitmap;
+            _liveVideoPreviewBitmap = null;
+            bitmap?.Dispose();
+            VideoRecordingCanvas?.Invalidate();
+        }
+
+        private async void VoiceButton_VideoPreviewStopping(object sender, RecordingPreviewEventArgs e)
+        {
+            // Stopping a camera preview must not instantiate its visual tree.
+            // If preview UI was created by the start event, clean it up here.
+            var previewUiAvailable = VideoRecordingPreviewPanel != null;
+            try
+            {
+                StopLiveVideoPreviewFrames();
+                await e.Capture.StopPreviewAsync();
+            }
+            catch { }
+            finally
+            {
+                if (previewUiAvailable)
+                {
+                    VideoPreviewSink.Source = null;
+                    VideoRecordingPreviewPanel.Visibility = Visibility.Collapsed;
+                }
+                e.Complete();
+            }
+        }
+
+        private void VideoReviewPlayer_MediaOpened(object sender, RoutedEventArgs e)
+        {
+            // Keep the sharp extracted first frame visible until the player has
+            // actually opened the recorded clip; failed/slow codecs must not
+            // leave a black rectangle in the review panel.
+            if (VideoReviewPlayer.NaturalVideoWidth > 0 && VideoReviewPlayer.NaturalVideoHeight > 0)
+            {
+                VideoReviewPlayer.Opacity = 1;
+                VideoReviewPoster.Source = null;
+            }
+        }
+
+        private void VideoReviewPlayer_MediaEnded(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                VideoReviewPlayer.Position = TimeSpan.Zero;
+                VideoReviewPlayer.Play();
+            }
+            catch { }
+        }
+
+        private void VideoReviewCancel_Click(object sender, RoutedEventArgs e)
+        {
+            CloseVideoReview();
+            btnVoiceMessage.CancelPendingRecording();
+        }
+
+        private void VideoReviewSend_Click(object sender, RoutedEventArgs e)
+        {
+            VideoReviewSend.IsEnabled = false;
+            btnVoiceMessage.SendPendingRecording(sent =>
+            {
+                if (sent)
+                {
+                    CloseVideoReview();
+                }
+                else if (VideoReviewPanel.Visibility == Visibility.Visible)
+                {
+                    VideoReviewSend.IsEnabled = true;
+                }
+            });
+        }
+
+        private void CloseVideoReview()
+        {
+            _videoReviewGeneration++;
+            VideoReviewPlayer.Stop();
+            VideoReviewPlayer.Source = null;
+            VideoReviewPlayer.Opacity = 0;
+            VideoReviewPoster.Source = null;
+            if (_videoReviewStream != null)
+            {
+                _videoReviewStream.Dispose();
+                _videoReviewStream = null;
+            }
+
+            VideoReviewPanel.Visibility = Visibility.Collapsed;
+            VideoReviewSend.IsEnabled = true;
+            TextFieldPanel.Visibility = Visibility.Visible;
+            RestoreComposerAttachmentVisibility();
+            ButtonsPanel.Visibility = Visibility.Visible;
+            CheckButtonsVisibility();
+        }
+
+        private void RestoreComposerAttachmentVisibility()
+        {
+            btnAttach.Visibility = btnVoiceMessage.IsRecording ||
+                (VideoReviewPanel != null && VideoReviewPanel.Visibility == Visibility.Visible)
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void VoiceButton_RecordingSendCompleted(object sender, EventArgs e)
+        {
+            UpdateCameraSwitchVisibility();
+            StartupDiagnostics.Trace("record.composer terminal-reset");
+            _elapsedTimer.Stop();
+            DetachExpression();
+
+            if (_isLoaded)
+            {
+                _slideVisual.StopAnimation("Offset.X");
+                _messageVisual.StopAnimation("Offset.Y");
+                _elapsedVisual.StopAnimation("Offset.X");
+                _recordVisual.StopAnimation("Offset.Y");
+                _ellipseVisual.StopAnimation("Scale");
+                _ellipseVisual.Scale = Vector3.Zero;
+
+                var slideOffset = _slideVisual.Offset;
+                slideOffset.X = _slideVisual.Size.X + 36;
+                _slideVisual.Offset = slideOffset;
+                _slideVisual.Opacity = 0;
+
+                var elapsedOffset = _elapsedVisual.Offset;
+                elapsedOffset.X = -_elapsedVisual.Size.X;
+                _elapsedVisual.Offset = elapsedOffset;
+
+                var recordOffset = _recordVisual.Offset;
+                recordOffset.Y = 0;
+                _recordVisual.Offset = recordOffset;
+
+                var messageOffset = _messageVisual.Offset;
+                messageOffset.Y = 0;
+                _messageVisual.Offset = messageOffset;
+
+                ButtonCancelRecording.Visibility = Visibility.Collapsed;
+                ElapsedLabel.Text = "0:00,0";
+                PositionRecordingUI(TextField.IsFormattingVisible);
+                Grid.SetColumnSpan(TextFieldPanel, TextField.IsFormattingVisible ? 4 : 2);
+            }
+
+            ContextMenu.Visibility = _contextMenuVisibilityBeforeRecording;
+            ButtonStickers.Visibility = _stickerVisibilityBeforeRecording;
+            if (!btnVoiceMessage.IsRecording)
+            {
+                RestoreAttachButtonOffset();
+            }
+            // Recording/review can temporarily hide the normal composer surface.
+            // Restore the complete idle row even when the capture or send path
+            // exits through a non-review terminal callback.
+            TextFieldPanel.Visibility = Visibility.Visible;
+            RestoreComposerAttachmentVisibility();
+            ButtonsPanel.Visibility = Visibility.Visible;
+            CheckButtonsVisibility();
         }
 
         private void VoiceButton_RecordingLocked(object sender, EventArgs e)
@@ -3331,11 +4021,27 @@ namespace Amugram.Views
 
         private void AttachTextAreaExpression()
         {
+            if (!_attachButtonOffsetBeforeRecording.HasValue)
+            {
+                _attachButtonOffsetBeforeRecording = ElementCompositionPreview.GetElementVisual(ButtonAttach).Offset.Y;
+            }
             AttachTextAreaExpression(ButtonAttach);
             AttachTextAreaExpression(FormattingViewer);
             AttachTextAreaExpression(SecondaryButtonsPanel);
             AttachTextAreaExpression(ButtonStickers);
             AttachTextAreaExpression(btnSendMessage);
+        }
+
+        private void RestoreAttachButtonOffset()
+        {
+            if (!_attachButtonOffsetBeforeRecording.HasValue) return;
+
+            var visual = ElementCompositionPreview.GetElementVisual(ButtonAttach);
+            visual.StopAnimation("Offset.Y");
+            var offset = visual.Offset;
+            offset.Y = _attachButtonOffsetBeforeRecording.Value;
+            visual.Offset = offset;
+            _attachButtonOffsetBeforeRecording = null;
         }
 
         private void AttachTextAreaExpression(FrameworkElement element)
@@ -3675,6 +4381,8 @@ namespace Amugram.Views
 
         private void ContentPanel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
+            if (BotIntroCard != null && ViewModel != null)
+                BotIntroCard.Width = ViewModel.GetBotIntroWidth(e.NewSize.Width);
             ListInline.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
             ListAutocomplete.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
         }
@@ -3812,13 +4520,17 @@ namespace Amugram.Views
 
         private void ShowAction(string content, bool enabled)
         {
+            ButtonAction.WaveVisibility = content == Strings.Resources.ChannelUnmute || content == Strings.Resources.ChannelMute || content == Strings.Resources.BotStart
+                ? Visibility.Visible : Visibility.Collapsed;
             LabelAction.Text = content;
             ButtonAction.IsEnabled = enabled;
             ButtonAction.Visibility = Visibility.Visible;
             ChatFooter.Visibility = Visibility.Visible;
             TextArea.Visibility = Visibility.Collapsed;
 
-            ButtonAction.Focus(FocusState.Programmatic);
+            // Avoid flashing a system focus adorner above the wave footer on Mobile.
+            if (ButtonAction.WaveVisibility != Visibility.Visible)
+                ButtonAction.Focus(FocusState.Programmatic);
         }
 
         private void ShowArea()
@@ -3842,6 +4554,35 @@ namespace Amugram.Views
             var chat = ViewModel?.Chat;
             if (chat?.VideoChat == null || chat.VideoChat.GroupCallId == 0)
             {
+                if (!CanStartGroupCall(chat)) return;
+                if (sender != GroupCall || chat == null)
+                {
+                    return;
+                }
+
+                GroupCall.IsEnabled = false;
+                try
+                {
+                    var createdCallId = await ViewModel.CreateGroupVoiceChatAsync();
+                    if (!StillValid(chat))
+                    {
+                        return;
+                    }
+
+                    GroupCall.IsEnabled = true;
+                    chat = ViewModel.Chat;
+                    if (createdCallId != 0 &&
+                        chat?.VideoChat?.GroupCallId == createdCallId)
+                    {
+                        UpdateChatVideoChat(chat, chat.VideoChat);
+                        OpenGroupCallPanel(chat);
+                    }
+                }
+                finally
+                {
+                    GroupCall.IsEnabled = true;
+                }
+
                 return;
             }
 
@@ -3922,7 +4663,10 @@ namespace Amugram.Views
 
         private void CloseGroupCallPanel()
         {
-            GroupCallPanel.Visibility = Visibility.Collapsed;
+            if (GroupCallPanel != null)
+            {
+                GroupCallPanel.Visibility = Visibility.Collapsed;
+            }
         }
 
         private void GroupCallPanelCollapse_Click(object sender, RoutedEventArgs e)
@@ -4404,9 +5148,14 @@ namespace Amugram.Views
 
             if (joined)
             {
-                GroupCallMuteButton.Content = ViewModel.IsGroupCallMuted
+                GroupCallMicIcon.Foreground = new SolidColorBrush(ViewModel.IsGroupCallMuted
+                    ? Windows.UI.Color.FromArgb(255, 227, 77, 85)
+                    : Windows.UI.Color.FromArgb(255, 22, 139, 210));
+                GroupCallMicSlash.Visibility = ViewModel.IsGroupCallMuted ? Visibility.Visible : Visibility.Collapsed;
+                var microphoneLabel = ViewModel.IsGroupCallMuted
                     ? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText446")
                     : Amugram.Services.LocaleService.Current.GetString("Additional.BackportText447");
+                Windows.UI.Xaml.Automation.AutomationProperties.SetName(GroupCallMuteButton, microphoneLabel);
             }
 
             if (GroupCallPanel != null &&
@@ -4420,6 +5169,7 @@ namespace Amugram.Views
 
         public void UpdateChat(Chat chat)
         {
+            UpdateBotMainAppButton(chat);
             UpdateModernChatTools();
             UpdateChatTitle(chat);
             UpdateChatPhoto(chat);
@@ -4446,15 +5196,34 @@ namespace Amugram.Views
             UpdateChatPermissions(chat);
         }
 
+        private bool CanStartGroupCall(Chat chat)
+        {
+            if (chat == null || ViewModel?.ProtoService == null) return false;
+            ChatMemberStatus status = null;
+            if (chat.Type is ChatTypeBasicGroup basic)
+                status = ViewModel.ProtoService.GetBasicGroup(basic.BasicGroupId)?.Status;
+            else if (chat.Type is ChatTypeSupergroup super && !super.IsChannel)
+                status = ViewModel.ProtoService.GetSupergroup(super.SupergroupId)?.Status;
+
+            return status is ChatMemberStatusCreator ||
+                status is ChatMemberStatusAdministrator admin && admin.Rights?.CanManageVideoChats == true;
+        }
+
         public async void UpdateChatVideoChat(Chat chat, VideoChat videoChat)
         {
+            var canStart = CanStartGroupCall(chat);
+
             var active =
                 ViewModel.Type == DialogType.History &&
                 videoChat != null &&
                 videoChat.GroupCallId != 0;
 
-            GroupCall.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            GroupCall.Visibility = ViewModel.Type == DialogType.History && (active || canStart)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            GroupCall.IsEnabled = true;
             GroupCallBanner.Visibility = Visibility.Collapsed;
+            MainPage.Current?.UpdateGlobalGroupCallBar();
 
             if (!active)
             {
@@ -4522,10 +5291,10 @@ namespace Amugram.Views
             }
 
             GroupCall.Visibility = Visibility.Visible;
-            GroupCallBanner.Visibility = groupCall.ParticipantCount > 0 &&
-                ViewModel.ActiveGroupCallId != groupCall.Id
+            GroupCallBanner.Visibility = groupCall.ParticipantCount > 0 || ViewModel.ActiveGroupCallId == groupCall.Id
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+            MainPage.Current?.UpdateGlobalGroupCallBar();
 
             GroupCallBannerTitle.Text = string.IsNullOrWhiteSpace(groupCall.Title)
                 ? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText415")
@@ -4533,9 +5302,12 @@ namespace Amugram.Views
 
             _groupCallPanelState = groupCall;
             _groupCallPanelId = groupCall.Id;
-            GroupCallPanelTitle.Text = string.IsNullOrWhiteSpace(groupCall.Title)
-                ? chat.Title ?? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText415")
-                : groupCall.Title;
+            if (GroupCallPanel != null)
+            {
+                GroupCallPanelTitle.Text = string.IsNullOrWhiteSpace(groupCall.Title)
+                    ? chat.Title ?? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText415")
+                    : groupCall.Title;
+            }
 
             var participants = groupCall.ParticipantCount > 0
                 ? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText416") + groupCall.ParticipantCount
@@ -4556,7 +5328,7 @@ namespace Amugram.Views
 
             UpdateGroupCallButtons(chat);
 
-            if (GroupCallPanel.Visibility == Visibility.Visible)
+            if (GroupCallPanel != null && GroupCallPanel.Visibility == Visibility.Visible)
             {
                 UpdateGroupCallPanelControls(chat);
                 RefreshGroupCallParticipantsList();
@@ -4654,7 +5426,7 @@ namespace Amugram.Views
 
             _chatTitleText = text ?? string.Empty;
             TitleParagraph.Inlines.Clear();
-            TitleParagraph.Inlines.Add(new Run { Text = _chatTitleText });
+            EmojiFontFallback.AppendSelectedEmojiInlines(TitleParagraph.Inlines, _chatTitleText);
 
             if (chat != null && ViewModel != null && ViewModel.Type == DialogType.History && chat.Type is ChatTypePrivate privateChat)
             {
@@ -4866,7 +5638,7 @@ namespace Amugram.Views
                 TextField.PlaceholderText = forceReply.InputFieldPlaceholder;
 
                 ButtonMarkup.Visibility = Visibility.Collapsed;
-                ButtonCommands.Visibility = ViewModel.HasBotCommands ? Visibility.Visible : Visibility.Collapsed;
+                ButtonCommands.Visibility = HasBotMenuOrCommands() ? Visibility.Visible : Visibility.Collapsed;
                 CollapseMarkup(false);
             }
             else
@@ -4911,7 +5683,7 @@ namespace Amugram.Views
                     TextField.PlaceholderText = GetPlaceholder();
 
                     ButtonMarkup.Visibility = Visibility.Collapsed;
-                    ButtonCommands.Visibility = ViewModel.HasBotCommands ? Visibility.Visible : Visibility.Collapsed;
+                    ButtonCommands.Visibility = HasBotMenuOrCommands() ? Visibility.Visible : Visibility.Collapsed;
                     CollapseMarkup(false);
                 }
             }
@@ -5339,6 +6111,8 @@ namespace Amugram.Views
 
             ComposerHeaderCancel.Radius = new CornerRadius(4, min, 4, 4);
             TextRoot.CornerRadius = ChatFooter.CornerRadius = new CornerRadius(radius);
+            if (ComposerWaveBackdrop != null)
+                UpdateComposerWaveGeometry(ComposerWaveBackdrop.ActualWidth, ComposerWaveBackdrop.ActualHeight);
 
             InlinePanel.CornerRadius = new CornerRadius(radius, radius, 0, 0);
             ListAutocomplete.Padding = new Thickness(0, 0, 0, radius);
@@ -5401,6 +6175,7 @@ namespace Amugram.Views
                 return;
             }
 
+            UpdateBotMainAppButton(chat, user);
             UpdateChatTitle(chat);
             UpdateChatPhoto(chat);
 
@@ -5436,6 +6211,8 @@ namespace Amugram.Views
             {
                 return;
             }
+
+            if (!secret) UpdateBotMainAppButton(chat, user, fullInfo);
 
             if (user.Type is UserTypeDeleted)
             {

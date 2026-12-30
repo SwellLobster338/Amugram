@@ -1,0 +1,17 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <AmugramLegacyPublisherScript>$(MSBuildThisFileDirectory)Set-LegacyBuildPublisher.ps1</AmugramLegacyPublisherScript>
+  </PropertyGroup>
+  <Target Name="AmugramSetLegacyBuildPublisher"
+          BeforeTargets="AmugramAutoPackageVersion"
+          Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(AmugramLocalLegacyIdentity)' == 'true' and '$(AmugramUsePinnedPackageVersion)' != 'true'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -file &quot;$(AmugramLegacyPublisherScript)&quot; -Manifest &quot;$(MSBuildProjectDirectory)\Package.appxmanifest&quot;" />
+  </Target>
+  <!-- Keep the existing Amugram.Native and Amugram.Native.Media project references.
+       Their outputs are part of the current ARM build graph. The Calls runtime and
+       merged WinMD are referenced explicitly by Amugram.csproj from its staged ARM
+       outputs; do not build its SDK 10.0.19041.0 UWP packaging project here. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(Platform)' == 'ARM' and '$(Configuration)' == 'Release'">
+    <ProjectReference Remove="..\Telegram.Native.Calls\Telegram.Native.Calls.vcxproj" />
+  </ItemGroup>
+</Project>

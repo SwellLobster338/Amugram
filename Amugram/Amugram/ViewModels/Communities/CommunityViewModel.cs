@@ -259,7 +259,15 @@ namespace Amugram.ViewModels.Communities
             {
                 ProtoService.Send(new LoadCommunityFullInfo(id), result =>
                 {
-                    if (result is Error)
+                    // LoadCommunityFullInfo returns Ok and publishes the loaded data
+                    // through UpdateCommunityFullInfo. If another route populated
+                    // the cache before this callback, consume it immediately.
+                    if (result is Ok && ProtoService.TryGetCommunityFull(id, out CommunityFullInfo fullInfo)
+                        && fullInfo != null)
+                    {
+                        BeginOnUIThread(() => HandleFullInfoLoaded(id, generation, fullInfo));
+                    }
+                    else if (result is Error)
                     {
                         BeginOnUIThread(() => HandleFullInfoLoadFailure(id, generation));
                     }
@@ -269,6 +277,28 @@ namespace Amugram.ViewModels.Communities
             {
                 BeginOnUIThread(() => HandleFullInfoLoadFailure(id, generation));
             }
+        }
+
+        private void HandleFullInfoLoaded(long id, int generation, CommunityFullInfo fullInfo)
+        {
+            if (!_isActive || id != CommunityId || generation != _loadGeneration)
+            {
+                return;
+            }
+
+            if (Community != null && !Community.HaveAccess)
+            {
+                ShowNoAccess();
+                return;
+            }
+
+            if (fullInfo == null)
+            {
+                HandleFullInfoLoadFailure(id, generation);
+                return;
+            }
+
+            FullInfo = fullInfo;
         }
 
         private void HandleFullInfoLoadFailure(long id, int generation)

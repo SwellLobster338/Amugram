@@ -1,9 +1,11 @@
 using System;
+using System.Runtime.CompilerServices;
 using Telegram.Td.Api;
 using Amugram.Common;
 using Amugram.ViewModels;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Shapes;
 
 namespace Amugram.Controls.Messages.Content
@@ -11,6 +13,9 @@ namespace Amugram.Controls.Messages.Content
     public sealed partial class VideoNoteContent : AspectView, IContentWithFile, IContentWithMask
     {
         private MessageViewModel _message;
+        private sealed class RecognitionState { public bool Expanded = true; }
+        private static readonly ConditionalWeakTable<MessageViewModel, RecognitionState> RecognitionStates =
+            new ConditionalWeakTable<MessageViewModel, RecognitionState>();
         public MessageViewModel Message => _message;
 
         public VideoNoteContent(MessageViewModel message)
@@ -18,26 +23,26 @@ namespace Amugram.Controls.Messages.Content
             InitializeComponent();
             UpdateMessage(message);
 
-            if (ApiInfo.IsUniversalApiContract7Present)
-            {
-                OldSDK.Background = null;
-            } else
-            {
-                OldSDK.CornerRadius = new CornerRadius(Services.SettingsService.Current.Appearance.BubbleRadius);
-            }
+            // The media player already renders the video-note frame as a circle.
+            // Keep its host transparent on every OS version so older phones do
+            // not paint the rectangular theme surface behind that round frame.
+            OldSDK.Background = null;
         }
+
+
 
         public void UpdateMessage(MessageViewModel message)
         {
             _message = message;
 
             var videoNote = GetContent(message.Content);
+            UpdateRecognition(videoNote?.SpeechRecognitionResult);
             if (videoNote == null)
             {
                 return;
             }
 
-            Constraint = message;
+            VideoSurface.Constraint = message;
             Texture.ImageSource = null;
 
             if (message.Content is MessageVideoNote videoNoteMessage)
@@ -55,6 +60,27 @@ namespace Amugram.Controls.Messages.Content
             }
 
             UpdateFile(message, videoNote.Video);
+        }
+
+        private void UpdateRecognition(SpeechRecognitionResult result)
+        {
+            RecognitionPanel.Visibility = result == null ? Visibility.Collapsed : Visibility.Visible;
+            RecognitionText.Text = result is SpeechRecognitionResultText text ? text.Text
+                : result is SpeechRecognitionResultPending pending ? pending.PartialText
+                : result is SpeechRecognitionResultError error ? error.Error?.Message ?? string.Empty : string.Empty;
+            var expanded = _message != null && RecognitionStates.GetValue(_message, key => new RecognitionState()).Expanded;
+            RecognitionText.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            RecognitionToggle.Content = result is SpeechRecognitionResultPending
+                ? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText331")
+                : Amugram.Services.LocaleService.Current.GetString("Additional.BackportText329");
+        }
+
+        private void RecognitionToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (_message == null) return;
+            var state = RecognitionStates.GetValue(_message, key => new RecognitionState());
+            state.Expanded = !state.Expanded;
+            RecognitionText.Visibility = state.Expanded ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public void UpdateMessageContentOpened(MessageViewModel message)
@@ -129,7 +155,9 @@ namespace Amugram.Controls.Messages.Content
             if (file.Local.IsDownloadingCompleted)
             {
                 //Texture.Source = new BitmapImage(new Uri("file:///" + file.Local.Path));
-                Texture.ImageSource = PlaceholderHelper.GetBlurred(file.Local.Path);
+                // TDLib supplies a video-note thumbnail; keep its actual detail
+                // instead of applying the blurred placeholder filter.
+                Texture.ImageSource = new Windows.UI.Xaml.Media.Imaging.BitmapImage(UriEx.GetLocal(file.Local.Path));
             }
             else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
             {

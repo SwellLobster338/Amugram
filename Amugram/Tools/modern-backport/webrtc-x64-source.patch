@@ -1,0 +1,5947 @@
+diff --git a/BUILD.gn b/BUILD.gn
+index 6239c14911..ebca5497e7 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -1,828 +1,820 @@
+-# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
+-#
+-# Use of this source code is governed by a BSD-style license
+-# that can be found in the LICENSE file in the root of the source
+-# tree. An additional intellectual property rights grant can be found
+-# in the file PATENTS.  All contributing project authors may
+-# be found in the AUTHORS file in the root of the source tree.
+-
+-# This is the root build file for GN. GN will start processing by loading this
+-# file, and recursively load all dependencies until all dependencies are either
+-# resolved or known not to exist (which will cause the build to fail). So if
+-# you add a new build file, there must be some path of dependencies from this
+-# file to your new one or GN won't know about it.
+-
+-# Use of visibility = clauses:
+-# The default visibility for all rtc_ targets is equivalent to "//*", or
+-# "all targets in webrtc can depend on this, nothing outside can".
+-#
+-# When overriding, the choices are:
+-# - visibility = [ "*" ] - public. Stuff outside webrtc can use this.
+-# - visibility = [ ":*" ] - directory private.
+-# As a general guideline, only targets in api/ should have public visibility.
+-
+-import("//build/config/linux/pkg_config.gni")
+-import("//build/config/sanitizers/sanitizers.gni")
+-import("webrtc.gni")
+-if (rtc_enable_protobuf) {
+-  import("//third_party/protobuf/proto_library.gni")
+-}
+-if (is_android) {
+-  import("//build/config/android/config.gni")
+-  import("//build/config/android/rules.gni")
+-  import("//third_party/jni_zero/jni_zero.gni")
+-}
+-
+-if (!build_with_chromium) {
+-  # This target should (transitively) cause everything to be built; if you run
+-  # 'ninja default' and then 'ninja all', the second build should do no work.
+-  group("default") {
+-    testonly = true
+-    deps = [ ":webrtc" ]
+-    if (rtc_build_examples) {
+-      deps += [ "examples" ]
+-    }
+-    if (rtc_build_tools) {
+-      deps += [ "rtc_tools" ]
+-    }
+-    if (rtc_include_tests) {
+-      deps += [
+-        ":rtc_unittests",
+-        ":video_engine_tests",
+-        ":voip_unittests",
+-        ":webrtc_nonparallel_tests",
+-        ":webrtc_perf_tests",
+-        "common_audio:common_audio_unittests",
+-        "common_video:common_video_unittests",
+-        "examples:examples_unittests",
+-        "media:rtc_media_unittests",
+-        "modules:modules_tests",
+-        "modules:modules_unittests",
+-        "modules/audio_coding:audio_coding_tests",
+-        "modules/audio_processing:audio_processing_tests",
+-        "modules/remote_bitrate_estimator:rtp_to_text",
+-        "modules/rtp_rtcp:test_packet_masks_metrics",
+-        "modules/video_capture:video_capture_internal_impl",
+-        "modules/video_coding:video_codec_perf_tests",
+-        "net/dcsctp:dcsctp_unittests",
+-        "pc:peerconnection_unittests",
+-        "pc:rtc_pc_unittests",
+-        "pc:slow_peer_connection_unittests",
+-        "pc:svc_tests",
+-        "rtc_tools:rtp_generator",
+-        "rtc_tools:video_encoder",
+-        "rtc_tools:video_replay",
+-        "stats:rtc_stats_unittests",
+-        "system_wrappers:system_wrappers_unittests",
+-        "test",
+-        "video:screenshare_loopback",
+-        "video:sv_loopback",
+-        "video:video_loopback",
+-      ]
+-      if (!is_asan) {
+-        # Do not build :webrtc_lib_link_test because lld complains on some OS
+-        # (e.g. when target_os = "mac") when is_asan=true. For more details,
+-        # see bugs.webrtc.org/11027#c5.
+-        deps += [ ":webrtc_lib_link_test" ]
+-      }
+-      if (is_ios) {
+-        deps += [
+-          "examples:apprtcmobile_tests",
+-          "sdk:sdk_framework_unittests",
+-          "sdk:sdk_unittests",
+-        ]
+-      }
+-      if (is_android) {
+-        deps += [
+-          "examples:android_examples_junit_tests",
+-          "sdk/android:android_instrumentation_test_apk",
+-          "sdk/android:android_sdk_junit_tests",
+-        ]
+-      } else {
+-        deps += [ "modules/video_capture:video_capture_tests" ]
+-      }
+-      if (rtc_enable_protobuf) {
+-        deps += [
+-          "logging:rtc_event_log_rtp_dump",
+-          "tools_webrtc/perf:webrtc_dashboard_upload",
+-        ]
+-      }
+-      if ((is_linux || is_chromeos) && rtc_use_pipewire) {
+-        deps += [ "modules/desktop_capture:shared_screencast_stream_test" ]
+-      }
+-    }
+-    if (target_os == "android") {
+-      deps += [ "tools_webrtc:binary_version_check" ]
+-    }
+-  }
+-}
+-
+-# Abseil Flags by default doesn't register command line flags on mobile
+-# platforms, WebRTC tests requires them (e.g. on simualtors) so this
+-# config will be applied to testonly targets globally (see webrtc.gni).
+-config("absl_flags_configs") {
+-  defines = [ "ABSL_FLAGS_STRIP_NAMES=0" ]
+-}
+-
+-config("library_impl_config") {
+-  # Build targets that contain WebRTC implementation need this macro to
+-  # be defined in order to correctly export symbols when is_component_build
+-  # is true.
+-  # For more info see: rtc_base/build/rtc_export.h.
+-  defines = [ "WEBRTC_LIBRARY_IMPL" ]
+-}
+-
+-# Contains the defines and includes in common.gypi that are duplicated both as
+-# target_defaults and direct_dependent_settings.
+-config("common_inherited_config") {
+-  defines = []
+-  cflags = []
+-  ldflags = []
+-
+-  if (rtc_jni_generator_legacy_symbols) {
+-    defines += [ "RTC_JNI_GENERATOR_LEGACY_SYMBOLS" ]
+-  }
+-
+-  if (rtc_objc_prefix != "") {
+-    defines += [ "RTC_OBJC_TYPE_PREFIX=${rtc_objc_prefix}" ]
+-  }
+-
+-  if (rtc_dlog_always_on) {
+-    defines += [ "DLOG_ALWAYS_ON" ]
+-  }
+-
+-  if (rtc_enable_symbol_export || is_component_build) {
+-    defines += [ "WEBRTC_ENABLE_SYMBOL_EXPORT" ]
+-  }
+-  if (rtc_enable_objc_symbol_export) {
+-    defines += [ "WEBRTC_ENABLE_OBJC_SYMBOL_EXPORT" ]
+-  }
+-
+-  if (!rtc_builtin_ssl_root_certificates) {
+-    defines += [ "WEBRTC_EXCLUDE_BUILT_IN_SSL_ROOT_CERTS" ]
+-  }
+-
+-  if (rtc_disable_check_msg) {
+-    defines += [ "RTC_DISABLE_CHECK_MSG" ]
+-  }
+-
+-  if (rtc_enable_avx2) {
+-    defines += [ "WEBRTC_ENABLE_AVX2" ]
+-  }
+-
+-  if (rtc_enable_win_wgc) {
+-    defines += [ "RTC_ENABLE_WIN_WGC" ]
+-  }
+-
+-  # Some tests need to declare their own trace event handlers. If this define is
+-  # not set, the first time TRACE_EVENT_* is called it will store the return
+-  # value for the current handler in an static variable, so that subsequent
+-  # changes to the handler for that TRACE_EVENT_* will be ignored.
+-  # So when tests are included, we set this define, making it possible to use
+-  # different event handlers in different tests.
+-  if (rtc_include_tests) {
+-    defines += [ "WEBRTC_NON_STATIC_TRACE_EVENT_HANDLERS=1" ]
+-  } else {
+-    defines += [ "WEBRTC_NON_STATIC_TRACE_EVENT_HANDLERS=0" ]
+-  }
+-  if (build_with_chromium) {
+-    defines += [ "WEBRTC_CHROMIUM_BUILD" ]
+-    include_dirs = [
+-      # The overrides must be included first as that is the mechanism for
+-      # selecting the override headers in Chromium.
+-      "../webrtc_overrides",
+-
+-      # Allow includes to be prefixed with webrtc/ in case it is not an
+-      # immediate subdirectory of the top-level.
+-      ".",
+-
+-      # Just like the root WebRTC directory is added to include path, the
+-      # corresponding directory tree with generated files needs to be added too.
+-      # Note: this path does not change depending on the current target, e.g.
+-      # it is always "//gen/third_party/webrtc" when building with Chromium.
+-      # See also: http://cs.chromium.org/?q=%5C"default_include_dirs
+-      # https://gn.googlesource.com/gn/+/master/docs/reference.md#target_gen_dir
+-      target_gen_dir,
+-    ]
+-  }
+-  if (is_posix || is_fuchsia) {
+-    defines += [ "WEBRTC_POSIX" ]
+-  }
+-  if (is_ios) {
+-    defines += [
+-      "WEBRTC_MAC",
+-      "WEBRTC_IOS",
+-    ]
+-  }
+-  if (is_linux || is_chromeos) {
+-    defines += [ "WEBRTC_LINUX" ]
+-  }
+-  if (is_mac) {
+-    defines += [ "WEBRTC_MAC" ]
+-  }
+-  if (is_fuchsia) {
+-    defines += [ "WEBRTC_FUCHSIA" ]
+-  }
+-  if (is_win) {
+-    defines += [ "WEBRTC_WIN" ]
+-  }
+-  if (is_android) {
+-    defines += [
+-      "WEBRTC_LINUX",
+-      "WEBRTC_ANDROID",
+-    ]
+-
+-    if (build_with_mozilla) {
+-      defines += [ "WEBRTC_ANDROID_OPENSLES" ]
+-    }
+-  }
+-  if (is_chromeos) {
+-    defines += [ "CHROMEOS" ]
+-  }
+-
+-  if (rtc_sanitize_coverage != "") {
+-    assert(is_clang, "sanitizer coverage requires clang")
+-    cflags += [ "-fsanitize-coverage=${rtc_sanitize_coverage}" ]
+-    ldflags += [ "-fsanitize-coverage=${rtc_sanitize_coverage}" ]
+-  }
+-
+-  if (is_ubsan) {
+-    cflags += [ "-fsanitize=float-cast-overflow" ]
+-  }
+-}
+-
+-# TODO(bugs.webrtc.org/9693): Remove the possibility to suppress this warning
+-# as soon as WebRTC compiles without it.
+-config("no_global_constructors") {
+-  if (is_clang) {
+-    cflags = [ "-Wno-global-constructors" ]
+-  }
+-}
+-
+-config("rtc_prod_config") {
+-  # Ideally, WebRTC production code (but not test code) should have these flags.
+-  if (is_clang) {
+-    cflags = [
+-      "-Wexit-time-destructors",
+-      "-Wglobal-constructors",
+-    ]
+-  }
+-}
+-
+-config("common_config") {
+-  cflags = []
+-  cflags_c = []
+-  cflags_cc = []
+-  cflags_objc = []
+-  defines = []
+-
+-  if (rtc_enable_protobuf) {
+-    defines += [ "WEBRTC_ENABLE_PROTOBUF=1" ]
+-  } else {
+-    defines += [ "WEBRTC_ENABLE_PROTOBUF=0" ]
+-  }
+-
+-  if (rtc_strict_field_trials == "") {
+-    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=0" ]
+-  } else if (rtc_strict_field_trials == "dcheck") {
+-    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=1" ]
+-  } else if (rtc_strict_field_trials == "warn") {
+-    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=2" ]
+-  } else {
+-    assert(false,
+-           "Unsupported value for rtc_strict_field_trials: " +
+-               "$rtc_strict_field_trials")
+-  }
+-
+-  if (rtc_include_internal_audio_device) {
+-    defines += [ "WEBRTC_INCLUDE_INTERNAL_AUDIO_DEVICE" ]
+-  }
+-
+-  if (rtc_win_video_capture_winrt) {
+-    defines += [ "WEBRTC_VIDEO_CAPTURE_WINRT" ]
+-  }
+-
+-  if (rtc_libvpx_build_vp9) {
+-    defines += [ "RTC_ENABLE_VP9" ]
+-  }
+-
+-  if (rtc_use_h265) {
+-    defines += [ "RTC_ENABLE_H265" ]
+-  }
+-
+-  if (rtc_include_dav1d_in_internal_decoder_factory) {
+-    defines += [ "RTC_DAV1D_IN_INTERNAL_DECODER_FACTORY" ]
+-  }
+-
+-  if (rtc_enable_sctp) {
+-    defines += [ "WEBRTC_HAVE_SCTP" ]
+-  }
+-
+-  if (rtc_enable_external_auth) {
+-    defines += [ "ENABLE_EXTERNAL_AUTH" ]
+-  }
+-
+-  if (rtc_use_h264) {
+-    defines += [ "WEBRTC_USE_H264" ]
+-  }
+-
+-  if (rtc_use_absl_mutex) {
+-    defines += [ "WEBRTC_ABSL_MUTEX" ]
+-  }
+-
+-  if (rtc_enable_libevent) {
+-    defines += [ "WEBRTC_ENABLE_LIBEVENT" ]
+-  }
+-
+-  if (rtc_disable_logging) {
+-    defines += [ "RTC_DISABLE_LOGGING" ]
+-  }
+-
+-  if (rtc_disable_trace_events) {
+-    defines += [ "RTC_DISABLE_TRACE_EVENTS" ]
+-  }
+-
+-  if (rtc_disable_metrics) {
+-    defines += [ "RTC_DISABLE_METRICS" ]
+-  }
+-
+-  if (rtc_exclude_transient_suppressor) {
+-    defines += [ "WEBRTC_EXCLUDE_TRANSIENT_SUPPRESSOR" ]
+-  }
+-
+-  if (rtc_exclude_audio_processing_module) {
+-    defines += [ "WEBRTC_EXCLUDE_AUDIO_PROCESSING_MODULE" ]
+-  }
+-
+-  if (is_clang) {
+-    cflags += [
+-      # TODO(webrtc:13219): Fix -Wshadow instances and enable.
+-      "-Wno-shadow",
+-
+-      # See https://reviews.llvm.org/D56731 for details about this
+-      # warning.
+-      "-Wctad-maybe-unsupported",
+-    ]
+-  }
+-
+-  if (build_with_chromium) {
+-    defines += [
+-      # NOTICE: Since common_inherited_config is used in public_configs for our
+-      # targets, there's no point including the defines in that config here.
+-      # TODO(kjellander): Cleanup unused ones and move defines closer to the
+-      # source when webrtc:4256 is completed.
+-      "HAVE_WEBRTC_VIDEO",
+-      "LOGGING_INSIDE_WEBRTC",
+-    ]
+-  } else {
+-    if (is_posix || is_fuchsia) {
+-      cflags_c += [
+-        # TODO(bugs.webrtc.org/9029): enable commented compiler flags.
+-        # Some of these flags should also be added to cflags_objc.
+-
+-        # "-Wextra",  (used when building C++ but not when building C)
+-        # "-Wmissing-prototypes",  (C/Obj-C only)
+-        # "-Wmissing-declarations",  (ensure this is always used C/C++, etc..)
+-        "-Wstrict-prototypes",
+-
+-        # "-Wpointer-arith",  (ensure this is always used C/C++, etc..)
+-        # "-Wbad-function-cast",  (C/Obj-C only)
+-        # "-Wnested-externs",  (C/Obj-C only)
+-      ]
+-      cflags_objc += [ "-Wstrict-prototypes" ]
+-      cflags_cc = [
+-        "-Wnon-virtual-dtor",
+-
+-        # This is enabled for clang; enable for gcc as well.
+-        "-Woverloaded-virtual",
+-      ]
+-    }
+-
+-    if (is_clang) {
+-      cflags += [ "-Wc++11-narrowing" ]
+-
+-      if (!is_fuchsia) {
+-        # Compiling with the Fuchsia SDK results in Wundef errors
+-        # TODO(bugs.fuchsia.dev/100722): Remove from (!is_fuchsia) branch when
+-        # Fuchsia build errors are fixed.
+-        cflags += [ "-Wundef" ]
+-      }
+-
+-      if (!is_nacl) {
+-        # Flags NaCl (Clang 3.7) do not recognize.
+-        cflags += [ "-Wunused-lambda-capture" ]
+-      }
+-    }
+-
+-    if (is_win && !is_clang) {
+-      # MSVC warning suppressions (needed to use Abseil).
+-      # TODO(bugs.webrtc.org/9274): Remove these warnings as soon as MSVC allows
+-      # external headers warning suppression (or fix them upstream).
+-      cflags += [ "/wd4702" ]  # unreachable code
+-
+-      # MSVC 2019 warning suppressions for C++17 compiling
+-      cflags +=
+-          [ "/wd5041" ]  # out-of-line definition for constexpr static data
+-                         # member is not needed and is deprecated in C++17
+-    }
+-  }
+-
+-  if (current_cpu == "arm64") {
+-    defines += [ "WEBRTC_ARCH_ARM64" ]
+-    defines += [ "WEBRTC_HAS_NEON" ]
+-  }
+-
+-  if (current_cpu == "arm") {
+-    defines += [ "WEBRTC_ARCH_ARM" ]
+-    if (arm_version >= 7) {
+-      defines += [ "WEBRTC_ARCH_ARM_V7" ]
+-      if (arm_use_neon) {
+-        defines += [ "WEBRTC_HAS_NEON" ]
+-      }
+-    }
+-  }
+-
+-  if (current_cpu == "mipsel") {
+-    defines += [ "MIPS32_LE" ]
+-    if (mips_float_abi == "hard") {
+-      defines += [ "MIPS_FPU_LE" ]
+-    }
+-    if (mips_arch_variant == "r2") {
+-      defines += [ "MIPS32_R2_LE" ]
+-    }
+-    if (mips_dsp_rev == 1) {
+-      defines += [ "MIPS_DSP_R1_LE" ]
+-    } else if (mips_dsp_rev == 2) {
+-      defines += [
+-        "MIPS_DSP_R1_LE",
+-        "MIPS_DSP_R2_LE",
+-      ]
+-    }
+-  }
+-
+-  if (is_android && !is_clang) {
+-    # The Android NDK doesn"t provide optimized versions of these
+-    # functions. Ensure they are disabled for all compilers.
+-    cflags += [
+-      "-fno-builtin-cos",
+-      "-fno-builtin-sin",
+-      "-fno-builtin-cosf",
+-      "-fno-builtin-sinf",
+-    ]
+-  }
+-
+-  if (use_fuzzing_engine) {
+-    # Used in Chromium's overrides to disable logging
+-    defines += [ "WEBRTC_UNSAFE_FUZZER_MODE" ]
+-  }
+-
+-  if (!build_with_chromium && rtc_win_undef_unicode) {
+-    cflags += [
+-      "/UUNICODE",
+-      "/U_UNICODE",
+-    ]
+-  }
+-}
+-
+-config("common_objc") {
+-  frameworks = [ "Foundation.framework" ]
+-}
+-
+-if (!build_with_chromium) {
+-  # Target to build all the WebRTC production code.
+-  rtc_static_library("webrtc") {
+-    # Only the root target and the test should depend on this.
+-    visibility = [
+-      "//:default",
+-      "//:webrtc_lib_link_test",
+-    ]
+-
+-    sources = []
+-    complete_static_lib = true
+-    suppressed_configs += [ "//build/config/compiler:thin_archive" ]
+-    defines = []
+-
+-    deps = [
+-      "api:create_peerconnection_factory",
+-      "api:enable_media",
+-      "api:libjingle_peerconnection_api",
+-      "api:rtc_error",
+-      "api:transport_api",
+-      "api/crypto",
+-      "api/rtc_event_log:rtc_event_log_factory",
+-      "api/task_queue",
+-      "api/task_queue:default_task_queue_factory",
+-      "api/test/metrics",
+-      "api/video_codecs:video_decoder_factory_template",
+-      "api/video_codecs:video_decoder_factory_template_libvpx_vp8_adapter",
+-      "api/video_codecs:video_decoder_factory_template_libvpx_vp9_adapter",
+-      "api/video_codecs:video_decoder_factory_template_open_h264_adapter",
+-      "api/video_codecs:video_encoder_factory_template",
+-      "api/video_codecs:video_encoder_factory_template_libaom_av1_adapter",
+-      "api/video_codecs:video_encoder_factory_template_libvpx_vp8_adapter",
+-      "api/video_codecs:video_encoder_factory_template_libvpx_vp9_adapter",
+-      "api/video_codecs:video_encoder_factory_template_open_h264_adapter",
+-      "audio",
+-      "call",
+-      "common_audio",
+-      "common_video",
+-      "logging:rtc_event_log_api",
+-      "media",
+-      "modules",
+-      "modules/video_capture:video_capture_internal_impl",
+-      "p2p:rtc_p2p",
+-      "pc:libjingle_peerconnection",
+-      "pc:rtc_pc",
+-      "sdk",
+-      "video",
+-    ]
+-
+-    if (rtc_include_dav1d_in_internal_decoder_factory) {
+-      deps += [
+-        "api/video_codecs:video_decoder_factory_template_dav1d_adapter",
+-      ]
+-    }
+-
+-    if (rtc_include_builtin_audio_codecs) {
+-      deps += [
+-        "api/audio_codecs:builtin_audio_decoder_factory",
+-        "api/audio_codecs:builtin_audio_encoder_factory",
+-      ]
+-    }
+-
+-    if (rtc_win_use_mf_h264) {
+-      deps += [
+-        "api/video_codecs:builtin_video_decoder_factory",
+-        "api/video_codecs:builtin_video_encoder_factory",
+-      ]
+-    }
+-
+-    if (build_with_mozilla) {
+-      deps += [
+-        "api/video:video_frame",
+-        "api/video:video_rtp_headers",
+-      ]
+-    } else {
+-      deps += [
+-        "api",
+-        "logging",
+-        "p2p",
+-        "pc",
+-        "stats",
+-      ]
+-    }
+-
+-    if (rtc_enable_protobuf) {
+-      deps += [ "logging:rtc_event_log_proto" ]
+-    }
+-  }
+-
+-  if (rtc_include_tests && !is_asan) {
+-    rtc_executable("webrtc_lib_link_test") {
+-      testonly = true
+-
+-      # This target is used for checking to link, so do not check dependencies
+-      # on gn check.
+-      check_includes = false  # no-presubmit-check TODO(bugs.webrtc.org/12785)
+-
+-      sources = [ "webrtc_lib_link_test.cc" ]
+-      deps = [
+-        # NOTE: Don't add deps here. If this test fails to link, it means you
+-        # need to add stuff to the webrtc static lib target above.
+-        ":webrtc",
+-      ]
+-    }
+-  }
+-}
+-
+-if (use_libfuzzer || use_afl) {
+-  # This target is only here for gn to discover fuzzer build targets under
+-  # webrtc/test/fuzzers/.
+-  group("webrtc_fuzzers_dummy") {
+-    testonly = true
+-    deps = [ "test/fuzzers:webrtc_fuzzer_main" ]
+-  }
+-}
+-
+-if (rtc_include_tests && !build_with_chromium) {
+-  rtc_test("rtc_unittests") {
+-    testonly = true
+-
+-    deps = [
+-      "api:compile_all_headers",
+-      "api:rtc_api_unittests",
+-      "api/audio/test:audio_api_unittests",
+-      "api/audio_codecs/test:audio_codecs_api_unittests",
+-      "api/numerics:numerics_unittests",
+-      "api/task_queue:pending_task_safety_flag_unittests",
+-      "api/test/metrics:metrics_unittests",
+-      "api/transport:stun_unittest",
+-      "api/video/test:rtc_api_video_unittests",
+-      "api/video_codecs/test:video_codecs_api_unittests",
+-      "api/voip:compile_all_headers",
+-      "call:fake_network_pipe_unittests",
+-      "p2p:libstunprober_unittests",
+-      "p2p:rtc_p2p_unittests",
+-      "rtc_base:async_dns_resolver_unittests",
+-      "rtc_base:async_packet_socket_unittest",
+-      "rtc_base:callback_list_unittests",
+-      "rtc_base:rtc_base_approved_unittests",
+-      "rtc_base:rtc_base_unittests",
+-      "rtc_base:rtc_json_unittests",
+-      "rtc_base:rtc_numerics_unittests",
+-      "rtc_base:rtc_operations_chain_unittests",
+-      "rtc_base:rtc_task_queue_unittests",
+-      "rtc_base:sigslot_unittest",
+-      "rtc_base:task_queue_stdlib_unittest",
+-      "rtc_base:untyped_function_unittest",
+-      "rtc_base:weak_ptr_unittests",
+-      "rtc_base/experiments:experiments_unittests",
+-      "rtc_base/system:file_wrapper_unittests",
+-      "rtc_base/task_utils:repeating_task_unittests",
+-      "rtc_base/units:units_unittests",
+-      "sdk:sdk_tests",
+-      "test:rtp_test_utils",
+-      "test:test_main",
+-      "test/network:network_emulation_unittests",
+-    ]
+-
+-    if (rtc_enable_protobuf) {
+-      deps += [ "logging:rtc_event_log_tests" ]
+-    }
+-
+-    if (is_android) {
+-      # Do not use Chromium's launcher. native_unittests defines its own JNI_OnLoad.
+-      use_default_launcher = false
+-
+-      deps += [
+-        "sdk/android:native_unittests",
+-        "sdk/android:native_unittests_java",
+-        "//testing/android/native_test:native_test_support",
+-      ]
+-      shard_timeout = 900
+-    }
+-  }
+-
+-  if (rtc_enable_google_benchmarks) {
+-    rtc_test("benchmarks") {
+-      testonly = true
+-      deps = [
+-        "rtc_base/synchronization:mutex_benchmark",
+-        "test:benchmark_main",
+-      ]
+-    }
+-  }
+-
+-  # TODO(pbos): Rename test suite, this is no longer "just" for video targets.
+-  video_engine_tests_resources = [
+-    "resources/foreman_cif_short.yuv",
+-    "resources/voice_engine/audio_long16.pcm",
+-  ]
+-
+-  if (is_ios) {
+-    bundle_data("video_engine_tests_bundle_data") {
+-      testonly = true
+-      sources = video_engine_tests_resources
+-      outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+-    }
+-  }
+-
+-  rtc_test("video_engine_tests") {
+-    testonly = true
+-    deps = [
+-      "audio:audio_tests",
+-
+-      # TODO(eladalon): call_tests aren't actually video-specific, so we
+-      # should move them to a more appropriate test suite.
+-      "call:call_tests",
+-      "call/adaptation:resource_adaptation_tests",
+-      "test:test_common",
+-      "test:test_main",
+-      "test:video_test_common",
+-      "video:video_tests",
+-      "video/adaptation:video_adaptation_tests",
+-    ]
+-    data = video_engine_tests_resources
+-    if (is_android) {
+-      use_default_launcher = false
+-      deps += [
+-        "//build/android/gtest_apk:native_test_instrumentation_test_runner_java",
+-        "//testing/android/native_test:native_test_java",
+-        "//testing/android/native_test:native_test_support",
+-      ]
+-      shard_timeout = 900
+-    }
+-    if (is_ios) {
+-      deps += [ ":video_engine_tests_bundle_data" ]
+-    }
+-  }
+-
+-  webrtc_perf_tests_resources = [
+-    "resources/ConferenceMotion_1280_720_50.yuv",
+-    "resources/audio_coding/speech_mono_16kHz.pcm",
+-    "resources/audio_coding/speech_mono_32_48kHz.pcm",
+-    "resources/audio_coding/testfile32kHz.pcm",
+-    "resources/difficult_photo_1850_1110.yuv",
+-    "resources/foreman_cif.yuv",
+-    "resources/paris_qcif.yuv",
+-    "resources/photo_1850_1110.yuv",
+-    "resources/presentation_1850_1110.yuv",
+-    "resources/voice_engine/audio_long16.pcm",
+-    "resources/web_screenshot_1850_1110.yuv",
+-  ]
+-
+-  if (is_ios) {
+-    bundle_data("webrtc_perf_tests_bundle_data") {
+-      testonly = true
+-      sources = webrtc_perf_tests_resources
+-      outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+-    }
+-  }
+-
+-  rtc_test("webrtc_perf_tests") {
+-    testonly = true
+-    deps = [
+-      "call:call_perf_tests",
+-      "modules/audio_coding:audio_coding_perf_tests",
+-      "modules/audio_processing:audio_processing_perf_tests",
+-      "pc:peerconnection_perf_tests",
+-      "test:test_main",
+-      "video:video_full_stack_tests",
+-      "video:video_pc_full_stack_tests",
+-    ]
+-
+-    data = webrtc_perf_tests_resources
+-    if (is_android) {
+-      use_default_launcher = false
+-      deps += [
+-        "//build/android/gtest_apk:native_test_instrumentation_test_runner_java",
+-        "//testing/android/native_test:native_test_java",
+-        "//testing/android/native_test:native_test_support",
+-      ]
+-      shard_timeout = 4500
+-    }
+-    if (is_ios) {
+-      deps += [ ":webrtc_perf_tests_bundle_data" ]
+-    }
+-  }
+-
+-  rtc_test("webrtc_nonparallel_tests") {
+-    testonly = true
+-    deps = [ "rtc_base:rtc_base_nonparallel_tests" ]
+-    if (is_android) {
+-      deps += [ "//testing/android/native_test:native_test_support" ]
+-      shard_timeout = 900
+-    }
+-  }
+-
+-  rtc_test("voip_unittests") {
+-    testonly = true
+-    deps = [
+-      "api/voip:compile_all_headers",
+-      "api/voip:voip_engine_factory_unittests",
+-      "audio/voip/test:audio_channel_unittests",
+-      "audio/voip/test:audio_egress_unittests",
+-      "audio/voip/test:audio_ingress_unittests",
+-      "audio/voip/test:voip_core_unittests",
+-      "test:test_main",
+-    ]
+-  }
+-}
+-
+-# Build target for standalone dcsctp
+-rtc_static_library("dcsctp") {
+-  # Only the root target should depend on this.
+-  visibility = [ "//:default" ]
+-  sources = []
+-  complete_static_lib = true
+-  suppressed_configs += [ "//build/config/compiler:thin_archive" ]
+-  defines = []
+-  deps = [
+-    "net/dcsctp/public:factory",
+-    "net/dcsctp/public:socket",
+-    "net/dcsctp/public:types",
+-    "net/dcsctp/socket:dcsctp_socket",
+-    "net/dcsctp/timer:task_queue_timeout",
+-  ]
+-}
+-
+-# ---- Poisons ----
+-#
+-# Here is one empty dummy target for each poison type (needed because
+-# "being poisonous with poison type foo" is implemented as "depends on
+-# //:poison_foo").
+-#
+-# The set of poison_* targets needs to be kept in sync with the
+-# `all_poison_types` list in webrtc.gni.
+-#
+-group("poison_audio_codecs") {
+-}
+-
+-group("poison_default_echo_detector") {
+-}
+-
+-group("poison_environment_construction") {
+-}
+-
+-group("poison_software_video_codecs") {
+-}
++# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
++#
++# Use of this source code is governed by a BSD-style license
++# that can be found in the LICENSE file in the root of the source
++# tree. An additional intellectual property rights grant can be found
++# in the file PATENTS.  All contributing project authors may
++# be found in the AUTHORS file in the root of the source tree.
++
++# This is the root build file for GN. GN will start processing by loading this
++# file, and recursively load all dependencies until all dependencies are either
++# resolved or known not to exist (which will cause the build to fail). So if
++# you add a new build file, there must be some path of dependencies from this
++# file to your new one or GN won't know about it.
++
++# Use of visibility = clauses:
++# The default visibility for all rtc_ targets is equivalent to "//*", or
++# "all targets in webrtc can depend on this, nothing outside can".
++#
++# When overriding, the choices are:
++# - visibility = [ "*" ] - public. Stuff outside webrtc can use this.
++# - visibility = [ ":*" ] - directory private.
++# As a general guideline, only targets in api/ should have public visibility.
++
++import("//build/config/linux/pkg_config.gni")
++import("//build/config/sanitizers/sanitizers.gni")
++import("webrtc.gni")
++if (rtc_enable_protobuf) {
++  import("//third_party/protobuf/proto_library.gni")
++}
++if (is_android) {
++  import("//build/config/android/config.gni")
++  import("//build/config/android/rules.gni")
++  import("//third_party/jni_zero/jni_zero.gni")
++}
++
++if (!build_with_chromium) {
++  # This target should (transitively) cause everything to be built; if you run
++  # 'ninja default' and then 'ninja all', the second build should do no work.
++  group("default") {
++    testonly = true
++    deps = [ ":webrtc" ]
++    if (rtc_build_examples) {
++      deps += [ "examples" ]
++    }
++    if (rtc_build_tools) {
++      deps += [ "rtc_tools" ]
++    }
++    if (rtc_include_tests) {
++      deps += [
++        ":rtc_unittests",
++        ":video_engine_tests",
++        ":voip_unittests",
++        ":webrtc_nonparallel_tests",
++        ":webrtc_perf_tests",
++        "common_audio:common_audio_unittests",
++        "common_video:common_video_unittests",
++        "examples:examples_unittests",
++        "media:rtc_media_unittests",
++        "modules:modules_tests",
++        "modules:modules_unittests",
++        "modules/audio_coding:audio_coding_tests",
++        "modules/audio_processing:audio_processing_tests",
++        "modules/remote_bitrate_estimator:rtp_to_text",
++        "modules/rtp_rtcp:test_packet_masks_metrics",
++        "modules/video_capture:video_capture_internal_impl",
++        "modules/video_coding:video_codec_perf_tests",
++        "net/dcsctp:dcsctp_unittests",
++        "pc:peerconnection_unittests",
++        "pc:rtc_pc_unittests",
++        "pc:slow_peer_connection_unittests",
++        "pc:svc_tests",
++        "rtc_tools:rtp_generator",
++        "rtc_tools:video_encoder",
++        "rtc_tools:video_replay",
++        "stats:rtc_stats_unittests",
++        "system_wrappers:system_wrappers_unittests",
++        "test",
++        "video:screenshare_loopback",
++        "video:sv_loopback",
++        "video:video_loopback",
++      ]
++      if (!is_asan) {
++        # Do not build :webrtc_lib_link_test because lld complains on some OS
++        # (e.g. when target_os = "mac") when is_asan=true. For more details,
++        # see bugs.webrtc.org/11027#c5.
++        deps += [ ":webrtc_lib_link_test" ]
++      }
++      if (is_ios) {
++        deps += [
++          "examples:apprtcmobile_tests",
++          "sdk:sdk_framework_unittests",
++          "sdk:sdk_unittests",
++        ]
++      }
++      if (is_android) {
++        deps += [
++          "examples:android_examples_junit_tests",
++          "sdk/android:android_instrumentation_test_apk",
++          "sdk/android:android_sdk_junit_tests",
++        ]
++      } else {
++        deps += [ "modules/video_capture:video_capture_tests" ]
++      }
++      if (rtc_enable_protobuf) {
++        deps += [
++          "logging:rtc_event_log_rtp_dump",
++          "tools_webrtc/perf:webrtc_dashboard_upload",
++        ]
++      }
++      if ((is_linux || is_chromeos) && rtc_use_pipewire) {
++        deps += [ "modules/desktop_capture:shared_screencast_stream_test" ]
++      }
++    }
++    if (target_os == "android") {
++      deps += [ "tools_webrtc:binary_version_check" ]
++    }
++  }
++}
++
++# Abseil Flags by default doesn't register command line flags on mobile
++# platforms, WebRTC tests requires them (e.g. on simualtors) so this
++# config will be applied to testonly targets globally (see webrtc.gni).
++config("absl_flags_configs") {
++  defines = [ "ABSL_FLAGS_STRIP_NAMES=0" ]
++}
++
++config("library_impl_config") {
++  # Build targets that contain WebRTC implementation need this macro to
++  # be defined in order to correctly export symbols when is_component_build
++  # is true.
++  # For more info see: rtc_base/build/rtc_export.h.
++  defines = [ "WEBRTC_LIBRARY_IMPL" ]
++}
++
++# Contains the defines and includes in common.gypi that are duplicated both as
++# target_defaults and direct_dependent_settings.
++config("common_inherited_config") {
++  defines = []
++  cflags = []
++  ldflags = []
++
++  if (rtc_jni_generator_legacy_symbols) {
++    defines += [ "RTC_JNI_GENERATOR_LEGACY_SYMBOLS" ]
++  }
++
++  if (rtc_objc_prefix != "") {
++    defines += [ "RTC_OBJC_TYPE_PREFIX=${rtc_objc_prefix}" ]
++  }
++
++  if (rtc_dlog_always_on) {
++    defines += [ "DLOG_ALWAYS_ON" ]
++  }
++
++  if (rtc_enable_symbol_export || is_component_build) {
++    defines += [ "WEBRTC_ENABLE_SYMBOL_EXPORT" ]
++  }
++  if (rtc_enable_objc_symbol_export) {
++    defines += [ "WEBRTC_ENABLE_OBJC_SYMBOL_EXPORT" ]
++  }
++
++  if (!rtc_builtin_ssl_root_certificates) {
++    defines += [ "WEBRTC_EXCLUDE_BUILT_IN_SSL_ROOT_CERTS" ]
++  }
++
++  if (rtc_disable_check_msg) {
++    defines += [ "RTC_DISABLE_CHECK_MSG" ]
++  }
++
++  if (rtc_enable_avx2) {
++    defines += [ "WEBRTC_ENABLE_AVX2" ]
++  }
++
++  if (rtc_enable_win_wgc) {
++    defines += [ "RTC_ENABLE_WIN_WGC" ]
++  }
++
++  # Some tests need to declare their own trace event handlers. If this define is
++  # not set, the first time TRACE_EVENT_* is called it will store the return
++  # value for the current handler in an static variable, so that subsequent
++  # changes to the handler for that TRACE_EVENT_* will be ignored.
++  # So when tests are included, we set this define, making it possible to use
++  # different event handlers in different tests.
++  if (rtc_include_tests) {
++    defines += [ "WEBRTC_NON_STATIC_TRACE_EVENT_HANDLERS=1" ]
++  } else {
++    defines += [ "WEBRTC_NON_STATIC_TRACE_EVENT_HANDLERS=0" ]
++  }
++  if (build_with_chromium) {
++    defines += [ "WEBRTC_CHROMIUM_BUILD" ]
++    include_dirs = [
++      # The overrides must be included first as that is the mechanism for
++      # selecting the override headers in Chromium.
++      "../webrtc_overrides",
++
++      # Allow includes to be prefixed with webrtc/ in case it is not an
++      # immediate subdirectory of the top-level.
++      ".",
++
++      # Just like the root WebRTC directory is added to include path, the
++      # corresponding directory tree with generated files needs to be added too.
++      # Note: this path does not change depending on the current target, e.g.
++      # it is always "//gen/third_party/webrtc" when building with Chromium.
++      # See also: http://cs.chromium.org/?q=%5C"default_include_dirs
++      # https://gn.googlesource.com/gn/+/master/docs/reference.md#target_gen_dir
++      target_gen_dir,
++    ]
++  }
++  if (is_posix || is_fuchsia) {
++    defines += [ "WEBRTC_POSIX" ]
++  }
++  if (is_ios) {
++    defines += [
++      "WEBRTC_MAC",
++      "WEBRTC_IOS",
++    ]
++  }
++  if (is_linux || is_chromeos) {
++    defines += [ "WEBRTC_LINUX" ]
++  }
++  if (is_mac) {
++    defines += [ "WEBRTC_MAC" ]
++  }
++  if (is_fuchsia) {
++    defines += [ "WEBRTC_FUCHSIA" ]
++  }
++  if (is_win) {
++    defines += [ "WEBRTC_WIN" ]
++  }
++  if (is_android) {
++    defines += [
++      "WEBRTC_LINUX",
++      "WEBRTC_ANDROID",
++    ]
++
++    if (build_with_mozilla) {
++      defines += [ "WEBRTC_ANDROID_OPENSLES" ]
++    }
++  }
++  if (is_chromeos) {
++    defines += [ "CHROMEOS" ]
++  }
++
++  if (rtc_sanitize_coverage != "") {
++    assert(is_clang, "sanitizer coverage requires clang")
++    cflags += [ "-fsanitize-coverage=${rtc_sanitize_coverage}" ]
++    ldflags += [ "-fsanitize-coverage=${rtc_sanitize_coverage}" ]
++  }
++
++  if (is_ubsan) {
++    cflags += [ "-fsanitize=float-cast-overflow" ]
++  }
++}
++
++# TODO(bugs.webrtc.org/9693): Remove the possibility to suppress this warning
++# as soon as WebRTC compiles without it.
++config("no_global_constructors") {
++  if (is_clang) {
++    cflags = [ "-Wno-global-constructors" ]
++  }
++}
++
++config("rtc_prod_config") {
++  # Ideally, WebRTC production code (but not test code) should have these flags.
++  if (is_clang) {
++    cflags = [
++      "-Wexit-time-destructors",
++      "-Wglobal-constructors",
++    ]
++  }
++}
++
++config("common_config") {
++  cflags = []
++  cflags_c = []
++  cflags_cc = []
++  cflags_objc = []
++  defines = []
++
++  if (rtc_enable_protobuf) {
++    defines += [ "WEBRTC_ENABLE_PROTOBUF=1" ]
++  } else {
++    defines += [ "WEBRTC_ENABLE_PROTOBUF=0" ]
++  }
++
++  if (rtc_strict_field_trials == "") {
++    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=0" ]
++  } else if (rtc_strict_field_trials == "dcheck") {
++    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=1" ]
++  } else if (rtc_strict_field_trials == "warn") {
++    defines += [ "WEBRTC_STRICT_FIELD_TRIALS=2" ]
++  } else {
++    assert(false,
++           "Unsupported value for rtc_strict_field_trials: " +
++               "$rtc_strict_field_trials")
++  }
++
++  if (rtc_include_internal_audio_device) {
++    defines += [ "WEBRTC_INCLUDE_INTERNAL_AUDIO_DEVICE" ]
++  }
++
++  if (rtc_win_video_capture_winrt) {
++    defines += [ "WEBRTC_VIDEO_CAPTURE_WINRT" ]
++  }
++
++  if (rtc_libvpx_build_vp9) {
++    defines += [ "RTC_ENABLE_VP9" ]
++  }
++
++  if (rtc_use_h265) {
++    defines += [ "RTC_ENABLE_H265" ]
++  }
++
++  if (rtc_include_dav1d_in_internal_decoder_factory) {
++    defines += [ "RTC_DAV1D_IN_INTERNAL_DECODER_FACTORY" ]
++  }
++
++  if (rtc_enable_sctp) {
++    defines += [ "WEBRTC_HAVE_SCTP" ]
++  }
++
++  if (rtc_enable_external_auth) {
++    defines += [ "ENABLE_EXTERNAL_AUTH" ]
++  }
++
++  if (rtc_use_h264) {
++    defines += [ "WEBRTC_USE_H264" ]
++  }
++
++  if (rtc_use_absl_mutex) {
++    defines += [ "WEBRTC_ABSL_MUTEX" ]
++  }
++
++  if (rtc_enable_libevent) {
++    defines += [ "WEBRTC_ENABLE_LIBEVENT" ]
++  }
++
++  if (rtc_disable_logging) {
++    defines += [ "RTC_DISABLE_LOGGING" ]
++  }
++
++  if (rtc_disable_trace_events) {
++    defines += [ "RTC_DISABLE_TRACE_EVENTS" ]
++  }
++
++  if (rtc_disable_metrics) {
++    defines += [ "RTC_DISABLE_METRICS" ]
++  }
++
++  if (rtc_exclude_transient_suppressor) {
++    defines += [ "WEBRTC_EXCLUDE_TRANSIENT_SUPPRESSOR" ]
++  }
++
++  if (rtc_exclude_audio_processing_module) {
++    defines += [ "WEBRTC_EXCLUDE_AUDIO_PROCESSING_MODULE" ]
++  }
++
++  if (is_clang) {
++    cflags += [
++      # TODO(webrtc:13219): Fix -Wshadow instances and enable.
++      "-Wno-shadow",
++
++      # See https://reviews.llvm.org/D56731 for details about this
++      # warning.
++      "-Wctad-maybe-unsupported",
++    ]
++  }
++
++  if (build_with_chromium) {
++    defines += [
++      # NOTICE: Since common_inherited_config is used in public_configs for our
++      # targets, there's no point including the defines in that config here.
++      # TODO(kjellander): Cleanup unused ones and move defines closer to the
++      # source when webrtc:4256 is completed.
++      "HAVE_WEBRTC_VIDEO",
++      "LOGGING_INSIDE_WEBRTC",
++    ]
++  } else {
++    if (is_posix || is_fuchsia) {
++      cflags_c += [
++        # TODO(bugs.webrtc.org/9029): enable commented compiler flags.
++        # Some of these flags should also be added to cflags_objc.
++
++        # "-Wextra",  (used when building C++ but not when building C)
++        # "-Wmissing-prototypes",  (C/Obj-C only)
++        # "-Wmissing-declarations",  (ensure this is always used C/C++, etc..)
++        "-Wstrict-prototypes",
++
++        # "-Wpointer-arith",  (ensure this is always used C/C++, etc..)
++        # "-Wbad-function-cast",  (C/Obj-C only)
++        # "-Wnested-externs",  (C/Obj-C only)
++      ]
++      cflags_objc += [ "-Wstrict-prototypes" ]
++      cflags_cc = [
++        "-Wnon-virtual-dtor",
++
++        # This is enabled for clang; enable for gcc as well.
++        "-Woverloaded-virtual",
++      ]
++    }
++
++    if (is_clang) {
++      cflags += [ "-Wc++11-narrowing" ]
++
++      if (!is_fuchsia) {
++        # Compiling with the Fuchsia SDK results in Wundef errors
++        # TODO(bugs.fuchsia.dev/100722): Remove from (!is_fuchsia) branch when
++        # Fuchsia build errors are fixed.
++        cflags += [ "-Wundef" ]
++      }
++
++      if (!is_nacl) {
++        # Flags NaCl (Clang 3.7) do not recognize.
++        cflags += [ "-Wunused-lambda-capture" ]
++      }
++    }
++
++    if (is_win && !is_clang) {
++      # MSVC warning suppressions (needed to use Abseil).
++      # TODO(bugs.webrtc.org/9274): Remove these warnings as soon as MSVC allows
++      # external headers warning suppression (or fix them upstream).
++      cflags += [ "/wd4702" ]  # unreachable code
++
++      # MSVC 2019 warning suppressions for C++17 compiling
++      cflags +=
++          [ "/wd5041" ]  # out-of-line definition for constexpr static data
++                         # member is not needed and is deprecated in C++17
++    }
++  }
++
++  if (current_cpu == "arm64") {
++    defines += [ "WEBRTC_ARCH_ARM64" ]
++    defines += [ "WEBRTC_HAS_NEON" ]
++  }
++
++  if (current_cpu == "arm") {
++    defines += [ "WEBRTC_ARCH_ARM" ]
++    if (arm_version >= 7) {
++      defines += [ "WEBRTC_ARCH_ARM_V7" ]
++      if (arm_use_neon) {
++        defines += [ "WEBRTC_HAS_NEON" ]
++      }
++    }
++  }
++
++  if (current_cpu == "mipsel") {
++    defines += [ "MIPS32_LE" ]
++    if (mips_float_abi == "hard") {
++      defines += [ "MIPS_FPU_LE" ]
++    }
++    if (mips_arch_variant == "r2") {
++      defines += [ "MIPS32_R2_LE" ]
++    }
++    if (mips_dsp_rev == 1) {
++      defines += [ "MIPS_DSP_R1_LE" ]
++    } else if (mips_dsp_rev == 2) {
++      defines += [
++        "MIPS_DSP_R1_LE",
++        "MIPS_DSP_R2_LE",
++      ]
++    }
++  }
++
++  if (is_android && !is_clang) {
++    # The Android NDK doesn"t provide optimized versions of these
++    # functions. Ensure they are disabled for all compilers.
++    cflags += [
++      "-fno-builtin-cos",
++      "-fno-builtin-sin",
++      "-fno-builtin-cosf",
++      "-fno-builtin-sinf",
++    ]
++  }
++
++  if (use_fuzzing_engine) {
++    # Used in Chromium's overrides to disable logging
++    defines += [ "WEBRTC_UNSAFE_FUZZER_MODE" ]
++  }
++
++  if (!build_with_chromium && rtc_win_undef_unicode) {
++    cflags += [
++      "/UUNICODE",
++      "/U_UNICODE",
++    ]
++  }
++}
++
++config("common_objc") {
++  frameworks = [ "Foundation.framework" ]
++}
++
++if (!build_with_chromium) {
++  # Target to build all the WebRTC production code.
++  rtc_static_library("webrtc") {
++    # Only the root target and the test should depend on this.
++    visibility = [
++      "//:default",
++      "//:webrtc_lib_link_test",
++    ]
++
++    sources = []
++    complete_static_lib = true
++    suppressed_configs += [ "//build/config/compiler:thin_archive" ]
++    defines = []
++
++    deps = [
++      "api:create_peerconnection_factory",
++      "api:enable_media",
++      "api:libjingle_peerconnection_api",
++      "api:rtc_error",
++      "api:transport_api",
++      "api/crypto",
++      "api/rtc_event_log:rtc_event_log_factory",
++      "api/task_queue",
++      "api/task_queue:default_task_queue_factory",
++      "api/test/metrics",
++      "api/video_codecs:video_decoder_factory_template",
++      "api/video_codecs:video_encoder_factory_template",
++      "audio",
++      "call",
++      "common_audio",
++      "common_video",
++      "logging:rtc_event_log_api",
++      "media",
++      "modules",
++      "modules/video_capture:video_capture_internal_impl",
++      "p2p:rtc_p2p",
++      "pc:libjingle_peerconnection",
++      "pc:rtc_pc",
++      "sdk",
++      "video",
++    ]
++
++    if (rtc_include_dav1d_in_internal_decoder_factory) {
++      deps += [
++      ]
++    }
++
++    if (rtc_include_builtin_audio_codecs) {
++      deps += [
++        "api/audio_codecs:builtin_audio_decoder_factory",
++        "api/audio_codecs:builtin_audio_encoder_factory",
++      ]
++    }
++
++    if (rtc_win_use_mf_h264) {
++      deps += [
++        "api/video_codecs:builtin_video_decoder_factory",
++        "api/video_codecs:builtin_video_encoder_factory",
++      ]
++    }
++
++    if (build_with_mozilla) {
++      deps += [
++        "api/video:video_frame",
++        "api/video:video_rtp_headers",
++      ]
++    } else {
++      deps += [
++        "api",
++        "logging",
++        "p2p",
++        "pc",
++        "stats",
++      ]
++    }
++
++    if (rtc_enable_protobuf) {
++      deps += [ "logging:rtc_event_log_proto" ]
++    }
++  }
++
++  if (rtc_include_tests && !is_asan) {
++    rtc_executable("webrtc_lib_link_test") {
++      testonly = true
++
++      # This target is used for checking to link, so do not check dependencies
++      # on gn check.
++      check_includes = false  # no-presubmit-check TODO(bugs.webrtc.org/12785)
++
++      sources = [ "webrtc_lib_link_test.cc" ]
++      deps = [
++        # NOTE: Don't add deps here. If this test fails to link, it means you
++        # need to add stuff to the webrtc static lib target above.
++        ":webrtc",
++      ]
++    }
++  }
++}
++
++if (use_libfuzzer || use_afl) {
++  # This target is only here for gn to discover fuzzer build targets under
++  # webrtc/test/fuzzers/.
++  group("webrtc_fuzzers_dummy") {
++    testonly = true
++    deps = [ "test/fuzzers:webrtc_fuzzer_main" ]
++  }
++}
++
++if (rtc_include_tests && !build_with_chromium) {
++  rtc_test("rtc_unittests") {
++    testonly = true
++
++    deps = [
++      "api:compile_all_headers",
++      "api:rtc_api_unittests",
++      "api/audio/test:audio_api_unittests",
++      "api/audio_codecs/test:audio_codecs_api_unittests",
++      "api/numerics:numerics_unittests",
++      "api/task_queue:pending_task_safety_flag_unittests",
++      "api/test/metrics:metrics_unittests",
++      "api/transport:stun_unittest",
++      "api/video/test:rtc_api_video_unittests",
++      "api/video_codecs/test:video_codecs_api_unittests",
++      "api/voip:compile_all_headers",
++      "call:fake_network_pipe_unittests",
++      "p2p:libstunprober_unittests",
++      "p2p:rtc_p2p_unittests",
++      "rtc_base:async_dns_resolver_unittests",
++      "rtc_base:async_packet_socket_unittest",
++      "rtc_base:callback_list_unittests",
++      "rtc_base:rtc_base_approved_unittests",
++      "rtc_base:rtc_base_unittests",
++      "rtc_base:rtc_json_unittests",
++      "rtc_base:rtc_numerics_unittests",
++      "rtc_base:rtc_operations_chain_unittests",
++      "rtc_base:rtc_task_queue_unittests",
++      "rtc_base:sigslot_unittest",
++      "rtc_base:task_queue_stdlib_unittest",
++      "rtc_base:untyped_function_unittest",
++      "rtc_base:weak_ptr_unittests",
++      "rtc_base/experiments:experiments_unittests",
++      "rtc_base/system:file_wrapper_unittests",
++      "rtc_base/task_utils:repeating_task_unittests",
++      "rtc_base/units:units_unittests",
++      "sdk:sdk_tests",
++      "test:rtp_test_utils",
++      "test:test_main",
++      "test/network:network_emulation_unittests",
++    ]
++
++    if (rtc_enable_protobuf) {
++      deps += [ "logging:rtc_event_log_tests" ]
++    }
++
++    if (is_android) {
++      # Do not use Chromium's launcher. native_unittests defines its own JNI_OnLoad.
++      use_default_launcher = false
++
++      deps += [
++        "sdk/android:native_unittests",
++        "sdk/android:native_unittests_java",
++        "//testing/android/native_test:native_test_support",
++      ]
++      shard_timeout = 900
++    }
++  }
++
++  if (rtc_enable_google_benchmarks) {
++    rtc_test("benchmarks") {
++      testonly = true
++      deps = [
++        "rtc_base/synchronization:mutex_benchmark",
++        "test:benchmark_main",
++      ]
++    }
++  }
++
++  # TODO(pbos): Rename test suite, this is no longer "just" for video targets.
++  video_engine_tests_resources = [
++    "resources/foreman_cif_short.yuv",
++    "resources/voice_engine/audio_long16.pcm",
++  ]
++
++  if (is_ios) {
++    bundle_data("video_engine_tests_bundle_data") {
++      testonly = true
++      sources = video_engine_tests_resources
++      outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
++    }
++  }
++
++  rtc_test("video_engine_tests") {
++    testonly = true
++    deps = [
++      "audio:audio_tests",
++
++      # TODO(eladalon): call_tests aren't actually video-specific, so we
++      # should move them to a more appropriate test suite.
++      "call:call_tests",
++      "call/adaptation:resource_adaptation_tests",
++      "test:test_common",
++      "test:test_main",
++      "test:video_test_common",
++      "video:video_tests",
++      "video/adaptation:video_adaptation_tests",
++    ]
++    data = video_engine_tests_resources
++    if (is_android) {
++      use_default_launcher = false
++      deps += [
++        "//build/android/gtest_apk:native_test_instrumentation_test_runner_java",
++        "//testing/android/native_test:native_test_java",
++        "//testing/android/native_test:native_test_support",
++      ]
++      shard_timeout = 900
++    }
++    if (is_ios) {
++      deps += [ ":video_engine_tests_bundle_data" ]
++    }
++  }
++
++  webrtc_perf_tests_resources = [
++    "resources/ConferenceMotion_1280_720_50.yuv",
++    "resources/audio_coding/speech_mono_16kHz.pcm",
++    "resources/audio_coding/speech_mono_32_48kHz.pcm",
++    "resources/audio_coding/testfile32kHz.pcm",
++    "resources/difficult_photo_1850_1110.yuv",
++    "resources/foreman_cif.yuv",
++    "resources/paris_qcif.yuv",
++    "resources/photo_1850_1110.yuv",
++    "resources/presentation_1850_1110.yuv",
++    "resources/voice_engine/audio_long16.pcm",
++    "resources/web_screenshot_1850_1110.yuv",
++  ]
++
++  if (is_ios) {
++    bundle_data("webrtc_perf_tests_bundle_data") {
++      testonly = true
++      sources = webrtc_perf_tests_resources
++      outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
++    }
++  }
++
++  rtc_test("webrtc_perf_tests") {
++    testonly = true
++    deps = [
++      "call:call_perf_tests",
++      "modules/audio_coding:audio_coding_perf_tests",
++      "modules/audio_processing:audio_processing_perf_tests",
++      "pc:peerconnection_perf_tests",
++      "test:test_main",
++      "video:video_full_stack_tests",
++      "video:video_pc_full_stack_tests",
++    ]
++
++    data = webrtc_perf_tests_resources
++    if (is_android) {
++      use_default_launcher = false
++      deps += [
++        "//build/android/gtest_apk:native_test_instrumentation_test_runner_java",
++        "//testing/android/native_test:native_test_java",
++        "//testing/android/native_test:native_test_support",
++      ]
++      shard_timeout = 4500
++    }
++    if (is_ios) {
++      deps += [ ":webrtc_perf_tests_bundle_data" ]
++    }
++  }
++
++  rtc_test("webrtc_nonparallel_tests") {
++    testonly = true
++    deps = [ "rtc_base:rtc_base_nonparallel_tests" ]
++    if (is_android) {
++      deps += [ "//testing/android/native_test:native_test_support" ]
++      shard_timeout = 900
++    }
++  }
++
++  rtc_test("voip_unittests") {
++    testonly = true
++    deps = [
++      "api/voip:compile_all_headers",
++      "api/voip:voip_engine_factory_unittests",
++      "audio/voip/test:audio_channel_unittests",
++      "audio/voip/test:audio_egress_unittests",
++      "audio/voip/test:audio_ingress_unittests",
++      "audio/voip/test:voip_core_unittests",
++      "test:test_main",
++    ]
++  }
++}
++
++# Build target for standalone dcsctp
++rtc_static_library("dcsctp") {
++  # Only the root target should depend on this.
++  visibility = [ "//:default" ]
++  sources = []
++  complete_static_lib = true
++  suppressed_configs += [ "//build/config/compiler:thin_archive" ]
++  defines = []
++  deps = [
++    "net/dcsctp/public:factory",
++    "net/dcsctp/public:socket",
++    "net/dcsctp/public:types",
++    "net/dcsctp/socket:dcsctp_socket",
++    "net/dcsctp/timer:task_queue_timeout",
++  ]
++}
++
++# ---- Poisons ----
++#
++# Here is one empty dummy target for each poison type (needed because
++# "being poisonous with poison type foo" is implemented as "depends on
++# //:poison_foo").
++#
++# The set of poison_* targets needs to be kept in sync with the
++# `all_poison_types` list in webrtc.gni.
++#
++group("poison_audio_codecs") {
++}
++
++group("poison_default_echo_detector") {
++}
++
++group("poison_environment_construction") {
++}
++
++group("poison_software_video_codecs") {
++}
+diff --git a/common_audio/BUILD.gn b/common_audio/BUILD.gn
+index 2ae6d32710..204764b297 100644
+--- a/common_audio/BUILD.gn
++++ b/common_audio/BUILD.gn
+@@ -1,395 +1,395 @@
+-# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
+-#
+-# Use of this source code is governed by a BSD-style license
+-# that can be found in the LICENSE file in the root of the source
+-# tree. An additional intellectual property rights grant can be found
+-# in the file PATENTS.  All contributing project authors may
+-# be found in the AUTHORS file in the root of the source tree.
+-
+-import("../webrtc.gni")
+-
+-visibility = [ ":*" ]
+-
+-rtc_library("common_audio") {
+-  visibility += [ "*" ]
+-  sources = [
+-    "audio_converter.cc",
+-    "audio_converter.h",
+-    "audio_util.cc",
+-    "channel_buffer.cc",
+-    "channel_buffer.h",
+-    "include/audio_util.h",
+-    "real_fourier.cc",
+-    "real_fourier.h",
+-    "real_fourier_ooura.cc",
+-    "real_fourier_ooura.h",
+-    "resampler/include/push_resampler.h",
+-    "resampler/include/resampler.h",
+-    "resampler/push_resampler.cc",
+-    "resampler/push_sinc_resampler.cc",
+-    "resampler/push_sinc_resampler.h",
+-    "resampler/resampler.cc",
+-    "resampler/sinc_resampler.cc",
+-    "smoothing_filter.cc",
+-    "smoothing_filter.h",
+-    "vad/include/vad.h",
+-    "vad/vad.cc",
+-    "wav_file.cc",
+-    "wav_file.h",
+-    "wav_header.cc",
+-    "wav_header.h",
+-    "window_generator.cc",
+-    "window_generator.h",
+-  ]
+-
+-  deps = [
+-    ":common_audio_c",
+-    ":sinc_resampler",
+-    "../api:array_view",
+-    "../rtc_base:checks",
+-    "../rtc_base:gtest_prod",
+-    "../rtc_base:logging",
+-    "../rtc_base:safe_conversions",
+-    "../rtc_base:sanitizer",
+-    "../rtc_base:timeutils",
+-    "../rtc_base/memory:aligned_malloc",
+-    "../rtc_base/system:arch",
+-    "../rtc_base/system:file_wrapper",
+-    "../system_wrappers",
+-    "third_party/ooura:fft_size_256",
+-  ]
+-  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
+-
+-  defines = []
+-
+-  if (rtc_build_with_neon) {
+-    deps += [ ":common_audio_neon" ]
+-  }
+-
+-  if (current_cpu == "x86" || current_cpu == "x64") {
+-    deps += [ ":common_audio_sse2" ]
+-    deps += [ ":common_audio_avx2" ]
+-  }
+-}
+-
+-rtc_source_set("mock_common_audio") {
+-  visibility += webrtc_default_visibility
+-  testonly = true
+-  sources = [
+-    "mocks/mock_smoothing_filter.h",
+-    "vad/mock/mock_vad.h",
+-  ]
+-  deps = [
+-    ":common_audio",
+-    "../test:test_support",
+-  ]
+-}
+-
+-rtc_source_set("common_audio_c_arm_asm") {
+-  sources = []
+-  deps = []
+-  if (current_cpu == "arm") {
+-    sources += [ "signal_processing/complex_bit_reverse_arm.S" ]
+-
+-    if (arm_version >= 7) {
+-      sources += [ "signal_processing/filter_ar_fast_q12_armv7.S" ]
+-    } else {
+-      sources += [ "signal_processing/filter_ar_fast_q12.c" ]
+-    }
+-    deps += [ "../rtc_base/system:asm_defines" ]
+-  }
+-}
+-
+-rtc_library("common_audio_c") {
+-  visibility += webrtc_default_visibility
+-  sources = [
+-    "ring_buffer.c",
+-    "ring_buffer.h",
+-    "signal_processing/auto_corr_to_refl_coef.c",
+-    "signal_processing/auto_correlation.c",
+-    "signal_processing/complex_fft_tables.h",
+-    "signal_processing/copy_set_operations.c",
+-    "signal_processing/cross_correlation.c",
+-    "signal_processing/division_operations.c",
+-    "signal_processing/downsample_fast.c",
+-    "signal_processing/energy.c",
+-    "signal_processing/filter_ar.c",
+-    "signal_processing/filter_ma_fast_q12.c",
+-    "signal_processing/get_hanning_window.c",
+-    "signal_processing/get_scaling_square.c",
+-    "signal_processing/ilbc_specific_functions.c",
+-    "signal_processing/include/real_fft.h",
+-    "signal_processing/include/signal_processing_library.h",
+-    "signal_processing/include/spl_inl.h",
+-    "signal_processing/include/spl_inl_armv7.h",
+-    "signal_processing/levinson_durbin.c",
+-    "signal_processing/lpc_to_refl_coef.c",
+-    "signal_processing/min_max_operations.c",
+-    "signal_processing/randomization_functions.c",
+-    "signal_processing/real_fft.c",
+-    "signal_processing/refl_coef_to_lpc.c",
+-    "signal_processing/resample.c",
+-    "signal_processing/resample_48khz.c",
+-    "signal_processing/resample_by_2.c",
+-    "signal_processing/resample_by_2_internal.c",
+-    "signal_processing/resample_by_2_internal.h",
+-    "signal_processing/resample_fractional.c",
+-    "signal_processing/spl_init.c",
+-    "signal_processing/spl_inl.c",
+-    "signal_processing/spl_sqrt.c",
+-    "signal_processing/splitting_filter.c",
+-    "signal_processing/sqrt_of_one_minus_x_squared.c",
+-    "signal_processing/vector_scaling_operations.c",
+-    "vad/include/webrtc_vad.h",
+-    "vad/vad_core.c",
+-    "vad/vad_core.h",
+-    "vad/vad_filterbank.c",
+-    "vad/vad_filterbank.h",
+-    "vad/vad_gmm.c",
+-    "vad/vad_gmm.h",
+-    "vad/vad_sp.c",
+-    "vad/vad_sp.h",
+-    "vad/webrtc_vad.c",
+-  ]
+-
+-  if (current_cpu == "mipsel") {
+-    sources += [
+-      "signal_processing/complex_bit_reverse_mips.c",
+-      "signal_processing/complex_fft_mips.c",
+-      "signal_processing/cross_correlation_mips.c",
+-      "signal_processing/downsample_fast_mips.c",
+-      "signal_processing/filter_ar_fast_q12_mips.c",
+-      "signal_processing/include/spl_inl_mips.h",
+-      "signal_processing/min_max_operations_mips.c",
+-      "signal_processing/resample_by_2_mips.c",
+-    ]
+-    if (mips_dsp_rev > 0) {
+-      sources += [ "signal_processing/vector_scaling_operations_mips.c" ]
+-    }
+-  } else {
+-    sources += [ "signal_processing/complex_fft.c" ]
+-  }
+-
+-  if (current_cpu != "arm" && current_cpu != "mipsel") {
+-    sources += [
+-      "signal_processing/complex_bit_reverse.c",
+-      "signal_processing/filter_ar_fast_q12.c",
+-    ]
+-  }
+-
+-  deps = [
+-    ":common_audio_c_arm_asm",
+-    ":common_audio_cc",
+-    "../rtc_base:checks",
+-    "../rtc_base:compile_assert_c",
+-    "../rtc_base:sanitizer",
+-    "../rtc_base/system:arch",
+-    "../system_wrappers",
+-    "third_party/ooura:fft_size_256",
+-    "third_party/spl_sqrt_floor",
+-  ]
+-}
+-
+-rtc_library("common_audio_cc") {
+-  sources = [
+-    "signal_processing/dot_product_with_scale.cc",
+-    "signal_processing/dot_product_with_scale.h",
+-  ]
+-
+-  deps = [
+-    "../rtc_base:safe_conversions",
+-    "../system_wrappers",
+-  ]
+-}
+-
+-rtc_source_set("sinc_resampler") {
+-  sources = [ "resampler/sinc_resampler.h" ]
+-  deps = [
+-    "../rtc_base:gtest_prod",
+-    "../rtc_base/memory:aligned_malloc",
+-    "../rtc_base/system:arch",
+-    "../system_wrappers",
+-  ]
+-}
+-
+-rtc_source_set("fir_filter") {
+-  visibility += webrtc_default_visibility
+-  sources = [ "fir_filter.h" ]
+-}
+-
+-rtc_library("fir_filter_factory") {
+-  visibility += webrtc_default_visibility
+-  sources = [
+-    "fir_filter_c.cc",
+-    "fir_filter_c.h",
+-    "fir_filter_factory.cc",
+-    "fir_filter_factory.h",
+-  ]
+-  deps = [
+-    ":fir_filter",
+-    "../rtc_base:checks",
+-    "../rtc_base/system:arch",
+-    "../system_wrappers",
+-  ]
+-  if (current_cpu == "x86" || current_cpu == "x64") {
+-    deps += [ ":common_audio_sse2" ]
+-    deps += [ ":common_audio_avx2" ]
+-  }
+-  if (rtc_build_with_neon) {
+-    deps += [ ":common_audio_neon" ]
+-  }
+-}
+-
+-if (current_cpu == "x86" || current_cpu == "x64") {
+-  rtc_library("common_audio_sse2") {
+-    sources = [
+-      "fir_filter_sse.cc",
+-      "fir_filter_sse.h",
+-      "resampler/sinc_resampler_sse.cc",
+-    ]
+-
+-    if (is_posix || is_fuchsia) {
+-      cflags = [ "-msse2" ]
+-    }
+-
+-    deps = [
+-      ":fir_filter",
+-      ":sinc_resampler",
+-      "../rtc_base:checks",
+-      "../rtc_base/memory:aligned_malloc",
+-    ]
+-  }
+-
+-  rtc_library("common_audio_avx2") {
+-    sources = [
+-      "fir_filter_avx2.cc",
+-      "fir_filter_avx2.h",
+-      "resampler/sinc_resampler_avx2.cc",
+-    ]
+-
+-    if (is_win) {
+-      cflags = [ "/arch:AVX2" ]
+-    } else {
+-      cflags = [
+-        "-mavx2",
+-        "-mfma",
+-      ]
+-    }
+-
+-    deps = [
+-      ":fir_filter",
+-      ":sinc_resampler",
+-      "../rtc_base:checks",
+-      "../rtc_base/memory:aligned_malloc",
+-    ]
+-  }
+-}
+-
+-if (rtc_build_with_neon) {
+-  rtc_library("common_audio_neon") {
+-    sources = [
+-      "fir_filter_neon.cc",
+-      "fir_filter_neon.h",
+-      "resampler/sinc_resampler_neon.cc",
+-    ]
+-
+-    if (current_cpu != "arm64") {
+-      # Enable compilation for the NEON instruction set.
+-      suppressed_configs += [ "//build/config/compiler:compiler_arm_fpu" ]
+-      cflags = [ "-mfpu=neon" ]
+-    }
+-
+-    deps = [
+-      ":common_audio_neon_c",
+-      ":fir_filter",
+-      ":sinc_resampler",
+-      "../rtc_base:checks",
+-      "../rtc_base/memory:aligned_malloc",
+-    ]
+-  }
+-
+-  rtc_library("common_audio_neon_c") {
+-    visibility += webrtc_default_visibility
+-    sources = [
+-      "signal_processing/cross_correlation_neon.c",
+-      "signal_processing/downsample_fast_neon.c",
+-      "signal_processing/min_max_operations_neon.c",
+-    ]
+-
+-    if (current_cpu != "arm64") {
+-      # Enable compilation for the NEON instruction set.
+-      suppressed_configs += [ "//build/config/compiler:compiler_arm_fpu" ]
+-      cflags = [ "-mfpu=neon" ]
+-    }
+-
+-    deps = [
+-      ":common_audio_c",
+-      "../rtc_base:checks",
+-      "../rtc_base/system:arch",
+-    ]
+-  }
+-}
+-
+-if (rtc_include_tests && !build_with_chromium) {
+-  rtc_test("common_audio_unittests") {
+-    visibility += webrtc_default_visibility
+-    testonly = true
+-
+-    sources = [
+-      "audio_converter_unittest.cc",
+-      "audio_util_unittest.cc",
+-      "channel_buffer_unittest.cc",
+-      "fir_filter_unittest.cc",
+-      "real_fourier_unittest.cc",
+-      "resampler/push_resampler_unittest.cc",
+-      "resampler/push_sinc_resampler_unittest.cc",
+-      "resampler/resampler_unittest.cc",
+-      "resampler/sinusoidal_linear_chirp_source.cc",
+-      "resampler/sinusoidal_linear_chirp_source.h",
+-      "ring_buffer_unittest.cc",
+-      "signal_processing/real_fft_unittest.cc",
+-      "signal_processing/signal_processing_unittest.cc",
+-      "smoothing_filter_unittest.cc",
+-      "vad/vad_core_unittest.cc",
+-      "vad/vad_filterbank_unittest.cc",
+-      "vad/vad_gmm_unittest.cc",
+-      "vad/vad_sp_unittest.cc",
+-      "vad/vad_unittest.cc",
+-      "vad/vad_unittest.h",
+-      "wav_file_unittest.cc",
+-      "wav_header_unittest.cc",
+-      "window_generator_unittest.cc",
+-    ]
+-
+-    # Does not compile on iOS for arm: webrtc:5544.
+-    if (!is_ios || target_cpu != "arm") {
+-      sources += [ "resampler/sinc_resampler_unittest.cc" ]
+-    }
+-
+-    deps = [
+-      ":common_audio",
+-      ":common_audio_c",
+-      ":fir_filter",
+-      ":fir_filter_factory",
+-      ":sinc_resampler",
+-      "../rtc_base:checks",
+-      "../rtc_base:macromagic",
+-      "../rtc_base:rtc_base_tests_utils",
+-      "../rtc_base:stringutils",
+-      "../rtc_base:timeutils",
+-      "../rtc_base/system:arch",
+-      "../system_wrappers",
+-      "../test:fileutils",
+-      "../test:rtc_expect_death",
+-      "../test:test_main",
+-      "../test:test_support",
+-      "//testing/gtest",
+-    ]
+-
+-    if (is_android) {
+-      deps += [ "//testing/android/native_test:native_test_support" ]
+-
+-      shard_timeout = 900
+-    }
+-  }
+-}
++# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
++#
++# Use of this source code is governed by a BSD-style license
++# that can be found in the LICENSE file in the root of the source
++# tree. An additional intellectual property rights grant can be found
++# in the file PATENTS.  All contributing project authors may
++# be found in the AUTHORS file in the root of the source tree.
++
++import("../webrtc.gni")
++
++visibility = [ ":*" ]
++
++rtc_library("common_audio") {
++  visibility += [ "*" ]
++  sources = [
++    "audio_converter.cc",
++    "audio_converter.h",
++    "audio_util.cc",
++    "channel_buffer.cc",
++    "channel_buffer.h",
++    "include/audio_util.h",
++    "real_fourier.cc",
++    "real_fourier.h",
++    "real_fourier_ooura.cc",
++    "real_fourier_ooura.h",
++    "resampler/include/push_resampler.h",
++    "resampler/include/resampler.h",
++    "resampler/push_resampler.cc",
++    "resampler/push_sinc_resampler.cc",
++    "resampler/push_sinc_resampler.h",
++    "resampler/resampler.cc",
++    "resampler/sinc_resampler.cc",
++    "smoothing_filter.cc",
++    "smoothing_filter.h",
++    "vad/include/vad.h",
++    "vad/vad.cc",
++    "wav_file.cc",
++    "wav_file.h",
++    "wav_header.cc",
++    "wav_header.h",
++    "window_generator.cc",
++    "window_generator.h",
++  ]
++
++  deps = [
++    ":common_audio_c",
++    ":sinc_resampler",
++    "../api:array_view",
++    "../rtc_base:checks",
++    "../rtc_base:gtest_prod",
++    "../rtc_base:logging",
++    "../rtc_base:safe_conversions",
++    "../rtc_base:sanitizer",
++    "../rtc_base:timeutils",
++    "../rtc_base/memory:aligned_malloc",
++    "../rtc_base/system:arch",
++    "../rtc_base/system:file_wrapper",
++    "../system_wrappers",
++    "third_party/ooura:fft_size_256",
++  ]
++  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
++
++  defines = []
++
++  if (rtc_build_with_neon) {
++    deps += [ ":common_audio_neon" ]
++  }
++
++  if (current_cpu == "x86" || current_cpu == "x64") {
++    deps += [ ":common_audio_sse2" ]
++    deps += [ ":common_audio_avx2" ]
++  }
++}
++
++rtc_source_set("mock_common_audio") {
++  visibility += webrtc_default_visibility
++  testonly = true
++  sources = [
++    "mocks/mock_smoothing_filter.h",
++    "vad/mock/mock_vad.h",
++  ]
++  deps = [
++    ":common_audio",
++    "../test:test_support",
++  ]
++}
++
++rtc_source_set("common_audio_c_arm_asm") {
++  sources = []
++  deps = []
++  if (current_cpu == "arm" && !is_win) {
++    sources += [ "signal_processing/complex_bit_reverse_arm.S" ]
++
++    if (arm_version >= 7) {
++      sources += [ "signal_processing/filter_ar_fast_q12_armv7.S" ]
++    } else {
++      sources += [ "signal_processing/filter_ar_fast_q12.c" ]
++    }
++    deps += [ "../rtc_base/system:asm_defines" ]
++  }
++}
++
++rtc_library("common_audio_c") {
++  visibility += webrtc_default_visibility
++  sources = [
++    "ring_buffer.c",
++    "ring_buffer.h",
++    "signal_processing/auto_corr_to_refl_coef.c",
++    "signal_processing/auto_correlation.c",
++    "signal_processing/complex_fft_tables.h",
++    "signal_processing/copy_set_operations.c",
++    "signal_processing/cross_correlation.c",
++    "signal_processing/division_operations.c",
++    "signal_processing/downsample_fast.c",
++    "signal_processing/energy.c",
++    "signal_processing/filter_ar.c",
++    "signal_processing/filter_ma_fast_q12.c",
++    "signal_processing/get_hanning_window.c",
++    "signal_processing/get_scaling_square.c",
++    "signal_processing/ilbc_specific_functions.c",
++    "signal_processing/include/real_fft.h",
++    "signal_processing/include/signal_processing_library.h",
++    "signal_processing/include/spl_inl.h",
++    "signal_processing/include/spl_inl_armv7.h",
++    "signal_processing/levinson_durbin.c",
++    "signal_processing/lpc_to_refl_coef.c",
++    "signal_processing/min_max_operations.c",
++    "signal_processing/randomization_functions.c",
++    "signal_processing/real_fft.c",
++    "signal_processing/refl_coef_to_lpc.c",
++    "signal_processing/resample.c",
++    "signal_processing/resample_48khz.c",
++    "signal_processing/resample_by_2.c",
++    "signal_processing/resample_by_2_internal.c",
++    "signal_processing/resample_by_2_internal.h",
++    "signal_processing/resample_fractional.c",
++    "signal_processing/spl_init.c",
++    "signal_processing/spl_inl.c",
++    "signal_processing/spl_sqrt.c",
++    "signal_processing/splitting_filter.c",
++    "signal_processing/sqrt_of_one_minus_x_squared.c",
++    "signal_processing/vector_scaling_operations.c",
++    "vad/include/webrtc_vad.h",
++    "vad/vad_core.c",
++    "vad/vad_core.h",
++    "vad/vad_filterbank.c",
++    "vad/vad_filterbank.h",
++    "vad/vad_gmm.c",
++    "vad/vad_gmm.h",
++    "vad/vad_sp.c",
++    "vad/vad_sp.h",
++    "vad/webrtc_vad.c",
++  ]
++
++  if (current_cpu == "mipsel") {
++    sources += [
++      "signal_processing/complex_bit_reverse_mips.c",
++      "signal_processing/complex_fft_mips.c",
++      "signal_processing/cross_correlation_mips.c",
++      "signal_processing/downsample_fast_mips.c",
++      "signal_processing/filter_ar_fast_q12_mips.c",
++      "signal_processing/include/spl_inl_mips.h",
++      "signal_processing/min_max_operations_mips.c",
++      "signal_processing/resample_by_2_mips.c",
++    ]
++    if (mips_dsp_rev > 0) {
++      sources += [ "signal_processing/vector_scaling_operations_mips.c" ]
++    }
++  } else {
++    sources += [ "signal_processing/complex_fft.c" ]
++  }
++
++  if ((current_cpu != "arm" || is_win) && current_cpu != "mipsel") {
++    sources += [
++      "signal_processing/complex_bit_reverse.c",
++      "signal_processing/filter_ar_fast_q12.c",
++    ]
++  }
++
++  deps = [
++    ":common_audio_c_arm_asm",
++    ":common_audio_cc",
++    "../rtc_base:checks",
++    "../rtc_base:compile_assert_c",
++    "../rtc_base:sanitizer",
++    "../rtc_base/system:arch",
++    "../system_wrappers",
++    "third_party/ooura:fft_size_256",
++    "third_party/spl_sqrt_floor",
++  ]
++}
++
++rtc_library("common_audio_cc") {
++  sources = [
++    "signal_processing/dot_product_with_scale.cc",
++    "signal_processing/dot_product_with_scale.h",
++  ]
++
++  deps = [
++    "../rtc_base:safe_conversions",
++    "../system_wrappers",
++  ]
++}
++
++rtc_source_set("sinc_resampler") {
++  sources = [ "resampler/sinc_resampler.h" ]
++  deps = [
++    "../rtc_base:gtest_prod",
++    "../rtc_base/memory:aligned_malloc",
++    "../rtc_base/system:arch",
++    "../system_wrappers",
++  ]
++}
++
++rtc_source_set("fir_filter") {
++  visibility += webrtc_default_visibility
++  sources = [ "fir_filter.h" ]
++}
++
++rtc_library("fir_filter_factory") {
++  visibility += webrtc_default_visibility
++  sources = [
++    "fir_filter_c.cc",
++    "fir_filter_c.h",
++    "fir_filter_factory.cc",
++    "fir_filter_factory.h",
++  ]
++  deps = [
++    ":fir_filter",
++    "../rtc_base:checks",
++    "../rtc_base/system:arch",
++    "../system_wrappers",
++  ]
++  if (current_cpu == "x86" || current_cpu == "x64") {
++    deps += [ ":common_audio_sse2" ]
++    deps += [ ":common_audio_avx2" ]
++  }
++  if (rtc_build_with_neon) {
++    deps += [ ":common_audio_neon" ]
++  }
++}
++
++if (current_cpu == "x86" || current_cpu == "x64") {
++  rtc_library("common_audio_sse2") {
++    sources = [
++      "fir_filter_sse.cc",
++      "fir_filter_sse.h",
++      "resampler/sinc_resampler_sse.cc",
++    ]
++
++    if (is_posix || is_fuchsia) {
++      cflags = [ "-msse2" ]
++    }
++
++    deps = [
++      ":fir_filter",
++      ":sinc_resampler",
++      "../rtc_base:checks",
++      "../rtc_base/memory:aligned_malloc",
++    ]
++  }
++
++  rtc_library("common_audio_avx2") {
++    sources = [
++      "fir_filter_avx2.cc",
++      "fir_filter_avx2.h",
++      "resampler/sinc_resampler_avx2.cc",
++    ]
++
++    if (is_win) {
++      cflags = [ "/arch:AVX2" ]
++    } else {
++      cflags = [
++        "-mavx2",
++        "-mfma",
++      ]
++    }
++
++    deps = [
++      ":fir_filter",
++      ":sinc_resampler",
++      "../rtc_base:checks",
++      "../rtc_base/memory:aligned_malloc",
++    ]
++  }
++}
++
++if (rtc_build_with_neon) {
++  rtc_library("common_audio_neon") {
++    sources = [
++      "fir_filter_neon.cc",
++      "fir_filter_neon.h",
++      "resampler/sinc_resampler_neon.cc",
++    ]
++
++    if (current_cpu != "arm64") {
++      # Enable compilation for the NEON instruction set.
++      suppressed_configs += [ "//build/config/compiler:compiler_arm_fpu" ]
++      cflags = [ "-mfpu=neon" ]
++    }
++
++    deps = [
++      ":common_audio_neon_c",
++      ":fir_filter",
++      ":sinc_resampler",
++      "../rtc_base:checks",
++      "../rtc_base/memory:aligned_malloc",
++    ]
++  }
++
++  rtc_library("common_audio_neon_c") {
++    visibility += webrtc_default_visibility
++    sources = [
++      "signal_processing/cross_correlation_neon.c",
++      "signal_processing/downsample_fast_neon.c",
++      "signal_processing/min_max_operations_neon.c",
++    ]
++
++    if (current_cpu != "arm64") {
++      # Enable compilation for the NEON instruction set.
++      suppressed_configs += [ "//build/config/compiler:compiler_arm_fpu" ]
++      cflags = [ "-mfpu=neon" ]
++    }
++
++    deps = [
++      ":common_audio_c",
++      "../rtc_base:checks",
++      "../rtc_base/system:arch",
++    ]
++  }
++}
++
++if (rtc_include_tests && !build_with_chromium) {
++  rtc_test("common_audio_unittests") {
++    visibility += webrtc_default_visibility
++    testonly = true
++
++    sources = [
++      "audio_converter_unittest.cc",
++      "audio_util_unittest.cc",
++      "channel_buffer_unittest.cc",
++      "fir_filter_unittest.cc",
++      "real_fourier_unittest.cc",
++      "resampler/push_resampler_unittest.cc",
++      "resampler/push_sinc_resampler_unittest.cc",
++      "resampler/resampler_unittest.cc",
++      "resampler/sinusoidal_linear_chirp_source.cc",
++      "resampler/sinusoidal_linear_chirp_source.h",
++      "ring_buffer_unittest.cc",
++      "signal_processing/real_fft_unittest.cc",
++      "signal_processing/signal_processing_unittest.cc",
++      "smoothing_filter_unittest.cc",
++      "vad/vad_core_unittest.cc",
++      "vad/vad_filterbank_unittest.cc",
++      "vad/vad_gmm_unittest.cc",
++      "vad/vad_sp_unittest.cc",
++      "vad/vad_unittest.cc",
++      "vad/vad_unittest.h",
++      "wav_file_unittest.cc",
++      "wav_header_unittest.cc",
++      "window_generator_unittest.cc",
++    ]
++
++    # Does not compile on iOS for arm: webrtc:5544.
++    if (!is_ios || target_cpu != "arm") {
++      sources += [ "resampler/sinc_resampler_unittest.cc" ]
++    }
++
++    deps = [
++      ":common_audio",
++      ":common_audio_c",
++      ":fir_filter",
++      ":fir_filter_factory",
++      ":sinc_resampler",
++      "../rtc_base:checks",
++      "../rtc_base:macromagic",
++      "../rtc_base:rtc_base_tests_utils",
++      "../rtc_base:stringutils",
++      "../rtc_base:timeutils",
++      "../rtc_base/system:arch",
++      "../system_wrappers",
++      "../test:fileutils",
++      "../test:rtc_expect_death",
++      "../test:test_main",
++      "../test:test_support",
++      "//testing/gtest",
++    ]
++
++    if (is_android) {
++      deps += [ "//testing/android/native_test:native_test_support" ]
++
++      shard_timeout = 900
++    }
++  }
++}
+diff --git a/common_audio/signal_processing/complex_fft.c b/common_audio/signal_processing/complex_fft.c
+index ddc9a97b59..707d7da754 100644
+--- a/common_audio/signal_processing/complex_fft.c
++++ b/common_audio/signal_processing/complex_fft.c
+@@ -102,7 +102,7 @@ int WebRtcSpl_ComplexFFT(int16_t frfi[], int stages, int mode)
+                 wr = kSinTable1024[j + 256];
+                 wi = -kSinTable1024[j];
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+                 int32_t wri = 0;
+                 __asm __volatile("pkhbt %0, %1, %2, lsl #16" : "=r"(wri) :
+                     "r"((int32_t)wr), "r"((int32_t)wi));
+@@ -112,7 +112,7 @@ int WebRtcSpl_ComplexFFT(int16_t frfi[], int stages, int mode)
+                 {
+                     j = i + l;
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+                     register int32_t frfi_r;
+                     __asm __volatile(
+                         "pkhbt %[frfi_r], %[frfi_even], %[frfi_odd],"
+@@ -244,7 +244,7 @@ int WebRtcSpl_ComplexIFFT(int16_t frfi[], int stages, int mode)
+                 wr = kSinTable1024[j + 256];
+                 wi = kSinTable1024[j];
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+                 int32_t wri = 0;
+                 __asm __volatile("pkhbt %0, %1, %2, lsl #16" : "=r"(wri) :
+                     "r"((int32_t)wr), "r"((int32_t)wi));
+@@ -254,7 +254,7 @@ int WebRtcSpl_ComplexIFFT(int16_t frfi[], int stages, int mode)
+                 {
+                     j = i + l;
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+                     register int32_t frfi_r;
+                     __asm __volatile(
+                       "pkhbt %[frfi_r], %[frfi_even], %[frfi_odd], lsl #16\n\t"
+diff --git a/common_audio/signal_processing/include/signal_processing_library.h b/common_audio/signal_processing/include/signal_processing_library.h
+index 48c9b309b4..b65047e751 100644
+--- a/common_audio/signal_processing/include/signal_processing_library.h
++++ b/common_audio/signal_processing/include/signal_processing_library.h
+@@ -42,7 +42,7 @@
+ // clang-format off
+ // clang-format would choose some identation
+ // leading to presubmit error (cpplint.py)
+-#ifndef WEBRTC_ARCH_ARM_V7
++#if !defined(WEBRTC_ARCH_ARM_V7) || defined(WEBRTC_WIN)
+ // For ARMv7 platforms, these are inline functions in spl_inl_armv7.h
+ #ifndef MIPS32_LE
+ // For MIPS platforms, these are inline functions in spl_inl_mips.h
+diff --git a/common_audio/signal_processing/include/spl_inl.h b/common_audio/signal_processing/include/spl_inl.h
+index 2b0995886a..a4ec7b12db 100644
+--- a/common_audio/signal_processing/include/spl_inl.h
++++ b/common_audio/signal_processing/include/spl_inl.h
+@@ -64,7 +64,7 @@ static __inline int WebRtcSpl_CountLeadingZeros64(uint64_t n) {
+ #endif
+ }
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+ #include "common_audio/signal_processing/include/spl_inl_armv7.h"
+ #else
+ 
+diff --git a/common_audio/signal_processing/resample_by_2.c b/common_audio/signal_processing/resample_by_2.c
+index 73e1950654..ff0c890eee 100644
+--- a/common_audio/signal_processing/resample_by_2.c
++++ b/common_audio/signal_processing/resample_by_2.c
+@@ -17,7 +17,7 @@
+ 
+ #include "common_audio/signal_processing/include/signal_processing_library.h"
+ 
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+ 
+ // allpass filter coefficients.
+ static const uint32_t kResampleAllpass1[3] = {3284, 24441, 49528 << 15};
+diff --git a/common_audio/third_party/spl_sqrt_floor/BUILD.gn b/common_audio/third_party/spl_sqrt_floor/BUILD.gn
+index ac862c65a8..666ebeced0 100644
+--- a/common_audio/third_party/spl_sqrt_floor/BUILD.gn
++++ b/common_audio/third_party/spl_sqrt_floor/BUILD.gn
+@@ -1,24 +1,24 @@
+-# Copyright (c) 2018 The WebRTC project authors. All Rights Reserved.
+-#
+-# Use of this source code is governed by a BSD-style license
+-# that can be found in the ../../../LICENSE file in the root of the source
+-# tree. An additional intellectual property rights grant can be found
+-# in the file PATENTS.  All contributing project authors may
+-# be found in the AUTHORS file in the root of the source tree.
+-
+-import("../../../webrtc.gni")
+-
+-rtc_library("spl_sqrt_floor") {
+-  visibility = [ "../..:common_audio_c" ]
+-  sources = [ "spl_sqrt_floor.h" ]
+-  deps = []
+-  if (current_cpu == "arm") {
+-    sources += [ "spl_sqrt_floor_arm.S" ]
+-
+-    deps += [ "../../../rtc_base/system:asm_defines" ]
+-  } else if (current_cpu == "mipsel") {
+-    sources += [ "spl_sqrt_floor_mips.c" ]
+-  } else {
+-    sources += [ "spl_sqrt_floor.c" ]
+-  }
+-}
++# Copyright (c) 2018 The WebRTC project authors. All Rights Reserved.
++#
++# Use of this source code is governed by a BSD-style license
++# that can be found in the ../../../LICENSE file in the root of the source
++# tree. An additional intellectual property rights grant can be found
++# in the file PATENTS.  All contributing project authors may
++# be found in the AUTHORS file in the root of the source tree.
++
++import("../../../webrtc.gni")
++
++rtc_library("spl_sqrt_floor") {
++  visibility = [ "../..:common_audio_c" ]
++  sources = [ "spl_sqrt_floor.h" ]
++  deps = []
++  if (current_cpu == "arm" && !is_win) {
++    sources += [ "spl_sqrt_floor_arm.S" ]
++
++    deps += [ "../../../rtc_base/system:asm_defines" ]
++  } else if (current_cpu == "mipsel") {
++    sources += [ "spl_sqrt_floor_mips.c" ]
++  } else {
++    sources += [ "spl_sqrt_floor.c" ]
++  }
++}
+diff --git a/modules/audio_device/win/audio_device_core_win.cc b/modules/audio_device/win/audio_device_core_win.cc
+index 8d473e3e05..8cdd5b6fd1 100644
+--- a/modules/audio_device/win/audio_device_core_win.cc
++++ b/modules/audio_device/win/audio_device_core_win.cc
+@@ -595,11 +595,16 @@ struct AudioDeviceHelper : public DeviceHelper<DEVICE_CLASS> {
+     {
+       AudioClientProperties properties = {};
+       properties.cbSize = sizeof(AudioClientProperties);
++#if defined(WEBRTC_WIN) && defined(WEBRTC_ARCH_ARM)
++      // UNIGRAM_W10M_RENDER_COMMUNICATIONS
++      properties.eCategory = AudioCategory_Communications;
++#else
+       if constexpr (DEVICE_CLASS == DeviceClass::DeviceClass_AudioCapture) {
+         properties.eCategory = AudioCategory_Communications;
+       } else {
+         properties.eCategory = AudioCategory_Other;
+       }
++#endif
+ 
+       HRESULT hr = _audioClient->SetClientProperties(&properties);
+       if (FAILED(hr)) {
+@@ -1604,13 +1609,10 @@ struct RenderDeviceInternal
+                                   << ") != _playBlockSize" << _blockSize << ")";
+             }
+ 
+-            // Get the actual (stored) data
+-            nSamples = _pAudioBuffer->GetPlayoutData((int8_t*)pData);
+-
++            // UNIGRAM_W10M_SINGLE_GETPLAYOUTDATA
+             if (_resamplerBuffer.empty()) {
+               nSamples = _pAudioBuffer->GetPlayoutData((int8_t*)pData);
+             } else {
+-              int16_t* buffer = new int16_t[_blockSize * _channels];
+               nSamples = _pAudioBuffer->GetPlayoutData(_resamplerBuffer.data());
+ 
+               _resampler.Resample(_resamplerBuffer.data(),
+diff --git a/modules/audio_processing/aecm/aecm_core_c.cc b/modules/audio_processing/aecm/aecm_core_c.cc
+index 59e0296bbf..a5ce96768a 100644
+--- a/modules/audio_processing/aecm/aecm_core_c.cc
++++ b/modules/audio_processing/aecm/aecm_core_c.cc
+@@ -278,7 +278,7 @@ static int TimeToFrequencyDomain(AecmCore* aecm,
+   int16_t* fft = (int16_t*)(((uintptr_t)fft_buf + 31) & ~31);
+ 
+   int16_t tmp16no1;
+-#ifndef WEBRTC_ARCH_ARM_V7
++#if !defined(WEBRTC_ARCH_ARM_V7) || defined(WEBRTC_WIN)
+   int16_t tmp16no2;
+ #endif
+ #ifdef AECM_WITH_ABS_APPROX
+@@ -344,7 +344,7 @@ static int TimeToFrequencyDomain(AecmCore* aecm,
+       tmp16no2 = (int16_t)((min_value * beta) >> 15);
+       freq_signal_abs[i] = (uint16_t)tmp16no1 + (uint16_t)tmp16no2;
+ #else
+-#ifdef WEBRTC_ARCH_ARM_V7
++#if defined(WEBRTC_ARCH_ARM_V7) && !defined(WEBRTC_WIN)
+       __asm __volatile(
+           "smulbb %[tmp32no1], %[real], %[real]\n\t"
+           "smlabb %[tmp32no2], %[imag], %[imag], %[tmp32no1]\n\t"
+diff --git a/modules/video_capture/video_capture_impl.cc b/modules/video_capture/video_capture_impl.cc
+index 4e5937c7a0..b1f9891774 100644
+--- a/modules/video_capture/video_capture_impl.cc
++++ b/modules/video_capture/video_capture_impl.cc
+@@ -210,14 +210,26 @@ int32_t VideoCaptureImpl::IncomingFrame(uint8_t* plane_y,
+     }
+   }
+ 
+-  const int conversionResult = libyuv::ConvertToI420(
+-      plane_y, videoFrameLength, stride_y, plane_uv, stride_uv,
+-      buffer.get()->MutableDataY(), buffer.get()->StrideY(),
+-      buffer.get()->MutableDataU(), buffer.get()->StrideU(),
+-      buffer.get()->MutableDataV(), buffer.get()->StrideV(), 0,
+-      0,  // No Cropping
+-      width, height, target_width, target_height, rotation_mode,
+-      ConvertVideoType(frameInfo.videoType));
++  const uint32_t source_fourcc = ConvertVideoType(frameInfo.videoType);
++  int conversionResult;
++  if (source_fourcc == libyuv::FOURCC_NV12) {
++    // The WinRT capturer supplies real SoftwareBitmap plane strides and a
++    // separate UV-plane pointer. Stock ConvertToI420 cannot express those,
++    // but NV12ToI420Rotate can.
++    const int inv_crop_height =
++        (height < 0) ? -abs(target_height) : abs(target_height);
++    conversionResult = libyuv::NV12ToI420Rotate(
++        plane_y, stride_y, plane_uv, stride_uv,
++        buffer.get()->MutableDataY(), buffer.get()->StrideY(), buffer.get()->MutableDataU(), buffer.get()->StrideU(),
++        buffer.get()->MutableDataV(), buffer.get()->StrideV(), target_width, inv_crop_height,
++        rotation_mode);
++  } else {
++    conversionResult = libyuv::ConvertToI420(
++        plane_y, videoFrameLength, buffer.get()->MutableDataY(), buffer.get()->StrideY(),
++        buffer.get()->MutableDataU(), buffer.get()->StrideU(), buffer.get()->MutableDataV(), buffer.get()->StrideV(),
++        0, 0, width, height,
++        target_width, target_height, rotation_mode, source_fourcc);
++  }
+   if (conversionResult != 0) {
+     RTC_LOG(LS_ERROR) << "Failed to convert capture frame from type "
+                       << static_cast<int>(frameInfo.videoType) << "to I420.";
+diff --git a/modules/video_capture/windows/video_capture_winrt.cc b/modules/video_capture/windows/video_capture_winrt.cc
+index 706327bfc3..b9ba6ce1b4 100644
+--- a/modules/video_capture/windows/video_capture_winrt.cc
++++ b/modules/video_capture/windows/video_capture_winrt.cc
+@@ -15,18 +15,27 @@
+ #include <robuffer.h>
+ #include <unknwn.h>
+ #include <windows.foundation.h>
+-#include <windows.media.capture.h>
++#include <windows.media.capture.h>
++#include <algorithm>
++#include <mutex>
++#include <winrt/Windows.Foundation.h>
++#include <winrt/Windows.Foundation.Collections.h>
++#include <winrt/Windows.Media.Capture.h>
++#include <winrt/Windows.Media.Devices.h>
++#include <windows.media.devices.h>
+ #include <wrl/client.h>
+ #include <wrl/event.h>
+ #include <wrl/implements.h>
+ #include <wrl/wrappers/corewrappers.h>
+ 
+ #include <cassert>
+-#include <functional>
++#include <functional>
++#include <memory>
+ 
+ #include "modules/video_capture/video_capture_config.h"
+ #include "modules/video_capture/windows/help_functions_winrt.h"
+-#include "rtc_base/logging.h"
++#include "rtc_base/logging.h"
++#include "rtc_base/synchronization/mutex.h"
+ 
+ struct __declspec(uuid("5b0d3235-4dba-4d44-865e-8f1d0e4fd04d")) __declspec(
+     novtable) IMemoryBufferByteAccess : ::IUnknown {
+@@ -57,7 +66,9 @@ using ::ABI::Windows::Media::Capture::IMediaCaptureVideoProfile;
+ using ::ABI::Windows::Media::Capture::IMediaCaptureVideoProfileMediaDescription;
+ using ::ABI::Windows::Media::Capture::MediaCaptureMemoryPreference;
+ using ::ABI::Windows::Media::Capture::MediaStreamType;
+-using ::ABI::Windows::Media::Capture::StreamingCaptureMode;
++using ::ABI::Windows::Media::Capture::StreamingCaptureMode;
++using ::ABI::Windows::Media::Devices::IVideoDeviceController;
++using ::ABI::Windows::Media::Devices::IMediaDeviceControl;
+ using ::ABI::Windows::Media::Capture::Frames::IBufferMediaFrame;
+ using ::ABI::Windows::Media::Capture::Frames::IMediaFrameArrivedEventArgs;
+ using ::ABI::Windows::Media::Capture::Frames::IMediaFrameFormat;
+@@ -83,6 +94,154 @@ using ::Windows::Storage::Streams::IBufferByteAccess;
+ 
+ namespace webrtc {
+ namespace videocapturemodule {
++// PHASE22_6U_TAP_FOCUS
++// One active W10M camera exists per process in this port. Keep a ref only while
++// capture is running so a tap can address the exact MediaCapture already owned
++// by WebRTC without opening a competing camera instance.
++static std::mutex g_phase226u_focus_mutex;
++static ComPtr<IMediaCapture> g_phase226u_focus_capture;
++
++static void Phase226uRememberFocusCapture(IMediaCapture* capture) {
++  std::lock_guard<std::mutex> guard(g_phase226u_focus_mutex);
++  g_phase226u_focus_capture = capture;
++}
++
++static void Phase226uForgetFocusCapture(IMediaCapture* capture) {
++  std::lock_guard<std::mutex> guard(g_phase226u_focus_mutex);
++  if (!capture || g_phase226u_focus_capture.Get() == capture) {
++    g_phase226u_focus_capture.Reset();
++  }
++}
++
++bool SetWinRTCameraFocusPoint(float normalized_x, float normalized_y) {
++  normalized_x = std::max(0.0f, std::min(1.0f, normalized_x));
++  normalized_y = std::max(0.0f, std::min(1.0f, normalized_y));
++
++  ComPtr<IMediaCapture> capture;
++  {
++    std::lock_guard<std::mutex> guard(g_phase226u_focus_mutex);
++    capture = g_phase226u_focus_capture;
++  }
++  if (!capture) {
++    return false;
++  }
++
++  try {
++    capture->AddRef();
++    winrt::Windows::Media::Capture::MediaCapture projected{
++        reinterpret_cast<void*>(capture.Get()), winrt::take_ownership_from_abi };
++
++    auto controller = projected.VideoDeviceController();
++    auto regions = controller.RegionsOfInterestControl();
++    auto focus = controller.FocusControl();
++
++    // PHASE22_7C_FOCUS_FALLBACK
++    if (!focus || !focus.Supported()) {
++      return false;
++    }
++
++    // PHASE22_7F_SINGLE_TAP_FOCUS
++    // Tap focus is a one-shot operation. Use Single rather than Auto/Continuous.
++    // FullRange is preferred for close-to-far refocus on Lumia rear cameras.
++    try {
++      winrt::Windows::Media::Devices::FocusSettings settings;
++      settings.Mode(winrt::Windows::Media::Devices::FocusMode::Single);
++      settings.AutoFocusRange(
++          winrt::Windows::Media::Devices::AutoFocusRange::FullRange);
++      focus.Configure(settings);
++    } catch (...) {
++      // Some old drivers reject explicit settings. FocusAsync below remains the
++      // fallback and must never tear down the active MediaFrameReader.
++    }
++
++    // Some Lumia camera drivers support one-shot autofocus but report ROI
++    // autofocus as unsupported. Do not make tap focus a no-op in that case.
++    if (!regions || !regions.AutoFocusSupported() || regions.MaxRegions() == 0) {
++      try {
++        focus.FocusAsync();
++        return true;
++      } catch (...) {
++        return false;
++      }
++    }
++
++    constexpr float kSide = 0.18f;
++    const float left =
++        std::max(0.0f, std::min(1.0f - kSide, normalized_x - kSide * 0.5f));
++    const float top =
++        std::max(0.0f, std::min(1.0f - kSide, normalized_y - kSide * 0.5f));
++
++    winrt::Windows::Media::Devices::RegionOfInterest region;
++    region.Bounds(winrt::Windows::Foundation::Rect{ left, top, kSide, kSide });
++    region.BoundsNormalized(true);
++    region.AutoFocusEnabled(true);
++    region.AutoExposureEnabled(false);
++    region.AutoWhiteBalanceEnabled(false);
++    region.Type(winrt::Windows::Media::Devices::RegionOfInterestType::Unknown);
++    region.Weight(100);
++
++    auto list = winrt::single_threaded_vector<
++        winrt::Windows::Media::Devices::RegionOfInterest>();
++    list.Append(region);
++
++    // Register completion instead of synchronously waiting. The UI tap returns
++    // immediately and the focus motor runs when the ROI has been accepted.
++    auto setRegions = regions.SetRegionsAsync(list, true);
++    setRegions.Completed(
++        [focus](auto const&, winrt::Windows::Foundation::AsyncStatus status) {
++          // Focus even when an old Lumia driver rejects the ROI operation.
++          // The tap must still trigger a one-shot focus motor run.
++          (void)status;
++          try {
++            focus.FocusAsync();
++          } catch (...) {
++          }
++        });
++
++    return true;
++  } catch (...) {
++    // Focus failure must never stop video/audio or tear down MediaCapture.
++    return false;
++  }
++}
++// PHASE22_6T_W10M_STABLE_AUTOFOCUS
++// 22.6p used FocusControl async operations synchronously during camera startup.
++// On Lumia/W10M that destabilized MediaCapture teardown and could make the
++// second physical camera fail or crash the process during a switch. Return to
++// the stable Windows 10 legacy auto-focus control after the reader is running.
++// This is deliberately non-blocking and never toggles focus off during teardown.
++static void Phase226tEnableStableAutoFocus(IMediaCapture* media_capture) {
++  if (!media_capture) {
++    return;
++  }
++
++  ComPtr<IVideoDeviceController> video_controller;
++  HRESULT hr = media_capture->get_VideoDeviceController(
++      video_controller.ReleaseAndGetAddressOf());
++  if (FAILED(hr) || !video_controller) {
++    RTC_LOG(LS_WARNING) << "W10M autofocus: VideoDeviceController unavailable, hr=0x"
++                        << static_cast<long>(hr);
++    return;
++  }
++
++  ComPtr<IMediaDeviceControl> focus;
++  hr = video_controller->get_Focus(focus.ReleaseAndGetAddressOf());
++  if (FAILED(hr) || !focus) {
++    RTC_LOG(LS_WARNING) << "W10M autofocus: legacy Focus control unavailable, hr=0x"
++                        << static_cast<long>(hr);
++    return;
++  }
++
++  boolean enabled = false;
++  hr = focus->TrySetAuto(true, &enabled);
++  if (FAILED(hr) || !enabled) {
++    RTC_LOG(LS_WARNING) << "W10M autofocus: TrySetAuto failed, hr=0x"
++                        << static_cast<long>(hr) << " enabled="
++                        << static_cast<int>(enabled);
++  } else {
++    RTC_LOG(LS_INFO) << "W10M autofocus: stable legacy auto enabled";
++  }
++}
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+ //
+@@ -107,6 +266,17 @@ typedef std::function<int32_t(uint8_t*,
+                               int64_t)>
+     PFNIncomingFrameType;
+ 
++// PHASE22_6R_FRAME_ARRIVED_LATCH
++struct VideoCaptureWinRTInternal;
++
++// remove_FrameArrived does not join a handler already dispatched to a media
++// foundation work queue thread. Co-own this latch with the delegate: clearing
++// owner under the mutex waits out a delivery in flight and turns later ones
++// into no-ops before the capture module/api_lock_ is destroyed.
++struct FrameArrivedLatch {
++  Mutex lock;
++  VideoCaptureWinRTInternal* owner = nullptr;
++};
+ struct VideoCaptureWinRTInternal {
+  public:
+   explicit VideoCaptureWinRTInternal(
+@@ -129,13 +299,24 @@ struct VideoCaptureWinRTInternal {
+ 
+   bool is_capturing = false;
+   PFNIncomingFrameType pfn_incoming_frame_;
++
++  const std::shared_ptr<FrameArrivedLatch> frame_arrived_latch_ =
++      std::make_shared<FrameArrivedLatch>();
+ };
+ 
+ VideoCaptureWinRTInternal::VideoCaptureWinRTInternal(
+     const PFNIncomingFrameType& pfn_incoming_frame)
+-    : pfn_incoming_frame_(pfn_incoming_frame) {}
++    : pfn_incoming_frame_(pfn_incoming_frame) {
++  frame_arrived_latch_->owner = this;
++}
+ 
+ VideoCaptureWinRTInternal::~VideoCaptureWinRTInternal() {
++  // Has to come first: everything below assumes no frame is being delivered.
++  {
++    MutexLock lock(&frame_arrived_latch_->lock);
++    frame_arrived_latch_->owner = nullptr;
++  }
++
+   HRESULT hr = S_OK;
+   hr = StopCapture();
+   assert(SUCCEEDED(hr));
+@@ -381,9 +562,13 @@ HRESULT VideoCaptureWinRTInternal::StartCapture(
+     hr = media_frame_reader_->add_FrameArrived(
+         Callback<
+             ITypedEventHandler<MediaFrameReader*, MediaFrameArrivedEventArgs*>>(
+-            [this](IMediaFrameReader* pSender,
+-                   IMediaFrameArrivedEventArgs* pEventArgs) {
+-              return this->FrameArrived(pSender, pEventArgs);
++            [latch = frame_arrived_latch_](
++                IMediaFrameReader* pSender,
++                IMediaFrameArrivedEventArgs* pEventArgs) {
++              MutexLock lock(&latch->lock);
++              return latch->owner
++                         ? latch->owner->FrameArrived(pSender, pEventArgs)
++                         : S_OK;
+             })
+             .Get(),
+         &media_source_frame_arrived_token);
+@@ -414,6 +599,8 @@ HRESULT VideoCaptureWinRTInternal::StartCapture(
+   }
+ 
+   if (SUCCEEDED(hr)) {
++    Phase226tEnableStableAutoFocus(media_capture_.Get());
++    Phase226uRememberFocusCapture(media_capture_.Get());
+     is_capturing = true;
+   } else {
+     RTC_LOG(LS_ERROR) << "StartCapture error: can't start the frame reader";
+@@ -423,7 +610,9 @@ HRESULT VideoCaptureWinRTInternal::StartCapture(
+ }
+ 
+ HRESULT VideoCaptureWinRTInternal::StopCapture() {
+-  HRESULT hr = S_OK;
++  HRESULT hr = S_OK;
++
++  Phase226uForgetFocusCapture(media_capture_.Get());
+ 
+   if (media_frame_reader_) {
+     ComPtr<IAsyncAction> async_action;
+diff --git a/modules/video_capture/windows/video_capture_winrt.h b/modules/video_capture/windows/video_capture_winrt.h
+index 6c4f9f5116..1751a9b230 100644
+--- a/modules/video_capture/windows/video_capture_winrt.h
++++ b/modules/video_capture/windows/video_capture_winrt.h
+@@ -15,7 +15,10 @@
+ #include "modules/video_capture/video_capture_impl.h"
+ 
+ namespace webrtc {
+-namespace videocapturemodule {
++namespace videocapturemodule {
++
++// PHASE22_6U_TAP_FOCUS
++bool SetWinRTCameraFocusPoint(float normalized_x, float normalized_y);
+ 
+ class VideoCaptureWinRT : public VideoCaptureImpl {
+  public:
+diff --git a/modules/video_coding/BUILD.gn b/modules/video_coding/BUILD.gn
+index 012a0e9a8a..7e650d607b 100644
+--- a/modules/video_coding/BUILD.gn
++++ b/modules/video_coding/BUILD.gn
+@@ -1,1346 +1,1373 @@
+-# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
+-#
+-# Use of this source code is governed by a BSD-style license
+-# that can be found in the LICENSE file in the root of the source
+-# tree. An additional intellectual property rights grant can be found
+-# in the file PATENTS.  All contributing project authors may
+-# be found in the AUTHORS file in the root of the source tree.
+-
+-import("//third_party/libaom/options.gni")
+-import("../../webrtc.gni")
+-
+-rtc_library("encoded_frame") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "encoded_frame.cc",
+-    "encoded_frame.h",
+-  ]
+-  deps = [
+-    ":codec_globals_headers",
+-    ":video_codec_interface",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_rtp_headers",
+-    "../../modules:module_api_public",
+-    "../../modules/rtp_rtcp:rtp_video_header",
+-    "../../rtc_base:checks",
+-    "../../rtc_base/experiments:alr_experiment",
+-    "../../rtc_base/experiments:rtt_mult_experiment",
+-    "../../rtc_base/system:rtc_export",
+-    "../../system_wrappers",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/types:optional",
+-    "//third_party/abseil-cpp/absl/types:variant",
+-  ]
+-}
+-
+-rtc_library("chain_diff_calculator") {
+-  sources = [
+-    "chain_diff_calculator.cc",
+-    "chain_diff_calculator.h",
+-  ]
+-
+-  deps = [
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/container:inlined_vector",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-}
+-
+-rtc_library("frame_dependencies_calculator") {
+-  sources = [
+-    "frame_dependencies_calculator.cc",
+-    "frame_dependencies_calculator.h",
+-  ]
+-
+-  deps = [
+-    "../../api:array_view",
+-    "../../common_video/generic_frame_descriptor",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/algorithm:container",
+-    "//third_party/abseil-cpp/absl/container:inlined_vector",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-}
+-
+-rtc_library("nack_requester") {
+-  sources = [
+-    "histogram.cc",
+-    "histogram.h",
+-    "nack_requester.cc",
+-    "nack_requester.h",
+-  ]
+-
+-  deps = [
+-    "..:module_api",
+-    "../../api:field_trials_view",
+-    "../../api:sequence_checker",
+-    "../../api/task_queue",
+-    "../../api/task_queue:pending_task_safety_flag",
+-    "../../api/units:time_delta",
+-    "../../api/units:timestamp",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:macromagic",
+-    "../../rtc_base:rtc_numerics",
+-    "../../rtc_base/experiments:field_trial_parser",
+-    "../../rtc_base/task_utils:repeating_task",
+-    "../../system_wrappers",
+-  ]
+-}
+-
+-rtc_library("packet_buffer") {
+-  sources = [
+-    "packet_buffer.cc",
+-    "packet_buffer.h",
+-  ]
+-  deps = [
+-    ":codec_globals_headers",
+-    "../../api:array_view",
+-    "../../api:rtp_packet_info",
+-    "../../api/units:timestamp",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame_type",
+-    "../../common_video",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:copy_on_write_buffer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:macromagic",
+-    "../../rtc_base:mod_ops",
+-    "../../rtc_base:rtc_numerics",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "../rtp_rtcp:rtp_video_header",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/base:core_headers",
+-    "//third_party/abseil-cpp/absl/types:variant",
+-  ]
+-}
+-
+-rtc_library("h26x_packet_buffer") {
+-  sources = [
+-    "h26x_packet_buffer.cc",
+-    "h26x_packet_buffer.h",
+-  ]
+-  deps = [
+-    ":codec_globals_headers",
+-    ":packet_buffer",
+-    "../../api:array_view",
+-    "../../api:rtp_packet_info",
+-    "../../api/units:timestamp",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame_type",
+-    "../../common_video",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:copy_on_write_buffer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:rtc_numerics",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "../rtp_rtcp:rtp_video_header",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/base:core_headers",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-}
+-
+-rtc_library("frame_helpers") {
+-  sources = [
+-    "frame_helpers.cc",
+-    "frame_helpers.h",
+-  ]
+-  deps = [
+-    "../../api/video:encoded_frame",
+-    "../../rtc_base:logging",
+-  ]
+-  absl_deps = [ "//third_party/abseil-cpp/absl/container:inlined_vector" ]
+-}
+-
+-rtc_library("video_coding") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "decoder_database.cc",
+-    "decoder_database.h",
+-    "fec_controller_default.cc",
+-    "fec_controller_default.h",
+-    "fec_rate_table.h",
+-    "generic_decoder.cc",
+-    "generic_decoder.h",
+-    "h264_sprop_parameter_sets.cc",
+-    "h264_sprop_parameter_sets.h",
+-    "h264_sps_pps_tracker.cc",
+-    "h264_sps_pps_tracker.h",
+-    "include/video_codec_initializer.h",
+-    "internal_defines.h",
+-    "loss_notification_controller.cc",
+-    "loss_notification_controller.h",
+-    "media_opt_util.cc",
+-    "media_opt_util.h",
+-    "rtp_frame_id_only_ref_finder.cc",
+-    "rtp_frame_id_only_ref_finder.h",
+-    "rtp_frame_reference_finder.cc",
+-    "rtp_frame_reference_finder.h",
+-    "rtp_generic_ref_finder.cc",
+-    "rtp_generic_ref_finder.h",
+-    "rtp_seq_num_only_ref_finder.cc",
+-    "rtp_seq_num_only_ref_finder.h",
+-    "rtp_vp8_ref_finder.cc",
+-    "rtp_vp8_ref_finder.h",
+-    "rtp_vp9_ref_finder.cc",
+-    "rtp_vp9_ref_finder.h",
+-    "video_codec_initializer.cc",
+-    "video_receiver2.cc",
+-    "video_receiver2.h",
+-  ]
+-
+-  deps = [
+-    ":codec_globals_headers",
+-    ":encoded_frame",
+-    ":frame_helpers",
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    ":webrtc_vp8_scalability",
+-    ":webrtc_vp9_helpers",
+-    "..:module_api",
+-    "..:module_api_public",
+-    "..:module_fec_api",
+-    "../../api:array_view",
+-    "../../api:fec_controller_api",
+-    "../../api:field_trials_view",
+-    "../../api:rtp_headers",
+-    "../../api:rtp_packet_info",
+-    "../../api:scoped_refptr",
+-    "../../api:sequence_checker",
+-    "../../api/environment",
+-    "../../api/task_queue",
+-    "../../api/units:data_rate",
+-    "../../api/units:data_size",
+-    "../../api/units:frequency",
+-    "../../api/units:time_delta",
+-    "../../api/units:timestamp",
+-    "../../api/video:builtin_video_bitrate_allocator_factory",
+-    "../../api/video:encoded_frame",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_adaptation",
+-    "../../api/video:video_adaptation",
+-    "../../api/video:video_bitrate_allocation",
+-    "../../api/video:video_bitrate_allocator",
+-    "../../api/video:video_bitrate_allocator_factory",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_frame_type",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:copy_on_write_buffer",
+-    "../../rtc_base:event_tracer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:macromagic",
+-    "../../rtc_base:rtc_event",
+-    "../../rtc_base:rtc_numerics",
+-    "../../rtc_base:safe_conversions",
+-    "../../rtc_base:stringutils",
+-    "../../rtc_base:threading",
+-    "../../rtc_base:timeutils",
+-    "../../rtc_base/experiments:alr_experiment",
+-    "../../rtc_base/experiments:field_trial_parser",
+-    "../../rtc_base/experiments:min_video_bitrate_experiment",
+-    "../../rtc_base/experiments:rate_control_settings",
+-    "../../rtc_base/experiments:rtt_mult_experiment",
+-    "../../rtc_base/synchronization:mutex",
+-    "../../rtc_base/system:no_unique_address",
+-    "../../rtc_base/task_utils:repeating_task",
+-    "../../rtc_base/third_party/base64",
+-    "../../system_wrappers",
+-    "../../system_wrappers:metrics",
+-    "../../video/config:encoder_config",
+-    "../rtp_rtcp",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "../rtp_rtcp:rtp_video_header",
+-    "codecs/av1:av1_svc_config",
+-    "svc:scalability_mode_util",
+-    "timing:inter_frame_delay_variation_calculator",
+-    "timing:jitter_estimator",
+-    "timing:rtt_filter",
+-    "timing:timing_module",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/algorithm:container",
+-    "//third_party/abseil-cpp/absl/base:core_headers",
+-    "//third_party/abseil-cpp/absl/container:inlined_vector",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-    "//third_party/abseil-cpp/absl/types:variant",
+-  ]
+-}
+-
+-rtc_library("video_codec_interface") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "include/video_codec_interface.cc",
+-    "include/video_codec_interface.h",
+-    "include/video_coding_defines.h",
+-    "include/video_error_codes.h",
+-    "include/video_error_codes_utils.cc",
+-    "include/video_error_codes_utils.h",
+-    "video_coding_defines.cc",
+-  ]
+-  deps = [
+-    ":codec_globals_headers",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:scalability_mode",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../common_video/generic_frame_descriptor",
+-    "../../rtc_base/system:rtc_export",
+-  ]
+-  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
+-}
+-
+-rtc_library("video_coding_legacy") {
+-  visibility = [ ":video_coding_unittests" ]
+-  sources = [
+-    "include/video_coding.h",
+-    "video_coding_impl.cc",
+-    "video_coding_impl.h",
+-    "video_receiver.cc",
+-  ]
+-  deps = [
+-    ":codec_globals_headers",
+-    ":encoded_frame",
+-    ":video_codec_interface",
+-    ":video_coding",
+-    "..:module_api",
+-    "..:module_api_public",
+-    "../../api:field_trials_view",
+-    "../../api:rtp_headers",
+-    "../../api:rtp_packet_info",
+-    "../../api:sequence_checker",
+-    "../../api/transport:field_trial_based_config",
+-    "../../api/units:timestamp",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_frame_type",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../modules/rtp_rtcp:rtp_video_header",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:event_tracer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:macromagic",
+-    "../../rtc_base:one_time_event",
+-    "../../rtc_base:rtc_event",
+-    "../../rtc_base:safe_conversions",
+-    "../../rtc_base/memory:always_valid_pointer",
+-    "../../rtc_base/synchronization:mutex",
+-    "../../system_wrappers",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "../rtp_rtcp:rtp_video_header",
+-    "deprecated:deprecated_decoding_state",
+-    "deprecated:deprecated_event_wrapper",
+-    "deprecated:deprecated_frame_buffer",
+-    "deprecated:deprecated_jitter_buffer",
+-    "deprecated:deprecated_jitter_buffer_common",
+-    "deprecated:deprecated_packet",
+-    "deprecated:deprecated_receiver",
+-    "deprecated:deprecated_session_info",
+-    "timing:inter_frame_delay_variation_calculator",
+-    "timing:jitter_estimator",
+-    "timing:timing_module",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/memory",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-    "//third_party/abseil-cpp/absl/types:variant",
+-  ]
+-}
+-
+-rtc_source_set("codec_globals_headers") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "codecs/h264/include/h264_globals.h",
+-    "codecs/interface/common_constants.h",
+-    "codecs/vp8/include/vp8_globals.h",
+-    "codecs/vp9/include/vp9_globals.h",
+-  ]
+-
+-  deps = [ "../../rtc_base:checks" ]
+-}
+-
+-rtc_library("video_coding_utility") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "utility/bandwidth_quality_scaler.cc",
+-    "utility/bandwidth_quality_scaler.h",
+-    "utility/decoded_frames_history.cc",
+-    "utility/decoded_frames_history.h",
+-    "utility/frame_dropper.cc",
+-    "utility/frame_dropper.h",
+-    "utility/framerate_controller_deprecated.cc",
+-    "utility/framerate_controller_deprecated.h",
+-    "utility/ivf_defines.h",
+-    "utility/ivf_file_reader.cc",
+-    "utility/ivf_file_reader.h",
+-    "utility/ivf_file_writer.cc",
+-    "utility/ivf_file_writer.h",
+-    "utility/qp_parser.cc",
+-    "utility/qp_parser.h",
+-    "utility/quality_scaler.cc",
+-    "utility/quality_scaler.h",
+-    "utility/simulcast_rate_allocator.cc",
+-    "utility/simulcast_rate_allocator.h",
+-    "utility/simulcast_utility.cc",
+-    "utility/simulcast_utility.h",
+-    "utility/vp8_constants.h",
+-    "utility/vp8_header_parser.cc",
+-    "utility/vp8_header_parser.h",
+-    "utility/vp9_constants.h",
+-    "utility/vp9_uncompressed_header_parser.cc",
+-    "utility/vp9_uncompressed_header_parser.h",
+-  ]
+-
+-  deps = [
+-    ":video_codec_interface",
+-    "../../api:array_view",
+-    "../../api:field_trials_view",
+-    "../../api:field_trials_view",
+-    "../../api:scoped_refptr",
+-    "../../api:sequence_checker",
+-    "../../api/units:time_delta",
+-    "../../api/video:encoded_frame",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_adaptation",
+-    "../../api/video:video_bitrate_allocation",
+-    "../../api/video:video_bitrate_allocator",
+-    "../../api/video:video_codec_constants",
+-    "../../api/video:video_frame",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../modules/rtp_rtcp",
+-    "../../rtc_base:bitstream_reader",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:rate_statistics",
+-    "../../rtc_base:refcount",
+-    "../../rtc_base:rtc_numerics",
+-    "../../rtc_base:stringutils",
+-    "../../rtc_base:timeutils",
+-    "../../rtc_base:weak_ptr",
+-    "../../rtc_base/experiments:bandwidth_quality_scaler_settings",
+-    "../../rtc_base/experiments:encoder_info_settings",
+-    "../../rtc_base/experiments:quality_scaler_settings",
+-    "../../rtc_base/experiments:quality_scaling_experiment",
+-    "../../rtc_base/experiments:rate_control_settings",
+-    "../../rtc_base/experiments:stable_target_rate_experiment",
+-    "../../rtc_base/synchronization:mutex",
+-    "../../rtc_base/system:arch",
+-    "../../rtc_base/system:file_wrapper",
+-    "../../rtc_base/system:no_unique_address",
+-    "../../rtc_base/task_utils:repeating_task",
+-    "../../system_wrappers:field_trial",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "svc:scalability_mode_util",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/numeric:bits",
+-    "//third_party/abseil-cpp/absl/strings:strings",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-}
+-
+-rtc_library("webrtc_h264") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "codecs/h264/h264.cc",
+-    "codecs/h264/include/h264.h",
+-  ]
+-
+-  if (rtc_use_h264) {
+-    sources += [
+-      "codecs/h264/h264_color_space.cc",
+-      "codecs/h264/h264_color_space.h",
+-      "codecs/h264/h264_decoder_impl.cc",
+-      "codecs/h264/h264_decoder_impl.h",
+-      "codecs/h264/h264_encoder_impl.cc",
+-      "codecs/h264/h264_encoder_impl.h",
+-    ]
+-  }
+-
+-  if (rtc_win_use_mf_h264) {
+-    sources += [
+-      "codecs/h264/win/h264_mf_factory.cc",
+-      "codecs/h264/win/h264_mf_factory.h",
+-      "codecs/h264/win/utils/async.h",
+-      "codecs/h264/win/utils/crit_sec.h",
+-      "codecs/h264/win/utils/utils.h",
+-      "codecs/h264/win/utils/sample_attribute_queue.h",
+-      "codecs/h264/win/decoder/h264_decoder_mf_impl.cc",
+-      "codecs/h264/win/decoder/h264_decoder_mf_impl.h",
+-      "codecs/h264/win/encoder/h264_encoder_mf_impl.cc",
+-      "codecs/h264/win/encoder/h264_encoder_mf_impl.h",
+-      "codecs/h264/win/encoder/h264_media_sink.cc",
+-      "codecs/h264/win/encoder/h264_media_sink.h",
+-      "codecs/h264/win/encoder/h264_stream_sink.cc",
+-      "codecs/h264/win/encoder/h264_stream_sink.h",
+-      "codecs/h264/win/encoder/ih264_encoding_callback.h",
+-    ]
+-
+-    libs = [
+-      "mfreadwrite.lib",
+-      "mfplat.lib",
+-      "mfuuid.lib",
+-    ]
+-  }
+-
+-  defines = []
+-  deps = [
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    "../../api/transport/rtp:dependency_descriptor",
+-    "../../api/video:video_codec_constants",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_frame_i010",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:scalability_mode",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../media:codec",
+-    "../../media:media_constants",
+-    "../../media:rtc_media_base",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:event_tracer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:timeutils",
+-    "../../rtc_base/system:rtc_export",
+-    "../../system_wrappers:field_trial",
+-    "../../system_wrappers:metrics",
+-    "svc:scalability_structures",
+-    "svc:scalable_video_controller",
+-    "//third_party/libyuv",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/container:inlined_vector",
+-    "//third_party/abseil-cpp/absl/strings",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-
+-  if (rtc_use_h264) {
+-    deps += [
+-      "//third_party/ffmpeg",
+-      "//third_party/openh264:encoder",
+-    ]
+-    if (!build_with_mozilla) {
+-      deps += [ "../../media:rtc_media_base" ]
+-    }
+-  }
+-}
+-
+-rtc_library("webrtc_multiplex") {
+-  sources = [
+-    "codecs/multiplex/augmented_video_frame_buffer.cc",
+-    "codecs/multiplex/include/augmented_video_frame_buffer.h",
+-    "codecs/multiplex/include/multiplex_decoder_adapter.h",
+-    "codecs/multiplex/include/multiplex_encoder_adapter.h",
+-    "codecs/multiplex/multiplex_decoder_adapter.cc",
+-    "codecs/multiplex/multiplex_encoded_image_packer.cc",
+-    "codecs/multiplex/multiplex_encoded_image_packer.h",
+-    "codecs/multiplex/multiplex_encoder_adapter.cc",
+-  ]
+-
+-  deps = [
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    "../../api:fec_controller_api",
+-    "../../api:scoped_refptr",
+-    "../../api/environment",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../media:rtc_media_base",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-    "../../rtc_base/synchronization:mutex",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-  ]
+-}
+-
+-# This target defines a bare-bones interface towards libvpx, used by the
+-# VP8 and VP9 wrappers below.
+-rtc_library("webrtc_libvpx_interface") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "codecs/interface/libvpx_interface.cc",
+-    "codecs/interface/libvpx_interface.h",
+-  ]
+-  deps = [ "../../rtc_base:checks" ]
+-  if (rtc_build_libvpx) {
+-    deps += [ rtc_libvpx_dir ]
+-  }
+-}
+-
+-rtc_library("mock_libvpx_interface") {
+-  testonly = true
+-  sources = [ "codecs/interface/mock_libvpx_interface.h" ]
+-  deps = [
+-    ":webrtc_libvpx_interface",
+-    "../../test:test_support",
+-  ]
+-}
+-
+-# This target includes the internal SW codec.
+-rtc_library("webrtc_vp8") {
+-  visibility = [ "*" ]
+-  poisonous = [ "software_video_codecs" ]
+-  sources = [
+-    "codecs/vp8/include/vp8.h",
+-    "codecs/vp8/libvpx_vp8_decoder.cc",
+-    "codecs/vp8/libvpx_vp8_decoder.h",
+-    "codecs/vp8/libvpx_vp8_encoder.cc",
+-    "codecs/vp8/libvpx_vp8_encoder.h",
+-  ]
+-
+-  deps = [
+-    ":codec_globals_headers",
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    ":webrtc_libvpx_interface",
+-    ":webrtc_vp8_scalability",
+-    ":webrtc_vp8_temporal_layers",
+-    "../../api:fec_controller_api",
+-    "../../api:field_trials_view",
+-    "../../api:scoped_refptr",
+-    "../../api/environment",
+-    "../../api/transport:field_trial_based_config",
+-    "../../api/units:time_delta",
+-    "../../api/units:timestamp",
+-    "../../api/video:encoded_image",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:scalability_mode",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../api/video_codecs:vp8_temporal_layers_factory",
+-    "../../common_video",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:event_tracer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:rtc_numerics",
+-    "../../rtc_base:timeutils",
+-    "../../rtc_base/experiments:cpu_speed_experiment",
+-    "../../rtc_base/experiments:encoder_info_settings",
+-    "../../rtc_base/experiments:field_trial_parser",
+-    "../../rtc_base/experiments:rate_control_settings",
+-    "../../system_wrappers:field_trial",
+-    "../../system_wrappers:metrics",
+-    "svc:scalability_mode_util",
+-    "//third_party/libyuv",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/algorithm:container",
+-    "//third_party/abseil-cpp/absl/strings:strings",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-  if (rtc_build_libvpx) {
+-    deps += [ rtc_libvpx_dir ]
+-  }
+-}
+-
+-rtc_source_set("webrtc_vp8_scalability") {
+-  sources = [
+-    "codecs/vp8/vp8_scalability.cc",
+-    "codecs/vp8/vp8_scalability.h",
+-  ]
+-  deps = [ "../../api/video_codecs:scalability_mode" ]
+-}
+-
+-rtc_library("webrtc_vp8_temporal_layers") {
+-  visibility = [ "*" ]
+-  sources = [
+-    "codecs/vp8/default_temporal_layers.cc",
+-    "codecs/vp8/default_temporal_layers.h",
+-    "codecs/vp8/include/temporal_layers_checker.h",
+-    "codecs/vp8/screenshare_layers.cc",
+-    "codecs/vp8/screenshare_layers.h",
+-    "codecs/vp8/temporal_layers.h",
+-    "codecs/vp8/temporal_layers_checker.cc",
+-  ]
+-
+-  deps = [
+-    ":codec_globals_headers",
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    "../../api:fec_controller_api",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:macromagic",
+-    "../../rtc_base:rate_statistics",
+-    "../../rtc_base:rtc_numerics",
+-    "../../rtc_base:timeutils",
+-    "../../system_wrappers:field_trial",
+-    "../../system_wrappers:metrics",
+-  ]
+-  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
+-}
+-
+-# This target includes VP9 files that may be used for any VP9 codec, internal SW or external HW.
+-rtc_library("webrtc_vp9_helpers") {
+-  sources = [
+-    "codecs/vp9/svc_config.cc",
+-    "codecs/vp9/svc_config.h",
+-  ]
+-
+-  deps = [
+-    ":codec_globals_headers",
+-    ":video_codec_interface",
+-    "../../api/video:video_bitrate_allocation",
+-    "../../api/video:video_bitrate_allocator",
+-    "../../api/video:video_codec_constants",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../media:rtc_media_base",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:logging",
+-    "../../rtc_base/experiments:stable_target_rate_experiment",
+-    "svc:scalability_mode_util",
+-    "svc:scalability_structures",
+-    "svc:scalable_video_controller",
+-  ]
+-  absl_deps = [ "//third_party/abseil-cpp/absl/container:inlined_vector" ]
+-}
+-
+-rtc_library("webrtc_vp9") {
+-  visibility = [ "*" ]
+-  poisonous = [ "software_video_codecs" ]
+-  sources = [
+-    "codecs/vp9/include/vp9.h",
+-    "codecs/vp9/libvpx_vp9_decoder.cc",
+-    "codecs/vp9/libvpx_vp9_decoder.h",
+-    "codecs/vp9/libvpx_vp9_encoder.cc",
+-    "codecs/vp9/libvpx_vp9_encoder.h",
+-    "codecs/vp9/vp9.cc",
+-    "codecs/vp9/vp9_frame_buffer_pool.cc",
+-    "codecs/vp9/vp9_frame_buffer_pool.h",
+-  ]
+-
+-  deps = [
+-    ":video_codec_interface",
+-    ":video_coding_utility",
+-    ":webrtc_libvpx_interface",
+-    ":webrtc_vp9_helpers",
+-    "../../api:fec_controller_api",
+-    "../../api:field_trials_view",
+-    "../../api:refcountedbase",
+-    "../../api:scoped_refptr",
+-    "../../api/transport:field_trial_based_config",
+-    "../../api/video:video_frame",
+-    "../../api/video:video_frame_i010",
+-    "../../api/video:video_rtp_headers",
+-    "../../api/video_codecs:scalability_mode",
+-    "../../api/video_codecs:video_codecs_api",
+-    "../../common_video",
+-    "../../media:codec",
+-    "../../media:media_constants",
+-    "../../media:rtc_media_base",
+-    "../../rtc_base:buffer",
+-    "../../rtc_base:checks",
+-    "../../rtc_base:event_tracer",
+-    "../../rtc_base:logging",
+-    "../../rtc_base:stringutils",
+-    "../../rtc_base:timeutils",
+-    "../../rtc_base/containers:flat_map",
+-    "../../rtc_base/experiments:encoder_info_settings",
+-    "../../rtc_base/experiments:field_trial_parser",
+-    "../../rtc_base/experiments:rate_control_settings",
+-    "../../rtc_base/synchronization:mutex",
+-    "../../system_wrappers:field_trial",
+-    "../rtp_rtcp:rtp_rtcp_format",
+-    "svc:scalability_mode_util",
+-    "svc:scalability_structures",
+-    "svc:scalable_video_controller",
+-    "svc:svc_rate_allocator",
+-    "//third_party/libyuv",
+-  ]
+-  absl_deps = [
+-    "//third_party/abseil-cpp/absl/algorithm:container",
+-    "//third_party/abseil-cpp/absl/container:inlined_vector",
+-    "//third_party/abseil-cpp/absl/memory",
+-    "//third_party/abseil-cpp/absl/strings:strings",
+-    "//third_party/abseil-cpp/absl/types:optional",
+-  ]
+-  if (rtc_build_libvpx) {
+-    deps += [ rtc_libvpx_dir ]
+-  }
+-}
+-
+-if (rtc_include_tests) {
+-  if (is_android) {
+-    rtc_library("android_codec_factory_helper") {
+-      sources = [
+-        "codecs/test/android_codec_factory_helper.cc",
+-        "codecs/test/android_codec_factory_helper.h",
+-      ]
+-
+-      deps = [
+-        "../../api/video_codecs:video_codecs_api",
+-        "../../modules/utility:utility",
+-        "../../rtc_base:checks",
+-        "../../sdk/android:internal_jni",
+-        "../../sdk/android:native_api_base",
+-        "../../sdk/android:native_api_codecs",
+-        "../../sdk/android:native_api_jni",
+-      ]
+-    }
+-  }
+-
+-  if (is_ios || is_mac) {
+-    rtc_library("objc_codec_factory_helper") {
+-      sources = [
+-        "codecs/test/objc_codec_factory_helper.h",
+-        "codecs/test/objc_codec_factory_helper.mm",
+-      ]
+-
+-      deps = [
+-        "../../api/video:video_frame",
+-        "../../api/video:video_rtp_headers",
+-        "../../api/video_codecs:video_codecs_api",
+-        "../../media:rtc_audio_video",
+-        "../../media:rtc_media_base",
+-        "../../sdk:native_api",
+-        "../../sdk:peerconnectionfactory_base_objc",
+-        "../../sdk:videocodec_objc",
+-        "../../sdk:videosource_objc",
+-        "../../sdk:videotoolbox_objc",
+-      ]
+-    }
+-  }
+-
+-  rtc_library("encoded_video_frame_producer") {
+-    testonly = true
+-    sources = [
+-      "codecs/test/encoded_video_frame_producer.cc",
+-      "codecs/test/encoded_video_frame_producer.h",
+-    ]
+-    deps = [
+-      ":video_codec_interface",
+-      "../../api:create_frame_generator",
+-      "../../api:frame_generator_api",
+-      "../../api/transport/rtp:dependency_descriptor",
+-      "../../api/video:encoded_image",
+-      "../../api/video:video_frame",
+-      "../../api/video:video_frame_type",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../rtc_base:checks",
+-    ]
+-  }
+-
+-  rtc_library("simulcast_test_fixture_impl") {
+-    testonly = true
+-    sources = [
+-      "utility/simulcast_test_fixture_impl.cc",
+-      "utility/simulcast_test_fixture_impl.h",
+-    ]
+-
+-    deps = [
+-      ":video_codec_interface",
+-      ":video_coding",
+-      ":video_coding_utility",
+-      "../../api:mock_video_decoder",
+-      "../../api:mock_video_encoder",
+-      "../../api:simulcast_test_fixture_api",
+-      "../../api/environment",
+-      "../../api/environment:environment_factory",
+-      "../../api/video:encoded_image",
+-      "../../api/video:video_frame",
+-      "../../api/video:video_rtp_headers",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../common_video",
+-      "../../rtc_base:checks",
+-      "../../test:test_support",
+-    ]
+-  }
+-
+-  rtc_library("video_codecs_test_framework") {
+-    testonly = true
+-    sources = [
+-      "codecs/test/video_codec_unittest.cc",
+-      "codecs/test/video_codec_unittest.h",
+-      "codecs/test/videoprocessor.cc",
+-      "codecs/test/videoprocessor.h",
+-    ]
+-
+-    deps = [
+-      ":codec_globals_headers",
+-      ":video_codec_interface",
+-      ":video_coding",
+-      ":video_coding_utility",
+-      ":videocodec_test_stats_impl",
+-      ":webrtc_vp9_helpers",
+-      "..:module_api",
+-      "../../api:create_frame_generator",
+-      "../../api:frame_generator_api",
+-      "../../api:scoped_refptr",
+-      "../../api:sequence_checker",
+-      "../../api:videocodec_test_fixture_api",
+-      "../../api/numerics:numerics",
+-      "../../api/task_queue",
+-      "../../api/task_queue:default_task_queue_factory",
+-      "../../api/test/metrics:global_metrics_logger_and_exporter",
+-      "../../api/video:builtin_video_bitrate_allocator_factory",
+-      "../../api/video:encoded_image",
+-      "../../api/video:resolution",
+-      "../../api/video:video_bitrate_allocation",
+-      "../../api/video:video_bitrate_allocator",
+-      "../../api/video:video_bitrate_allocator_factory",
+-      "../../api/video:video_codec_constants",
+-      "../../api/video:video_frame",
+-      "../../api/video:video_rtp_headers",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../common_video",
+-      "../../rtc_base:buffer",
+-      "../../rtc_base:checks",
+-      "../../rtc_base:macromagic",
+-      "../../rtc_base:rtc_event",
+-      "../../rtc_base:task_queue_for_test",
+-      "../../rtc_base:timeutils",
+-      "../../rtc_base/synchronization:mutex",
+-      "../../rtc_base/system:no_unique_address",
+-      "../../test:test_support",
+-      "../../test:video_test_common",
+-      "../../test:video_test_support",
+-      "../rtp_rtcp:rtp_rtcp_format",
+-      "//third_party/libyuv",
+-    ]
+-    absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
+-  }
+-
+-  video_coding_modules_tests_resources = []
+-  if (is_android) {
+-    video_coding_modules_tests_resources += [
+-      "../../resources/foreman_128x96.yuv",
+-      "../../resources/foreman_160x120.yuv",
+-      "../../resources/foreman_176x144.yuv",
+-      "../../resources/foreman_240x136.yuv",
+-      "../../resources/foreman_320x240.yuv",
+-      "../../resources/foreman_480x272.yuv",
+-    ]
+-  }
+-  if (!is_android) {
+-    video_coding_modules_tests_resources += [
+-      "../../resources/ConferenceMotion_1280_720_50.yuv",
+-      "../../resources/FourPeople_1280x720_30.yuv",
+-    ]
+-  }
+-
+-  num_video_coding_modules_tests_resources = 0
+-  foreach(i, video_coding_modules_tests_resources) {
+-    num_video_coding_modules_tests_resources += 1
+-  }
+-
+-  if (num_video_coding_modules_tests_resources > 0) {
+-    if (is_ios || is_mac) {
+-      bundle_data("video_coding_modules_tests_resources_bundle_data") {
+-        testonly = true
+-        sources = video_coding_modules_tests_resources
+-        outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
+-      }
+-    }
+-  }
+-
+-  rtc_library("videocodec_test_impl") {
+-    testonly = true
+-    sources = [
+-      "codecs/test/videocodec_test_fixture_impl.cc",
+-      "codecs/test/videocodec_test_fixture_impl.h",
+-    ]
+-    deps = [
+-      ":codec_globals_headers",
+-      ":video_codec_interface",
+-      ":video_codecs_test_framework",
+-      ":video_coding_utility",
+-      ":videocodec_test_stats_impl",
+-      ":webrtc_vp9_helpers",
+-      "../../api:array_view",
+-      "../../api:videocodec_test_fixture_api",
+-      "../../api/environment",
+-      "../../api/environment:environment_factory",
+-      "../../api/test/metrics:global_metrics_logger_and_exporter",
+-      "../../api/test/metrics:metric",
+-      "../../api/test/video:function_video_factory",
+-      "../../api/transport:field_trial_based_config",
+-      "../../api/video:video_bitrate_allocation",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../api/video_codecs:video_decoder_factory_template",
+-      "../../api/video_codecs:video_decoder_factory_template_dav1d_adapter",
+-      "../../api/video_codecs:video_decoder_factory_template_libvpx_vp8_adapter",
+-      "../../api/video_codecs:video_decoder_factory_template_libvpx_vp9_adapter",
+-      "../../api/video_codecs:video_decoder_factory_template_open_h264_adapter",
+-      "../../api/video_codecs:video_encoder_factory_template",
+-      "../../api/video_codecs:video_encoder_factory_template_libaom_av1_adapter",
+-      "../../api/video_codecs:video_encoder_factory_template_libvpx_vp8_adapter",
+-      "../../api/video_codecs:video_encoder_factory_template_libvpx_vp9_adapter",
+-      "../../api/video_codecs:video_encoder_factory_template_open_h264_adapter",
+-      "../../call:video_stream_api",
+-      "../../common_video",
+-      "../../media:media_constants",
+-      "../../media:rtc_audio_video",
+-      "../../media:rtc_media_base",
+-      "../../rtc_base:checks",
+-      "../../rtc_base:logging",
+-      "../../rtc_base:rtc_base_tests_utils",
+-      "../../rtc_base:stringutils",
+-      "../../rtc_base:task_queue_for_test",
+-      "../../rtc_base:timeutils",
+-      "../../system_wrappers",
+-      "../../test:fileutils",
+-      "../../test:test_support",
+-      "../../test:video_test_common",
+-      "../../test:video_test_support",
+-      "../../video/config:encoder_config",
+-      "../../video/config:streams_config",
+-    ]
+-    absl_deps = [
+-      "//third_party/abseil-cpp/absl/strings:strings",
+-      "//third_party/abseil-cpp/absl/types:optional",
+-    ]
+-  }
+-
+-  rtc_library("videocodec_test_stats_impl") {
+-    testonly = true
+-    sources = [
+-      "codecs/test/videocodec_test_stats_impl.cc",
+-      "codecs/test/videocodec_test_stats_impl.h",
+-    ]
+-    deps = [
+-      "../../api:videocodec_test_stats_api",
+-      "../../api/numerics",
+-      "../../api/test/metrics:global_metrics_logger_and_exporter",
+-      "../../api/test/metrics:metric",
+-      "../../rtc_base:checks",
+-      "../../rtc_base:rtc_numerics",
+-      "../../rtc_base:stringutils",
+-      "../../test:test_common",
+-      "../rtp_rtcp:rtp_rtcp_format",
+-    ]
+-  }
+-
+-  rtc_test("video_codec_perf_tests") {
+-    testonly = true
+-
+-    sources = [ "codecs/test/video_codec_test.cc" ]
+-
+-    deps = [
+-      ":video_codec_interface",
+-      "../../api/environment",
+-      "../../api/environment:environment_factory",
+-      "../../api/test/metrics:global_metrics_logger_and_exporter",
+-      "../../api/units:data_rate",
+-      "../../api/units:frequency",
+-      "../../api/video:resolution",
+-      "../../api/video_codecs:builtin_video_decoder_factory",
+-      "../../api/video_codecs:builtin_video_encoder_factory",
+-      "../../modules/video_coding/svc:scalability_mode_util",
+-      "../../rtc_base:logging",
+-      "../../rtc_base:stringutils",
+-      "../../test:explicit_key_value_config",
+-      "../../test:field_trial",
+-      "../../test:fileutils",
+-      "../../test:test_flags",
+-      "../../test:test_main",
+-      "../../test:test_support",
+-      "../../test:video_codec_tester",
+-    ]
+-
+-    if (is_android) {
+-      use_default_launcher = false
+-      deps += [
+-        ":android_codec_factory_helper",
+-        "../../sdk/android:hwcodecs_java",
+-        "//sdk/android:native_test_jni_onload",
+-        "//testing/android/native_test:native_test_support",
+-      ]
+-      shard_timeout = 900
+-    }
+-
+-    absl_deps = [
+-      "//third_party/abseil-cpp/absl/flags:flag",
+-      "//third_party/abseil-cpp/absl/functional:any_invocable",
+-    ]
+-
+-    data = [ "../../resources/FourPeople_1280x720_30.yuv" ]
+-  }
+-
+-  rtc_library("video_coding_modules_tests") {
+-    testonly = true
+-    defines = []
+-
+-    sources = [
+-      "codecs/h264/test/h264_impl_unittest.cc",
+-      "codecs/multiplex/test/multiplex_adapter_unittest.cc",
+-      "codecs/test/video_encoder_decoder_instantiation_tests.cc",
+-      "codecs/test/videocodec_test_av1.cc",
+-      "codecs/test/videocodec_test_libvpx.cc",
+-      "codecs/vp8/test/vp8_impl_unittest.cc",
+-    ]
+-
+-    if (rtc_libvpx_build_vp9) {
+-      sources += [ "codecs/vp9/test/vp9_impl_unittest.cc" ]
+-    }
+-
+-    if (rtc_use_h264) {
+-      sources += [ "codecs/test/videocodec_test_openh264.cc" ]
+-    }
+-
+-    deps = [
+-      ":encoded_video_frame_producer",
+-      ":mock_libvpx_interface",
+-      ":video_codec_interface",
+-      ":video_codecs_test_framework",
+-      ":video_coding_utility",
+-      ":videocodec_test_impl",
+-      ":webrtc_h264",
+-      ":webrtc_libvpx_interface",
+-      ":webrtc_multiplex",
+-      ":webrtc_vp8",
+-      ":webrtc_vp9",
+-      ":webrtc_vp9_helpers",
+-      "../../api:create_frame_generator",
+-      "../../api:create_videocodec_test_fixture_api",
+-      "../../api:frame_generator_api",
+-      "../../api:mock_video_codec_factory",
+-      "../../api:mock_video_decoder",
+-      "../../api:mock_video_encoder",
+-      "../../api:scoped_refptr",
+-      "../../api:videocodec_test_fixture_api",
+-      "../../api:videocodec_test_stats_api",
+-      "../../api/environment",
+-      "../../api/environment:environment_factory",
+-      "../../api/test/metrics:global_metrics_logger_and_exporter",
+-      "../../api/test/video:function_video_factory",
+-      "../../api/video:encoded_image",
+-      "../../api/video:video_frame",
+-      "../../api/video:video_rtp_headers",
+-      "../../api/video_codecs:rtc_software_fallback_wrappers",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../common_video",
+-      "../../common_video/test:utilities",
+-      "../../media:codec",
+-      "../../media:media_constants",
+-      "../../media:rtc_internal_video_codecs",
+-      "../../media:rtc_media_base",
+-      "../../media:rtc_simulcast_encoder_adapter",
+-      "../../rtc_base:refcount",
+-      "../../rtc_base:stringutils",
+-      "../../rtc_base:timeutils",
+-      "../../test:explicit_key_value_config",
+-      "../../test:field_trial",
+-      "../../test:fileutils",
+-      "../../test:test_support",
+-      "../../test:video_test_common",
+-      "../rtp_rtcp:rtp_rtcp_format",
+-      "codecs/av1:dav1d_decoder",
+-      "svc:scalability_mode_util",
+-      "//third_party/libyuv",
+-    ]
+-    absl_deps = [
+-      "//third_party/abseil-cpp/absl/memory",
+-      "//third_party/abseil-cpp/absl/types:optional",
+-    ]
+-
+-    data = video_coding_modules_tests_resources
+-
+-    if (is_android) {
+-      sources += [ "codecs/test/videocodec_test_mediacodec.cc" ]
+-
+-      deps += [
+-        ":android_codec_factory_helper",
+-        "../../rtc_base:stringutils",
+-      ]
+-    }
+-
+-    if (is_ios || is_mac) {
+-      sources += [ "codecs/test/videocodec_test_videotoolbox.cc" ]
+-
+-      deps += [ ":objc_codec_factory_helper" ]
+-
+-      if (num_video_coding_modules_tests_resources > 0) {
+-        deps += [ ":video_coding_modules_tests_resources_bundle_data" ]
+-      }
+-    }
+-
+-    if (rtc_build_libvpx) {
+-      deps += [ rtc_libvpx_dir ]
+-    }
+-  }
+-
+-  rtc_library("video_coding_unittests") {
+-    testonly = true
+-
+-    sources = [
+-      "chain_diff_calculator_unittest.cc",
+-      "codecs/test/videocodec_test_fixture_config_unittest.cc",
+-      "codecs/test/videocodec_test_stats_impl_unittest.cc",
+-      "codecs/test/videoprocessor_unittest.cc",
+-      "codecs/vp8/default_temporal_layers_unittest.cc",
+-      "codecs/vp8/libvpx_vp8_simulcast_test.cc",
+-      "codecs/vp8/screenshare_layers_unittest.cc",
+-      "codecs/vp9/svc_config_unittest.cc",
+-      "decoder_database_unittest.cc",
+-      "fec_controller_unittest.cc",
+-      "frame_dependencies_calculator_unittest.cc",
+-      "frame_helpers_unittest.cc",
+-      "generic_decoder_unittest.cc",
+-      "h264_sprop_parameter_sets_unittest.cc",
+-      "h264_sps_pps_tracker_unittest.cc",
+-      "h26x_packet_buffer_unittest.cc",
+-      "histogram_unittest.cc",
+-      "loss_notification_controller_unittest.cc",
+-      "nack_requester_unittest.cc",
+-      "packet_buffer_unittest.cc",
+-      "rtp_frame_reference_finder_unittest.cc",
+-      "rtp_vp8_ref_finder_unittest.cc",
+-      "rtp_vp9_ref_finder_unittest.cc",
+-      "utility/bandwidth_quality_scaler_unittest.cc",
+-      "utility/decoded_frames_history_unittest.cc",
+-      "utility/frame_dropper_unittest.cc",
+-      "utility/framerate_controller_deprecated_unittest.cc",
+-      "utility/ivf_file_reader_unittest.cc",
+-      "utility/ivf_file_writer_unittest.cc",
+-      "utility/qp_parser_unittest.cc",
+-      "utility/quality_scaler_unittest.cc",
+-      "utility/simulcast_rate_allocator_unittest.cc",
+-      "utility/vp9_uncompressed_header_parser_unittest.cc",
+-      "video_codec_initializer_unittest.cc",
+-      "video_receiver2_unittest.cc",
+-      "video_receiver_unittest.cc",
+-    ]
+-    if (rtc_use_h264) {
+-      sources += [
+-        "codecs/h264/h264_encoder_impl_unittest.cc",
+-        "codecs/h264/h264_simulcast_unittest.cc",
+-      ]
+-    }
+-
+-    deps = [
+-      ":chain_diff_calculator",
+-      ":codec_globals_headers",
+-      ":encoded_frame",
+-      ":frame_dependencies_calculator",
+-      ":frame_helpers",
+-      ":h26x_packet_buffer",
+-      ":nack_requester",
+-      ":packet_buffer",
+-      ":simulcast_test_fixture_impl",
+-      ":video_codec_interface",
+-      ":video_codecs_test_framework",
+-      ":video_coding",
+-      ":video_coding_legacy",
+-      ":video_coding_utility",
+-      ":videocodec_test_impl",
+-      ":videocodec_test_stats_impl",
+-      ":webrtc_h264",
+-      ":webrtc_vp8",
+-      ":webrtc_vp8_temporal_layers",
+-      ":webrtc_vp9",
+-      ":webrtc_vp9_helpers",
+-      "..:module_fec_api",
+-      "../../api:array_view",
+-      "../../api:create_simulcast_test_fixture_api",
+-      "../../api:fec_controller_api",
+-      "../../api:field_trials_view",
+-      "../../api:mock_fec_controller_override",
+-      "../../api:mock_video_decoder",
+-      "../../api:mock_video_encoder",
+-      "../../api:rtp_packet_info",
+-      "../../api:scoped_refptr",
+-      "../../api:simulcast_test_fixture_api",
+-      "../../api:videocodec_test_fixture_api",
+-      "../../api/environment:environment_factory",
+-      "../../api/task_queue",
+-      "../../api/task_queue:default_task_queue_factory",
+-      "../../api/test/video:function_video_factory",
+-      "../../api/units:data_size",
+-      "../../api/units:frequency",
+-      "../../api/units:time_delta",
+-      "../../api/units:timestamp",
+-      "../../api/video:builtin_video_bitrate_allocator_factory",
+-      "../../api/video:encoded_frame",
+-      "../../api/video:encoded_image",
+-      "../../api/video:render_resolution",
+-      "../../api/video:video_adaptation",
+-      "../../api/video:video_bitrate_allocation",
+-      "../../api/video:video_bitrate_allocator",
+-      "../../api/video:video_bitrate_allocator_factory",
+-      "../../api/video:video_frame",
+-      "../../api/video:video_frame_type",
+-      "../../api/video:video_rtp_headers",
+-      "../../api/video_codecs:video_codecs_api",
+-      "../../api/video_codecs:vp8_temporal_layers_factory",
+-      "../../common_video",
+-      "../../common_video/generic_frame_descriptor",
+-      "../../common_video/test:utilities",
+-      "../../media:media_constants",
+-      "../../media:rtc_internal_video_codecs",
+-      "../../media:rtc_media_base",
+-      "../../rtc_base:checks",
+-      "../../rtc_base:gunit_helpers",
+-      "../../rtc_base:histogram_percentile_counter",
+-      "../../rtc_base:platform_thread",
+-      "../../rtc_base:random",
+-      "../../rtc_base:refcount",
+-      "../../rtc_base:rtc_base_tests_utils",
+-      "../../rtc_base:rtc_event",
+-      "../../rtc_base:rtc_numerics",
+-      "../../rtc_base:stringutils",
+-      "../../rtc_base:task_queue_for_test",
+-      "../../rtc_base:timeutils",
+-      "../../rtc_base/experiments:encoder_info_settings",
+-      "../../rtc_base/synchronization:mutex",
+-      "../../rtc_base/system:unused",
+-      "../../system_wrappers",
+-      "../../system_wrappers:field_trial",
+-      "../../system_wrappers:metrics",
+-      "../../test:fake_encoded_frame",
+-      "../../test:fake_video_codecs",
+-      "../../test:field_trial",
+-      "../../test:fileutils",
+-      "../../test:run_loop",
+-      "../../test:scoped_key_value_config",
+-      "../../test:test_support",
+-      "../../test:video_test_common",
+-      "../../test:video_test_support",
+-      "../../test/time_controller:time_controller",
+-      "../../third_party/libyuv:libyuv",
+-      "../rtp_rtcp",
+-      "../rtp_rtcp:rtp_rtcp_format",
+-      "../rtp_rtcp:rtp_video_header",
+-      "codecs/av1:video_coding_codecs_av1_tests",
+-      "deprecated:deprecated_frame_buffer",
+-      "deprecated:deprecated_jitter_buffer_common",
+-      "deprecated:deprecated_packet",
+-      "deprecated:deprecated_session_info",
+-      "deprecated:deprecated_stream_generator",
+-      "svc:scalability_structure_tests",
+-      "svc:svc_rate_allocator_tests",
+-      "timing:jitter_estimator",
+-      "timing:timing_module",
+-    ]
+-    absl_deps = [
+-      "//third_party/abseil-cpp/absl/memory",
+-      "//third_party/abseil-cpp/absl/types:optional",
+-      "//third_party/abseil-cpp/absl/types:variant",
+-    ]
+-    if (rtc_build_libvpx) {
+-      deps += [ rtc_libvpx_dir ]
+-    }
+-  }
+-}
++# Copyright (c) 2014 The WebRTC project authors. All Rights Reserved.
++#
++# Use of this source code is governed by a BSD-style license
++# that can be found in the LICENSE file in the root of the source
++# tree. An additional intellectual property rights grant can be found
++# in the file PATENTS.  All contributing project authors may
++# be found in the AUTHORS file in the root of the source tree.
++
++import("//third_party/libaom/options.gni")
++import("../../webrtc.gni")
++
++rtc_library("encoded_frame") {
++  visibility = [ "*" ]
++  sources = [
++    "encoded_frame.cc",
++    "encoded_frame.h",
++  ]
++  deps = [
++    ":codec_globals_headers",
++    ":video_codec_interface",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame",
++    "../../api/video:video_rtp_headers",
++    "../../modules:module_api_public",
++    "../../modules/rtp_rtcp:rtp_video_header",
++    "../../rtc_base:checks",
++    "../../rtc_base/experiments:alr_experiment",
++    "../../rtc_base/experiments:rtt_mult_experiment",
++    "../../rtc_base/system:rtc_export",
++    "../../system_wrappers",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/types:optional",
++    "//third_party/abseil-cpp/absl/types:variant",
++  ]
++}
++
++rtc_library("chain_diff_calculator") {
++  sources = [
++    "chain_diff_calculator.cc",
++    "chain_diff_calculator.h",
++  ]
++
++  deps = [
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/container:inlined_vector",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++}
++
++rtc_library("frame_dependencies_calculator") {
++  sources = [
++    "frame_dependencies_calculator.cc",
++    "frame_dependencies_calculator.h",
++  ]
++
++  deps = [
++    "../../api:array_view",
++    "../../common_video/generic_frame_descriptor",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/algorithm:container",
++    "//third_party/abseil-cpp/absl/container:inlined_vector",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++}
++
++rtc_library("nack_requester") {
++  sources = [
++    "histogram.cc",
++    "histogram.h",
++    "nack_requester.cc",
++    "nack_requester.h",
++  ]
++
++  deps = [
++    "..:module_api",
++    "../../api:field_trials_view",
++    "../../api:sequence_checker",
++    "../../api/task_queue",
++    "../../api/task_queue:pending_task_safety_flag",
++    "../../api/units:time_delta",
++    "../../api/units:timestamp",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++    "../../rtc_base:macromagic",
++    "../../rtc_base:rtc_numerics",
++    "../../rtc_base/experiments:field_trial_parser",
++    "../../rtc_base/task_utils:repeating_task",
++    "../../system_wrappers",
++  ]
++}
++
++rtc_library("packet_buffer") {
++  sources = [
++    "packet_buffer.cc",
++    "packet_buffer.h",
++  ]
++  deps = [
++    ":codec_globals_headers",
++    "../../api:array_view",
++    "../../api:rtp_packet_info",
++    "../../api/units:timestamp",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame_type",
++    "../../common_video",
++    "../../rtc_base:checks",
++    "../../rtc_base:copy_on_write_buffer",
++    "../../rtc_base:logging",
++    "../../rtc_base:macromagic",
++    "../../rtc_base:mod_ops",
++    "../../rtc_base:rtc_numerics",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "../rtp_rtcp:rtp_video_header",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/base:core_headers",
++    "//third_party/abseil-cpp/absl/types:variant",
++  ]
++}
++
++rtc_library("h26x_packet_buffer") {
++  sources = [
++    "h26x_packet_buffer.cc",
++    "h26x_packet_buffer.h",
++  ]
++  deps = [
++    ":codec_globals_headers",
++    ":packet_buffer",
++    "../../api:array_view",
++    "../../api:rtp_packet_info",
++    "../../api/units:timestamp",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame_type",
++    "../../common_video",
++    "../../rtc_base:checks",
++    "../../rtc_base:copy_on_write_buffer",
++    "../../rtc_base:logging",
++    "../../rtc_base:rtc_numerics",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "../rtp_rtcp:rtp_video_header",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/base:core_headers",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++}
++
++rtc_library("frame_helpers") {
++  sources = [
++    "frame_helpers.cc",
++    "frame_helpers.h",
++  ]
++  deps = [
++    "../../api/video:encoded_frame",
++    "../../rtc_base:logging",
++  ]
++  absl_deps = [ "//third_party/abseil-cpp/absl/container:inlined_vector" ]
++}
++
++rtc_library("video_coding") {
++  visibility = [ "*" ]
++  sources = [
++    "decoder_database.cc",
++    "decoder_database.h",
++    "fec_controller_default.cc",
++    "fec_controller_default.h",
++    "fec_rate_table.h",
++    "generic_decoder.cc",
++    "generic_decoder.h",
++    "h264_sprop_parameter_sets.cc",
++    "h264_sprop_parameter_sets.h",
++    "h264_sps_pps_tracker.cc",
++    "h264_sps_pps_tracker.h",
++    "include/video_codec_initializer.h",
++    "internal_defines.h",
++    "loss_notification_controller.cc",
++    "loss_notification_controller.h",
++    "media_opt_util.cc",
++    "media_opt_util.h",
++    "rtp_frame_id_only_ref_finder.cc",
++    "rtp_frame_id_only_ref_finder.h",
++    "rtp_frame_reference_finder.cc",
++    "rtp_frame_reference_finder.h",
++    "rtp_generic_ref_finder.cc",
++    "rtp_generic_ref_finder.h",
++    "rtp_seq_num_only_ref_finder.cc",
++    "rtp_seq_num_only_ref_finder.h",
++    "rtp_vp8_ref_finder.cc",
++    "rtp_vp8_ref_finder.h",
++    "rtp_vp9_ref_finder.cc",
++    "rtp_vp9_ref_finder.h",
++    "video_codec_initializer.cc",
++    "video_receiver2.cc",
++    "video_receiver2.h",
++  ]
++
++  deps = [
++    ":codec_globals_headers",
++    ":encoded_frame",
++    ":frame_helpers",
++    ":video_codec_interface",
++    ":video_coding_utility",
++    ":webrtc_vp8_scalability",
++    ":webrtc_vp9_helpers",
++    "..:module_api",
++    "..:module_api_public",
++    "..:module_fec_api",
++    "../../api:array_view",
++    "../../api:fec_controller_api",
++    "../../api:field_trials_view",
++    "../../api:rtp_headers",
++    "../../api:rtp_packet_info",
++    "../../api:scoped_refptr",
++    "../../api:sequence_checker",
++    "../../api/environment",
++    "../../api/task_queue",
++    "../../api/units:data_rate",
++    "../../api/units:data_size",
++    "../../api/units:frequency",
++    "../../api/units:time_delta",
++    "../../api/units:timestamp",
++    "../../api/video:builtin_video_bitrate_allocator_factory",
++    "../../api/video:encoded_frame",
++    "../../api/video:encoded_image",
++    "../../api/video:video_adaptation",
++    "../../api/video:video_adaptation",
++    "../../api/video:video_bitrate_allocation",
++    "../../api/video:video_bitrate_allocator",
++    "../../api/video:video_bitrate_allocator_factory",
++    "../../api/video:video_frame",
++    "../../api/video:video_frame_type",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../rtc_base:checks",
++    "../../rtc_base:copy_on_write_buffer",
++    "../../rtc_base:event_tracer",
++    "../../rtc_base:logging",
++    "../../rtc_base:macromagic",
++    "../../rtc_base:rtc_event",
++    "../../rtc_base:rtc_numerics",
++    "../../rtc_base:safe_conversions",
++    "../../rtc_base:stringutils",
++    "../../rtc_base:threading",
++    "../../rtc_base:timeutils",
++    "../../rtc_base/experiments:alr_experiment",
++    "../../rtc_base/experiments:field_trial_parser",
++    "../../rtc_base/experiments:min_video_bitrate_experiment",
++    "../../rtc_base/experiments:rate_control_settings",
++    "../../rtc_base/experiments:rtt_mult_experiment",
++    "../../rtc_base/synchronization:mutex",
++    "../../rtc_base/system:no_unique_address",
++    "../../rtc_base/task_utils:repeating_task",
++    "../../rtc_base/third_party/base64",
++    "../../system_wrappers",
++    "../../system_wrappers:metrics",
++    "../../video/config:encoder_config",
++    "../rtp_rtcp",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "../rtp_rtcp:rtp_video_header",
++    "codecs/av1:av1_svc_config",
++    "svc:scalability_mode_util",
++    "timing:inter_frame_delay_variation_calculator",
++    "timing:jitter_estimator",
++    "timing:rtt_filter",
++    "timing:timing_module",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/algorithm:container",
++    "//third_party/abseil-cpp/absl/base:core_headers",
++    "//third_party/abseil-cpp/absl/container:inlined_vector",
++    "//third_party/abseil-cpp/absl/types:optional",
++    "//third_party/abseil-cpp/absl/types:variant",
++  ]
++}
++
++rtc_library("video_codec_interface") {
++  visibility = [ "*" ]
++  sources = [
++    "include/video_codec_interface.cc",
++    "include/video_codec_interface.h",
++    "include/video_coding_defines.h",
++    "include/video_error_codes.h",
++    "include/video_error_codes_utils.cc",
++    "include/video_error_codes_utils.h",
++    "video_coding_defines.cc",
++  ]
++  deps = [
++    ":codec_globals_headers",
++    "../../api/video:video_frame",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:scalability_mode",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../common_video/generic_frame_descriptor",
++    "../../rtc_base/system:rtc_export",
++  ]
++  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
++}
++
++rtc_library("video_coding_legacy") {
++  visibility = [ ":video_coding_unittests" ]
++  sources = [
++    "include/video_coding.h",
++    "video_coding_impl.cc",
++    "video_coding_impl.h",
++    "video_receiver.cc",
++  ]
++  deps = [
++    ":codec_globals_headers",
++    ":encoded_frame",
++    ":video_codec_interface",
++    ":video_coding",
++    "..:module_api",
++    "..:module_api_public",
++    "../../api:field_trials_view",
++    "../../api:rtp_headers",
++    "../../api:rtp_packet_info",
++    "../../api:sequence_checker",
++    "../../api/transport:field_trial_based_config",
++    "../../api/units:timestamp",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame",
++    "../../api/video:video_frame_type",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../modules/rtp_rtcp:rtp_video_header",
++    "../../rtc_base:checks",
++    "../../rtc_base:event_tracer",
++    "../../rtc_base:logging",
++    "../../rtc_base:macromagic",
++    "../../rtc_base:one_time_event",
++    "../../rtc_base:rtc_event",
++    "../../rtc_base:safe_conversions",
++    "../../rtc_base/memory:always_valid_pointer",
++    "../../rtc_base/synchronization:mutex",
++    "../../system_wrappers",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "../rtp_rtcp:rtp_video_header",
++    "deprecated:deprecated_decoding_state",
++    "deprecated:deprecated_event_wrapper",
++    "deprecated:deprecated_frame_buffer",
++    "deprecated:deprecated_jitter_buffer",
++    "deprecated:deprecated_jitter_buffer_common",
++    "deprecated:deprecated_packet",
++    "deprecated:deprecated_receiver",
++    "deprecated:deprecated_session_info",
++    "timing:inter_frame_delay_variation_calculator",
++    "timing:jitter_estimator",
++    "timing:timing_module",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/memory",
++    "//third_party/abseil-cpp/absl/types:optional",
++    "//third_party/abseil-cpp/absl/types:variant",
++  ]
++}
++
++rtc_source_set("codec_globals_headers") {
++  visibility = [ "*" ]
++  sources = [
++    "codecs/h264/include/h264_globals.h",
++    "codecs/interface/common_constants.h",
++    "codecs/vp8/include/vp8_globals.h",
++    "codecs/vp9/include/vp9_globals.h",
++  ]
++
++  deps = [ "../../rtc_base:checks" ]
++}
++
++rtc_library("video_coding_utility") {
++  visibility = [ "*" ]
++  sources = [
++    "utility/bandwidth_quality_scaler.cc",
++    "utility/bandwidth_quality_scaler.h",
++    "utility/decoded_frames_history.cc",
++    "utility/decoded_frames_history.h",
++    "utility/frame_dropper.cc",
++    "utility/frame_dropper.h",
++    "utility/framerate_controller_deprecated.cc",
++    "utility/framerate_controller_deprecated.h",
++    "utility/ivf_defines.h",
++    "utility/ivf_file_reader.cc",
++    "utility/ivf_file_reader.h",
++    "utility/ivf_file_writer.cc",
++    "utility/ivf_file_writer.h",
++    "utility/qp_parser.cc",
++    "utility/qp_parser.h",
++    "utility/quality_scaler.cc",
++    "utility/quality_scaler.h",
++    "utility/simulcast_rate_allocator.cc",
++    "utility/simulcast_rate_allocator.h",
++    "utility/simulcast_utility.cc",
++    "utility/simulcast_utility.h",
++    "utility/vp8_constants.h",
++    "utility/vp8_header_parser.cc",
++    "utility/vp8_header_parser.h",
++    "utility/vp9_constants.h",
++    "utility/vp9_uncompressed_header_parser.cc",
++    "utility/vp9_uncompressed_header_parser.h",
++  ]
++
++  deps = [
++    ":video_codec_interface",
++    "../../api:array_view",
++    "../../api:field_trials_view",
++    "../../api:field_trials_view",
++    "../../api:scoped_refptr",
++    "../../api:sequence_checker",
++    "../../api/units:time_delta",
++    "../../api/video:encoded_frame",
++    "../../api/video:encoded_image",
++    "../../api/video:video_adaptation",
++    "../../api/video:video_bitrate_allocation",
++    "../../api/video:video_bitrate_allocator",
++    "../../api/video:video_codec_constants",
++    "../../api/video:video_frame",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../modules/rtp_rtcp",
++    "../../rtc_base:bitstream_reader",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++    "../../rtc_base:rate_statistics",
++    "../../rtc_base:refcount",
++    "../../rtc_base:rtc_numerics",
++    "../../rtc_base:stringutils",
++    "../../rtc_base:timeutils",
++    "../../rtc_base:weak_ptr",
++    "../../rtc_base/experiments:bandwidth_quality_scaler_settings",
++    "../../rtc_base/experiments:encoder_info_settings",
++    "../../rtc_base/experiments:quality_scaler_settings",
++    "../../rtc_base/experiments:quality_scaling_experiment",
++    "../../rtc_base/experiments:rate_control_settings",
++    "../../rtc_base/experiments:stable_target_rate_experiment",
++    "../../rtc_base/synchronization:mutex",
++    "../../rtc_base/system:arch",
++    "../../rtc_base/system:file_wrapper",
++    "../../rtc_base/system:no_unique_address",
++    "../../rtc_base/task_utils:repeating_task",
++    "../../system_wrappers:field_trial",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "svc:scalability_mode_util",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/numeric:bits",
++    "//third_party/abseil-cpp/absl/strings:strings",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++}
++
++rtc_library("webrtc_h264") {
++  visibility = [ "*" ]
++  sources = [
++    "codecs/h264/h264.cc",
++    "codecs/h264/include/h264.h",
++  ]
++
++  if (rtc_use_h264) {
++    sources += [
++      "codecs/h264/h264_color_space.cc",
++      "codecs/h264/h264_color_space.h",
++      "codecs/h264/h264_decoder_impl.cc",
++      "codecs/h264/h264_decoder_impl.h",
++      "codecs/h264/h264_encoder_impl.cc",
++      "codecs/h264/h264_encoder_impl.h",
++    ]
++  }
++
++  if (rtc_win_use_mf_h264) {
++    sources += [
++      "codecs/h264/win/h264_mf_factory.cc",
++      "codecs/h264/win/h264_mf_factory.h",
++      "codecs/h264/win/utils/async.h",
++      "codecs/h264/win/utils/crit_sec.h",
++      "codecs/h264/win/utils/utils.h",
++      "codecs/h264/win/utils/sample_attribute_queue.h",
++      "codecs/h264/win/decoder/h264_decoder_mf_impl.cc",
++      "codecs/h264/win/decoder/h264_decoder_mf_impl.h",
++      "codecs/h264/win/encoder/h264_encoder_mf_impl.cc",
++      "codecs/h264/win/encoder/h264_encoder_mf_impl.h",
++      "codecs/h264/win/encoder/h264_media_sink.cc",
++      "codecs/h264/win/encoder/h264_media_sink.h",
++      "codecs/h264/win/encoder/h264_stream_sink.cc",
++      "codecs/h264/win/encoder/h264_stream_sink.h",
++      "codecs/h264/win/encoder/ih264_encoding_callback.h",
++    ]
++
++    libs = [
++      "mfreadwrite.lib",
++      "mfplat.lib",
++      "mfuuid.lib",
++    ]
++  }
++
++  defines = []
++  deps = [
++    ":video_codec_interface",
++    ":video_coding_utility",
++    "../../api/transport/rtp:dependency_descriptor",
++    "../../api/video:video_codec_constants",
++    "../../api/video:video_frame",
++    "../../api/video:video_frame_i010",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:scalability_mode",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../media:codec",
++    "../../media:media_constants",
++    "../../media:rtc_media_base",
++    "../../rtc_base:checks",
++    "../../rtc_base:event_tracer",
++    "../../rtc_base:logging",
++    "../../rtc_base:timeutils",
++    "../../rtc_base/system:rtc_export",
++    "../../system_wrappers:field_trial",
++    "../../system_wrappers:metrics",
++    "svc:scalability_structures",
++    "svc:scalable_video_controller",
++    "//third_party/libyuv",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/container:inlined_vector",
++    "//third_party/abseil-cpp/absl/strings",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++
++  if (rtc_use_h264) {
++    deps += [
++      "//third_party/ffmpeg",
++      "//third_party/openh264:encoder",
++    ]
++    if (!build_with_mozilla) {
++      deps += [ "../../media:rtc_media_base" ]
++    }
++  }
++}
++
++rtc_library("webrtc_multiplex") {
++  sources = [
++    "codecs/multiplex/augmented_video_frame_buffer.cc",
++    "codecs/multiplex/include/augmented_video_frame_buffer.h",
++    "codecs/multiplex/include/multiplex_decoder_adapter.h",
++    "codecs/multiplex/include/multiplex_encoder_adapter.h",
++    "codecs/multiplex/multiplex_decoder_adapter.cc",
++    "codecs/multiplex/multiplex_encoded_image_packer.cc",
++    "codecs/multiplex/multiplex_encoded_image_packer.h",
++    "codecs/multiplex/multiplex_encoder_adapter.cc",
++  ]
++
++  deps = [
++    ":video_codec_interface",
++    ":video_coding_utility",
++    "../../api:fec_controller_api",
++    "../../api:scoped_refptr",
++    "../../api/environment",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../media:rtc_media_base",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++    "../../rtc_base/synchronization:mutex",
++    "../rtp_rtcp:rtp_rtcp_format",
++  ]
++}
++
++# This target defines a bare-bones interface towards libvpx, used by the
++# VP8 and VP9 wrappers below.
++rtc_library("webrtc_libvpx_interface") {
++  visibility = [ "*" ]
++  sources = [
++    "codecs/interface/libvpx_interface.cc",
++    "codecs/interface/libvpx_interface.h",
++  ]
++  deps = [ "../../rtc_base:checks" ]
++  if (rtc_build_libvpx) {
++    deps += [ rtc_libvpx_dir ]
++  }
++
++  
++# UNIGRAM_ARM32_AUDIO_ONLY_LIBVPX_STUB
++  
++if (is_win && current_cpu == "arm" && !rtc_build_libvpx) {
++  
++  sources = []
++  
++}
++}
++
++rtc_library("mock_libvpx_interface") {
++  testonly = true
++  sources = [ "codecs/interface/mock_libvpx_interface.h" ]
++  deps = [
++    ":webrtc_libvpx_interface",
++    "../../test:test_support",
++  ]
++}
++
++# This target includes the internal SW codec.
++rtc_library("webrtc_vp8") {
++  visibility = [ "*" ]
++  poisonous = [ "software_video_codecs" ]
++  sources = [
++    "codecs/vp8/include/vp8.h",
++    "codecs/vp8/libvpx_vp8_decoder.cc",
++    "codecs/vp8/libvpx_vp8_decoder.h",
++    "codecs/vp8/libvpx_vp8_encoder.cc",
++    "codecs/vp8/libvpx_vp8_encoder.h",
++  ]
++
++  deps = [
++    ":codec_globals_headers",
++    ":video_codec_interface",
++    ":video_coding_utility",
++    ":webrtc_libvpx_interface",
++    ":webrtc_vp8_scalability",
++    ":webrtc_vp8_temporal_layers",
++    "../../api:fec_controller_api",
++    "../../api:field_trials_view",
++    "../../api:scoped_refptr",
++    "../../api/environment",
++    "../../api/transport:field_trial_based_config",
++    "../../api/units:time_delta",
++    "../../api/units:timestamp",
++    "../../api/video:encoded_image",
++    "../../api/video:video_frame",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:scalability_mode",
++    "../../api/video_codecs:video_codecs_api",
++    "../../api/video_codecs:vp8_temporal_layers_factory",
++    "../../common_video",
++    "../../rtc_base:checks",
++    "../../rtc_base:event_tracer",
++    "../../rtc_base:logging",
++    "../../rtc_base:rtc_numerics",
++    "../../rtc_base:timeutils",
++    "../../rtc_base/experiments:cpu_speed_experiment",
++    "../../rtc_base/experiments:encoder_info_settings",
++    "../../rtc_base/experiments:field_trial_parser",
++    "../../rtc_base/experiments:rate_control_settings",
++    "../../system_wrappers:field_trial",
++    "../../system_wrappers:metrics",
++    "svc:scalability_mode_util",
++    "//third_party/libyuv",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/algorithm:container",
++    "//third_party/abseil-cpp/absl/strings:strings",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++  if (rtc_build_libvpx) {
++    deps += [ rtc_libvpx_dir ]
++  }
++
++  
++# UNIGRAM_ARM32_AUDIO_ONLY_LIBVPX_STUB
++  
++if (is_win && current_cpu == "arm" && !rtc_build_libvpx) {
++  
++  sources = []
++  
++}
++}
++
++rtc_source_set("webrtc_vp8_scalability") {
++  sources = [
++    "codecs/vp8/vp8_scalability.cc",
++    "codecs/vp8/vp8_scalability.h",
++  ]
++  deps = [ "../../api/video_codecs:scalability_mode" ]
++}
++
++rtc_library("webrtc_vp8_temporal_layers") {
++  visibility = [ "*" ]
++  sources = [
++    "codecs/vp8/default_temporal_layers.cc",
++    "codecs/vp8/default_temporal_layers.h",
++    "codecs/vp8/include/temporal_layers_checker.h",
++    "codecs/vp8/screenshare_layers.cc",
++    "codecs/vp8/screenshare_layers.h",
++    "codecs/vp8/temporal_layers.h",
++    "codecs/vp8/temporal_layers_checker.cc",
++  ]
++
++  deps = [
++    ":codec_globals_headers",
++    ":video_codec_interface",
++    ":video_coding_utility",
++    "../../api:fec_controller_api",
++    "../../api/video_codecs:video_codecs_api",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++    "../../rtc_base:macromagic",
++    "../../rtc_base:rate_statistics",
++    "../../rtc_base:rtc_numerics",
++    "../../rtc_base:timeutils",
++    "../../system_wrappers:field_trial",
++    "../../system_wrappers:metrics",
++  ]
++  absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
++}
++
++# This target includes VP9 files that may be used for any VP9 codec, internal SW or external HW.
++rtc_library("webrtc_vp9_helpers") {
++  sources = [
++    "codecs/vp9/svc_config.cc",
++    "codecs/vp9/svc_config.h",
++  ]
++
++  deps = [
++    ":codec_globals_headers",
++    ":video_codec_interface",
++    "../../api/video:video_bitrate_allocation",
++    "../../api/video:video_bitrate_allocator",
++    "../../api/video:video_codec_constants",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../media:rtc_media_base",
++    "../../rtc_base:checks",
++    "../../rtc_base:logging",
++    "../../rtc_base/experiments:stable_target_rate_experiment",
++    "svc:scalability_mode_util",
++    "svc:scalability_structures",
++    "svc:scalable_video_controller",
++  ]
++  absl_deps = [ "//third_party/abseil-cpp/absl/container:inlined_vector" ]
++}
++
++rtc_library("webrtc_vp9") {
++  visibility = [ "*" ]
++  poisonous = [ "software_video_codecs" ]
++  sources = [
++    "codecs/vp9/include/vp9.h",
++    "codecs/vp9/libvpx_vp9_decoder.cc",
++    "codecs/vp9/libvpx_vp9_decoder.h",
++    "codecs/vp9/libvpx_vp9_encoder.cc",
++    "codecs/vp9/libvpx_vp9_encoder.h",
++    "codecs/vp9/vp9.cc",
++    "codecs/vp9/vp9_frame_buffer_pool.cc",
++    "codecs/vp9/vp9_frame_buffer_pool.h",
++  ]
++
++  deps = [
++    ":video_codec_interface",
++    ":video_coding_utility",
++    ":webrtc_libvpx_interface",
++    ":webrtc_vp9_helpers",
++    "../../api:fec_controller_api",
++    "../../api:field_trials_view",
++    "../../api:refcountedbase",
++    "../../api:scoped_refptr",
++    "../../api/transport:field_trial_based_config",
++    "../../api/video:video_frame",
++    "../../api/video:video_frame_i010",
++    "../../api/video:video_rtp_headers",
++    "../../api/video_codecs:scalability_mode",
++    "../../api/video_codecs:video_codecs_api",
++    "../../common_video",
++    "../../media:codec",
++    "../../media:media_constants",
++    "../../media:rtc_media_base",
++    "../../rtc_base:buffer",
++    "../../rtc_base:checks",
++    "../../rtc_base:event_tracer",
++    "../../rtc_base:logging",
++    "../../rtc_base:stringutils",
++    "../../rtc_base:timeutils",
++    "../../rtc_base/containers:flat_map",
++    "../../rtc_base/experiments:encoder_info_settings",
++    "../../rtc_base/experiments:field_trial_parser",
++    "../../rtc_base/experiments:rate_control_settings",
++    "../../rtc_base/synchronization:mutex",
++    "../../system_wrappers:field_trial",
++    "../rtp_rtcp:rtp_rtcp_format",
++    "svc:scalability_mode_util",
++    "svc:scalability_structures",
++    "svc:scalable_video_controller",
++    "svc:svc_rate_allocator",
++    "//third_party/libyuv",
++  ]
++  absl_deps = [
++    "//third_party/abseil-cpp/absl/algorithm:container",
++    "//third_party/abseil-cpp/absl/container:inlined_vector",
++    "//third_party/abseil-cpp/absl/memory",
++    "//third_party/abseil-cpp/absl/strings:strings",
++    "//third_party/abseil-cpp/absl/types:optional",
++  ]
++  if (rtc_build_libvpx) {
++    deps += [ rtc_libvpx_dir ]
++  }
++
++  
++# UNIGRAM_ARM32_AUDIO_ONLY_LIBVPX_STUB
++  
++if (is_win && current_cpu == "arm" && !rtc_build_libvpx) {
++  
++  sources = []
++  
++}
++}
++
++if (rtc_include_tests) {
++  if (is_android) {
++    rtc_library("android_codec_factory_helper") {
++      sources = [
++        "codecs/test/android_codec_factory_helper.cc",
++        "codecs/test/android_codec_factory_helper.h",
++      ]
++
++      deps = [
++        "../../api/video_codecs:video_codecs_api",
++        "../../modules/utility:utility",
++        "../../rtc_base:checks",
++        "../../sdk/android:internal_jni",
++        "../../sdk/android:native_api_base",
++        "../../sdk/android:native_api_codecs",
++        "../../sdk/android:native_api_jni",
++      ]
++    }
++  }
++
++  if (is_ios || is_mac) {
++    rtc_library("objc_codec_factory_helper") {
++      sources = [
++        "codecs/test/objc_codec_factory_helper.h",
++        "codecs/test/objc_codec_factory_helper.mm",
++      ]
++
++      deps = [
++        "../../api/video:video_frame",
++        "../../api/video:video_rtp_headers",
++        "../../api/video_codecs:video_codecs_api",
++        "../../media:rtc_audio_video",
++        "../../media:rtc_media_base",
++        "../../sdk:native_api",
++        "../../sdk:peerconnectionfactory_base_objc",
++        "../../sdk:videocodec_objc",
++        "../../sdk:videosource_objc",
++        "../../sdk:videotoolbox_objc",
++      ]
++    }
++  }
++
++  rtc_library("encoded_video_frame_producer") {
++    testonly = true
++    sources = [
++      "codecs/test/encoded_video_frame_producer.cc",
++      "codecs/test/encoded_video_frame_producer.h",
++    ]
++    deps = [
++      ":video_codec_interface",
++      "../../api:create_frame_generator",
++      "../../api:frame_generator_api",
++      "../../api/transport/rtp:dependency_descriptor",
++      "../../api/video:encoded_image",
++      "../../api/video:video_frame",
++      "../../api/video:video_frame_type",
++      "../../api/video_codecs:video_codecs_api",
++      "../../rtc_base:checks",
++    ]
++  }
++
++  rtc_library("simulcast_test_fixture_impl") {
++    testonly = true
++    sources = [
++      "utility/simulcast_test_fixture_impl.cc",
++      "utility/simulcast_test_fixture_impl.h",
++    ]
++
++    deps = [
++      ":video_codec_interface",
++      ":video_coding",
++      ":video_coding_utility",
++      "../../api:mock_video_decoder",
++      "../../api:mock_video_encoder",
++      "../../api:simulcast_test_fixture_api",
++      "../../api/environment",
++      "../../api/environment:environment_factory",
++      "../../api/video:encoded_image",
++      "../../api/video:video_frame",
++      "../../api/video:video_rtp_headers",
++      "../../api/video_codecs:video_codecs_api",
++      "../../common_video",
++      "../../rtc_base:checks",
++      "../../test:test_support",
++    ]
++  }
++
++  rtc_library("video_codecs_test_framework") {
++    testonly = true
++    sources = [
++      "codecs/test/video_codec_unittest.cc",
++      "codecs/test/video_codec_unittest.h",
++      "codecs/test/videoprocessor.cc",
++      "codecs/test/videoprocessor.h",
++    ]
++
++    deps = [
++      ":codec_globals_headers",
++      ":video_codec_interface",
++      ":video_coding",
++      ":video_coding_utility",
++      ":videocodec_test_stats_impl",
++      ":webrtc_vp9_helpers",
++      "..:module_api",
++      "../../api:create_frame_generator",
++      "../../api:frame_generator_api",
++      "../../api:scoped_refptr",
++      "../../api:sequence_checker",
++      "../../api:videocodec_test_fixture_api",
++      "../../api/numerics:numerics",
++      "../../api/task_queue",
++      "../../api/task_queue:default_task_queue_factory",
++      "../../api/test/metrics:global_metrics_logger_and_exporter",
++      "../../api/video:builtin_video_bitrate_allocator_factory",
++      "../../api/video:encoded_image",
++      "../../api/video:resolution",
++      "../../api/video:video_bitrate_allocation",
++      "../../api/video:video_bitrate_allocator",
++      "../../api/video:video_bitrate_allocator_factory",
++      "../../api/video:video_codec_constants",
++      "../../api/video:video_frame",
++      "../../api/video:video_rtp_headers",
++      "../../api/video_codecs:video_codecs_api",
++      "../../common_video",
++      "../../rtc_base:buffer",
++      "../../rtc_base:checks",
++      "../../rtc_base:macromagic",
++      "../../rtc_base:rtc_event",
++      "../../rtc_base:task_queue_for_test",
++      "../../rtc_base:timeutils",
++      "../../rtc_base/synchronization:mutex",
++      "../../rtc_base/system:no_unique_address",
++      "../../test:test_support",
++      "../../test:video_test_common",
++      "../../test:video_test_support",
++      "../rtp_rtcp:rtp_rtcp_format",
++      "//third_party/libyuv",
++    ]
++    absl_deps = [ "//third_party/abseil-cpp/absl/types:optional" ]
++  }
++
++  video_coding_modules_tests_resources = []
++  if (is_android) {
++    video_coding_modules_tests_resources += [
++      "../../resources/foreman_128x96.yuv",
++      "../../resources/foreman_160x120.yuv",
++      "../../resources/foreman_176x144.yuv",
++      "../../resources/foreman_240x136.yuv",
++      "../../resources/foreman_320x240.yuv",
++      "../../resources/foreman_480x272.yuv",
++    ]
++  }
++  if (!is_android) {
++    video_coding_modules_tests_resources += [
++      "../../resources/ConferenceMotion_1280_720_50.yuv",
++      "../../resources/FourPeople_1280x720_30.yuv",
++    ]
++  }
++
++  num_video_coding_modules_tests_resources = 0
++  foreach(i, video_coding_modules_tests_resources) {
++    num_video_coding_modules_tests_resources += 1
++  }
++
++  if (num_video_coding_modules_tests_resources > 0) {
++    if (is_ios || is_mac) {
++      bundle_data("video_coding_modules_tests_resources_bundle_data") {
++        testonly = true
++        sources = video_coding_modules_tests_resources
++        outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
++      }
++    }
++  }
++
++  rtc_library("videocodec_test_impl") {
++    testonly = true
++    sources = [
++      "codecs/test/videocodec_test_fixture_impl.cc",
++      "codecs/test/videocodec_test_fixture_impl.h",
++    ]
++    deps = [
++      ":codec_globals_headers",
++      ":video_codec_interface",
++      ":video_codecs_test_framework",
++      ":video_coding_utility",
++      ":videocodec_test_stats_impl",
++      ":webrtc_vp9_helpers",
++      "../../api:array_view",
++      "../../api:videocodec_test_fixture_api",
++      "../../api/environment",
++      "../../api/environment:environment_factory",
++      "../../api/test/metrics:global_metrics_logger_and_exporter",
++      "../../api/test/metrics:metric",
++      "../../api/test/video:function_video_factory",
++      "../../api/transport:field_trial_based_config",
++      "../../api/video:video_bitrate_allocation",
++      "../../api/video_codecs:video_codecs_api",
++      "../../api/video_codecs:video_decoder_factory_template",
++      "../../api/video_codecs:video_decoder_factory_template_dav1d_adapter",
++      "../../api/video_codecs:video_decoder_factory_template_libvpx_vp8_adapter",
++      "../../api/video_codecs:video_decoder_factory_template_libvpx_vp9_adapter",
++      "../../api/video_codecs:video_decoder_factory_template_open_h264_adapter",
++      "../../api/video_codecs:video_encoder_factory_template",
++      "../../api/video_codecs:video_encoder_factory_template_libaom_av1_adapter",
++      "../../api/video_codecs:video_encoder_factory_template_libvpx_vp8_adapter",
++      "../../api/video_codecs:video_encoder_factory_template_libvpx_vp9_adapter",
++      "../../api/video_codecs:video_encoder_factory_template_open_h264_adapter",
++      "../../call:video_stream_api",
++      "../../common_video",
++      "../../media:media_constants",
++      "../../media:rtc_audio_video",
++      "../../media:rtc_media_base",
++      "../../rtc_base:checks",
++      "../../rtc_base:logging",
++      "../../rtc_base:rtc_base_tests_utils",
++      "../../rtc_base:stringutils",
++      "../../rtc_base:task_queue_for_test",
++      "../../rtc_base:timeutils",
++      "../../system_wrappers",
++      "../../test:fileutils",
++      "../../test:test_support",
++      "../../test:video_test_common",
++      "../../test:video_test_support",
++      "../../video/config:encoder_config",
++      "../../video/config:streams_config",
++    ]
++    absl_deps = [
++      "//third_party/abseil-cpp/absl/strings:strings",
++      "//third_party/abseil-cpp/absl/types:optional",
++    ]
++  }
++
++  rtc_library("videocodec_test_stats_impl") {
++    testonly = true
++    sources = [
++      "codecs/test/videocodec_test_stats_impl.cc",
++      "codecs/test/videocodec_test_stats_impl.h",
++    ]
++    deps = [
++      "../../api:videocodec_test_stats_api",
++      "../../api/numerics",
++      "../../api/test/metrics:global_metrics_logger_and_exporter",
++      "../../api/test/metrics:metric",
++      "../../rtc_base:checks",
++      "../../rtc_base:rtc_numerics",
++      "../../rtc_base:stringutils",
++      "../../test:test_common",
++      "../rtp_rtcp:rtp_rtcp_format",
++    ]
++  }
++
++  rtc_test("video_codec_perf_tests") {
++    testonly = true
++
++    sources = [ "codecs/test/video_codec_test.cc" ]
++
++    deps = [
++      ":video_codec_interface",
++      "../../api/environment",
++      "../../api/environment:environment_factory",
++      "../../api/test/metrics:global_metrics_logger_and_exporter",
++      "../../api/units:data_rate",
++      "../../api/units:frequency",
++      "../../api/video:resolution",
++      "../../api/video_codecs:builtin_video_decoder_factory",
++      "../../api/video_codecs:builtin_video_encoder_factory",
++      "../../modules/video_coding/svc:scalability_mode_util",
++      "../../rtc_base:logging",
++      "../../rtc_base:stringutils",
++      "../../test:explicit_key_value_config",
++      "../../test:field_trial",
++      "../../test:fileutils",
++      "../../test:test_flags",
++      "../../test:test_main",
++      "../../test:test_support",
++      "../../test:video_codec_tester",
++    ]
++
++    if (is_android) {
++      use_default_launcher = false
++      deps += [
++        ":android_codec_factory_helper",
++        "../../sdk/android:hwcodecs_java",
++        "//sdk/android:native_test_jni_onload",
++        "//testing/android/native_test:native_test_support",
++      ]
++      shard_timeout = 900
++    }
++
++    absl_deps = [
++      "//third_party/abseil-cpp/absl/flags:flag",
++      "//third_party/abseil-cpp/absl/functional:any_invocable",
++    ]
++
++    data = [ "../../resources/FourPeople_1280x720_30.yuv" ]
++  }
++
++  rtc_library("video_coding_modules_tests") {
++    testonly = true
++    defines = []
++
++    sources = [
++      "codecs/h264/test/h264_impl_unittest.cc",
++      "codecs/multiplex/test/multiplex_adapter_unittest.cc",
++      "codecs/test/video_encoder_decoder_instantiation_tests.cc",
++      "codecs/test/videocodec_test_av1.cc",
++      "codecs/test/videocodec_test_libvpx.cc",
++      "codecs/vp8/test/vp8_impl_unittest.cc",
++    ]
++
++    if (rtc_libvpx_build_vp9) {
++      sources += [ "codecs/vp9/test/vp9_impl_unittest.cc" ]
++    }
++
++    if (rtc_use_h264) {
++      sources += [ "codecs/test/videocodec_test_openh264.cc" ]
++    }
++
++    deps = [
++      ":encoded_video_frame_producer",
++      ":mock_libvpx_interface",
++      ":video_codec_interface",
++      ":video_codecs_test_framework",
++      ":video_coding_utility",
++      ":videocodec_test_impl",
++      ":webrtc_h264",
++      ":webrtc_libvpx_interface",
++      ":webrtc_multiplex",
++      ":webrtc_vp8",
++      ":webrtc_vp9",
++      ":webrtc_vp9_helpers",
++      "../../api:create_frame_generator",
++      "../../api:create_videocodec_test_fixture_api",
++      "../../api:frame_generator_api",
++      "../../api:mock_video_codec_factory",
++      "../../api:mock_video_decoder",
++      "../../api:mock_video_encoder",
++      "../../api:scoped_refptr",
++      "../../api:videocodec_test_fixture_api",
++      "../../api:videocodec_test_stats_api",
++      "../../api/environment",
++      "../../api/environment:environment_factory",
++      "../../api/test/metrics:global_metrics_logger_and_exporter",
++      "../../api/test/video:function_video_factory",
++      "../../api/video:encoded_image",
++      "../../api/video:video_frame",
++      "../../api/video:video_rtp_headers",
++      "../../api/video_codecs:rtc_software_fallback_wrappers",
++      "../../api/video_codecs:video_codecs_api",
++      "../../common_video",
++      "../../common_video/test:utilities",
++      "../../media:codec",
++      "../../media:media_constants",
++      "../../media:rtc_internal_video_codecs",
++      "../../media:rtc_media_base",
++      "../../media:rtc_simulcast_encoder_adapter",
++      "../../rtc_base:refcount",
++      "../../rtc_base:stringutils",
++      "../../rtc_base:timeutils",
++      "../../test:explicit_key_value_config",
++      "../../test:field_trial",
++      "../../test:fileutils",
++      "../../test:test_support",
++      "../../test:video_test_common",
++      "../rtp_rtcp:rtp_rtcp_format",
++      "codecs/av1:dav1d_decoder",
++      "svc:scalability_mode_util",
++      "//third_party/libyuv",
++    ]
++    absl_deps = [
++      "//third_party/abseil-cpp/absl/memory",
++      "//third_party/abseil-cpp/absl/types:optional",
++    ]
++
++    data = video_coding_modules_tests_resources
++
++    if (is_android) {
++      sources += [ "codecs/test/videocodec_test_mediacodec.cc" ]
++
++      deps += [
++        ":android_codec_factory_helper",
++        "../../rtc_base:stringutils",
++      ]
++    }
++
++    if (is_ios || is_mac) {
++      sources += [ "codecs/test/videocodec_test_videotoolbox.cc" ]
++
++      deps += [ ":objc_codec_factory_helper" ]
++
++      if (num_video_coding_modules_tests_resources > 0) {
++        deps += [ ":video_coding_modules_tests_resources_bundle_data" ]
++      }
++    }
++
++    if (rtc_build_libvpx) {
++      deps += [ rtc_libvpx_dir ]
++    }
++  }
++
++  rtc_library("video_coding_unittests") {
++    testonly = true
++
++    sources = [
++      "chain_diff_calculator_unittest.cc",
++      "codecs/test/videocodec_test_fixture_config_unittest.cc",
++      "codecs/test/videocodec_test_stats_impl_unittest.cc",
++      "codecs/test/videoprocessor_unittest.cc",
++      "codecs/vp8/default_temporal_layers_unittest.cc",
++      "codecs/vp8/libvpx_vp8_simulcast_test.cc",
++      "codecs/vp8/screenshare_layers_unittest.cc",
++      "codecs/vp9/svc_config_unittest.cc",
++      "decoder_database_unittest.cc",
++      "fec_controller_unittest.cc",
++      "frame_dependencies_calculator_unittest.cc",
++      "frame_helpers_unittest.cc",
++      "generic_decoder_unittest.cc",
++      "h264_sprop_parameter_sets_unittest.cc",
++      "h264_sps_pps_tracker_unittest.cc",
++      "h26x_packet_buffer_unittest.cc",
++      "histogram_unittest.cc",
++      "loss_notification_controller_unittest.cc",
++      "nack_requester_unittest.cc",
++      "packet_buffer_unittest.cc",
++      "rtp_frame_reference_finder_unittest.cc",
++      "rtp_vp8_ref_finder_unittest.cc",
++      "rtp_vp9_ref_finder_unittest.cc",
++      "utility/bandwidth_quality_scaler_unittest.cc",
++      "utility/decoded_frames_history_unittest.cc",
++      "utility/frame_dropper_unittest.cc",
++      "utility/framerate_controller_deprecated_unittest.cc",
++      "utility/ivf_file_reader_unittest.cc",
++      "utility/ivf_file_writer_unittest.cc",
++      "utility/qp_parser_unittest.cc",
++      "utility/quality_scaler_unittest.cc",
++      "utility/simulcast_rate_allocator_unittest.cc",
++      "utility/vp9_uncompressed_header_parser_unittest.cc",
++      "video_codec_initializer_unittest.cc",
++      "video_receiver2_unittest.cc",
++      "video_receiver_unittest.cc",
++    ]
++    if (rtc_use_h264) {
++      sources += [
++        "codecs/h264/h264_encoder_impl_unittest.cc",
++        "codecs/h264/h264_simulcast_unittest.cc",
++      ]
++    }
++
++    deps = [
++      ":chain_diff_calculator",
++      ":codec_globals_headers",
++      ":encoded_frame",
++      ":frame_dependencies_calculator",
++      ":frame_helpers",
++      ":h26x_packet_buffer",
++      ":nack_requester",
++      ":packet_buffer",
++      ":simulcast_test_fixture_impl",
++      ":video_codec_interface",
++      ":video_codecs_test_framework",
++      ":video_coding",
++      ":video_coding_legacy",
++      ":video_coding_utility",
++      ":videocodec_test_impl",
++      ":videocodec_test_stats_impl",
++      ":webrtc_h264",
++      ":webrtc_vp8",
++      ":webrtc_vp8_temporal_layers",
++      ":webrtc_vp9",
++      ":webrtc_vp9_helpers",
++      "..:module_fec_api",
++      "../../api:array_view",
++      "../../api:create_simulcast_test_fixture_api",
++      "../../api:fec_controller_api",
++      "../../api:field_trials_view",
++      "../../api:mock_fec_controller_override",
++      "../../api:mock_video_decoder",
++      "../../api:mock_video_encoder",
++      "../../api:rtp_packet_info",
++      "../../api:scoped_refptr",
++      "../../api:simulcast_test_fixture_api",
++      "../../api:videocodec_test_fixture_api",
++      "../../api/environment:environment_factory",
++      "../../api/task_queue",
++      "../../api/task_queue:default_task_queue_factory",
++      "../../api/test/video:function_video_factory",
++      "../../api/units:data_size",
++      "../../api/units:frequency",
++      "../../api/units:time_delta",
++      "../../api/units:timestamp",
++      "../../api/video:builtin_video_bitrate_allocator_factory",
++      "../../api/video:encoded_frame",
++      "../../api/video:encoded_image",
++      "../../api/video:render_resolution",
++      "../../api/video:video_adaptation",
++      "../../api/video:video_bitrate_allocation",
++      "../../api/video:video_bitrate_allocator",
++      "../../api/video:video_bitrate_allocator_factory",
++      "../../api/video:video_frame",
++      "../../api/video:video_frame_type",
++      "../../api/video:video_rtp_headers",
++      "../../api/video_codecs:video_codecs_api",
++      "../../api/video_codecs:vp8_temporal_layers_factory",
++      "../../common_video",
++      "../../common_video/generic_frame_descriptor",
++      "../../common_video/test:utilities",
++      "../../media:media_constants",
++      "../../media:rtc_internal_video_codecs",
++      "../../media:rtc_media_base",
++      "../../rtc_base:checks",
++      "../../rtc_base:gunit_helpers",
++      "../../rtc_base:histogram_percentile_counter",
++      "../../rtc_base:platform_thread",
++      "../../rtc_base:random",
++      "../../rtc_base:refcount",
++      "../../rtc_base:rtc_base_tests_utils",
++      "../../rtc_base:rtc_event",
++      "../../rtc_base:rtc_numerics",
++      "../../rtc_base:stringutils",
++      "../../rtc_base:task_queue_for_test",
++      "../../rtc_base:timeutils",
++      "../../rtc_base/experiments:encoder_info_settings",
++      "../../rtc_base/synchronization:mutex",
++      "../../rtc_base/system:unused",
++      "../../system_wrappers",
++      "../../system_wrappers:field_trial",
++      "../../system_wrappers:metrics",
++      "../../test:fake_encoded_frame",
++      "../../test:fake_video_codecs",
++      "../../test:field_trial",
++      "../../test:fileutils",
++      "../../test:run_loop",
++      "../../test:scoped_key_value_config",
++      "../../test:test_support",
++      "../../test:video_test_common",
++      "../../test:video_test_support",
++      "../../test/time_controller:time_controller",
++      "../../third_party/libyuv:libyuv",
++      "../rtp_rtcp",
++      "../rtp_rtcp:rtp_rtcp_format",
++      "../rtp_rtcp:rtp_video_header",
++      "codecs/av1:video_coding_codecs_av1_tests",
++      "deprecated:deprecated_frame_buffer",
++      "deprecated:deprecated_jitter_buffer_common",
++      "deprecated:deprecated_packet",
++      "deprecated:deprecated_session_info",
++      "deprecated:deprecated_stream_generator",
++      "svc:scalability_structure_tests",
++      "svc:svc_rate_allocator_tests",
++      "timing:jitter_estimator",
++      "timing:timing_module",
++    ]
++    absl_deps = [
++      "//third_party/abseil-cpp/absl/memory",
++      "//third_party/abseil-cpp/absl/types:optional",
++      "//third_party/abseil-cpp/absl/types:variant",
++    ]
++    if (rtc_build_libvpx) {
++      deps += [ rtc_libvpx_dir ]
++    }
++  }
++}
+diff --git a/modules/video_coding/codecs/h264/win/encoder/h264_encoder_mf_impl.cc b/modules/video_coding/codecs/h264/win/encoder/h264_encoder_mf_impl.cc
+index eb4ab776ca..d9cfb54320 100644
+--- a/modules/video_coding/codecs/h264/win/encoder/h264_encoder_mf_impl.cc
++++ b/modules/video_coding/codecs/h264/win/encoder/h264_encoder_mf_impl.cc
+@@ -467,8 +467,14 @@ int H264EncoderMFImpl::Encode(const VideoFrame& frame,
+         rate_change_requested_ &&
+         (now - last_rate_change_time_rtc_ms) > kMinIntervalBetweenRateChangesMs;
+     if (res_changed || should_change_rate_now) {
+-      int res = ReconfigureSinkWriter(cur_width, cur_height, next_target_bps_,
+-                                      next_frame_rate_);
++      // PHASE22_6R_H264_RATE_RECONFIG
++      // next_* only holds a rate a postponed SetRates asked for. A resolution
++      // change on its own must keep the writer's current rate/fps.
++      UINT32 target_bps = should_change_rate_now ? next_target_bps_ : target_bps_;
++      UINT32 frame_rate = should_change_rate_now ? next_frame_rate_ : frame_rate_;
++
++      int res =
++          ReconfigureSinkWriter(cur_width, cur_height, target_bps, frame_rate);
+       if (FAILED(res)) {
+         return res;
+       }
+diff --git a/system_wrappers/source/denormal_disabler.cc b/system_wrappers/source/denormal_disabler.cc
+index b64b5ec210..75181352e8 100644
+--- a/system_wrappers/source/denormal_disabler.cc
++++ b/system_wrappers/source/denormal_disabler.cc
+@@ -1,111 +1,111 @@
+-/*
+- *  Copyright (c) 2021 The WebRTC project authors. All Rights Reserved.
+- *
+- *  Use of this source code is governed by a BSD-style license
+- *  that can be found in the LICENSE file in the root of the source
+- *  tree. An additional intellectual property rights grant can be found
+- *  in the file PATENTS.  All contributing project authors may
+- *  be found in the AUTHORS file in the root of the source tree.
+- */
+-
+-#include "system_wrappers/include/denormal_disabler.h"
+-
+-#include "rtc_base/checks.h"
+-
+-namespace webrtc {
+-namespace {
+-
+-#if defined(WEBRTC_ARCH_X86_FAMILY) && defined(__clang__)
+-#define WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED
+-#endif
+-
+-#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED) || \
+-    (defined(WEBRTC_ARCH_ARM_FAMILY) && !defined(_M_ARM64))
+-#define WEBRTC_DENORMAL_DISABLER_SUPPORTED
+-#endif
+-
+-constexpr int kUnspecifiedStatusWord = -1;
+-
+-#if defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
+-
+-// Control register bit mask to disable denormals on the hardware.
+-#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
+-// On x86 two bits are used: flush-to-zero (FTZ) and denormals-are-zero (DAZ).
+-constexpr int kDenormalBitMask = 0x8040;
+-#elif defined(WEBRTC_ARCH_ARM_FAMILY)
+-// On ARM one bit is used: flush-to-zero (FTZ).
+-constexpr int kDenormalBitMask = 1 << 24;
+-#endif
+-
+-// Reads the relevant CPU control register and returns its value for supported
+-// architectures and compilers. Otherwise returns `kUnspecifiedStatusWord`.
+-int ReadStatusWord() {
+-  int result = kUnspecifiedStatusWord;
+-#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
+-  asm volatile("stmxcsr %0" : "=m"(result));
+-#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_32_BITS)
+-  asm volatile("vmrs %[result], FPSCR" : [result] "=r"(result));
+-#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_64_BITS)
+-  asm volatile("mrs %x[result], FPCR" : [result] "=r"(result));
+-#endif
+-  return result;
+-}
+-
+-// Writes `status_word` in the relevant CPU control register if the architecture
+-// and the compiler are supported.
+-void SetStatusWord(int status_word) {
+-#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
+-  asm volatile("ldmxcsr %0" : : "m"(status_word));
+-#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_32_BITS)
+-  asm volatile("vmsr FPSCR, %[src]" : : [src] "r"(status_word));
+-#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_64_BITS)
+-  asm volatile("msr FPCR, %x[src]" : : [src] "r"(status_word));
+-#endif
+-}
+-
+-// Returns true if the status word indicates that denormals are enabled.
+-constexpr bool DenormalsEnabled(int status_word) {
+-  return (status_word & kDenormalBitMask) != kDenormalBitMask;
+-}
+-
+-#endif  // defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
+-
+-}  // namespace
+-
+-#if defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
+-DenormalDisabler::DenormalDisabler() : DenormalDisabler(/*enabled=*/true) {}
+-
+-DenormalDisabler::DenormalDisabler(bool enabled)
+-    : status_word_(enabled ? ReadStatusWord() : kUnspecifiedStatusWord),
+-      disabling_activated_(enabled && DenormalsEnabled(status_word_)) {
+-  if (disabling_activated_) {
+-    RTC_DCHECK_NE(status_word_, kUnspecifiedStatusWord);
+-    SetStatusWord(status_word_ | kDenormalBitMask);
+-    RTC_DCHECK(!DenormalsEnabled(ReadStatusWord()));
+-  }
+-}
+-
+-bool DenormalDisabler::IsSupported() {
+-  return true;
+-}
+-
+-DenormalDisabler::~DenormalDisabler() {
+-  if (disabling_activated_) {
+-    RTC_DCHECK_NE(status_word_, kUnspecifiedStatusWord);
+-    SetStatusWord(status_word_);
+-  }
+-}
+-#else
+-DenormalDisabler::DenormalDisabler() : DenormalDisabler(/*enabled=*/false) {}
+-
+-DenormalDisabler::DenormalDisabler(bool enabled)
+-    : status_word_(kUnspecifiedStatusWord), disabling_activated_(false) {}
+-
+-bool DenormalDisabler::IsSupported() {
+-  return false;
+-}
+-
+-DenormalDisabler::~DenormalDisabler() = default;
+-#endif
+-
+-}  // namespace webrtc
++/*
++ *  Copyright (c) 2021 The WebRTC project authors. All Rights Reserved.
++ *
++ *  Use of this source code is governed by a BSD-style license
++ *  that can be found in the LICENSE file in the root of the source
++ *  tree. An additional intellectual property rights grant can be found
++ *  in the file PATENTS.  All contributing project authors may
++ *  be found in the AUTHORS file in the root of the source tree.
++ */
++
++#include "system_wrappers/include/denormal_disabler.h"
++
++#include "rtc_base/checks.h"
++
++namespace webrtc {
++namespace {
++
++#if defined(WEBRTC_ARCH_X86_FAMILY) && defined(__clang__)
++#define WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED
++#endif
++
++#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED) || \
++    ((defined(WEBRTC_ARCH_ARM_FAMILY) && defined(__clang__)) && !defined(_M_ARM64))
++#define WEBRTC_DENORMAL_DISABLER_SUPPORTED
++#endif
++
++constexpr int kUnspecifiedStatusWord = -1;
++
++#if defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
++
++// Control register bit mask to disable denormals on the hardware.
++#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
++// On x86 two bits are used: flush-to-zero (FTZ) and denormals-are-zero (DAZ).
++constexpr int kDenormalBitMask = 0x8040;
++#elif defined(WEBRTC_ARCH_ARM_FAMILY)
++// On ARM one bit is used: flush-to-zero (FTZ).
++constexpr int kDenormalBitMask = 1 << 24;
++#endif
++
++// Reads the relevant CPU control register and returns its value for supported
++// architectures and compilers. Otherwise returns `kUnspecifiedStatusWord`.
++int ReadStatusWord() {
++  int result = kUnspecifiedStatusWord;
++#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
++  asm volatile("stmxcsr %0" : "=m"(result));
++#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_32_BITS)
++  asm volatile("vmrs %[result], FPSCR" : [result] "=r"(result));
++#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_64_BITS)
++  asm volatile("mrs %x[result], FPCR" : [result] "=r"(result));
++#endif
++  return result;
++}
++
++// Writes `status_word` in the relevant CPU control register if the architecture
++// and the compiler are supported.
++void SetStatusWord(int status_word) {
++#if defined(WEBRTC_DENORMAL_DISABLER_X86_SUPPORTED)
++  asm volatile("ldmxcsr %0" : : "m"(status_word));
++#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_32_BITS)
++  asm volatile("vmsr FPSCR, %[src]" : : [src] "r"(status_word));
++#elif defined(WEBRTC_ARCH_ARM_FAMILY) && defined(WEBRTC_ARCH_64_BITS)
++  asm volatile("msr FPCR, %x[src]" : : [src] "r"(status_word));
++#endif
++}
++
++// Returns true if the status word indicates that denormals are enabled.
++constexpr bool DenormalsEnabled(int status_word) {
++  return (status_word & kDenormalBitMask) != kDenormalBitMask;
++}
++
++#endif  // defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
++
++}  // namespace
++
++#if defined(WEBRTC_DENORMAL_DISABLER_SUPPORTED)
++DenormalDisabler::DenormalDisabler() : DenormalDisabler(/*enabled=*/true) {}
++
++DenormalDisabler::DenormalDisabler(bool enabled)
++    : status_word_(enabled ? ReadStatusWord() : kUnspecifiedStatusWord),
++      disabling_activated_(enabled && DenormalsEnabled(status_word_)) {
++  if (disabling_activated_) {
++    RTC_DCHECK_NE(status_word_, kUnspecifiedStatusWord);
++    SetStatusWord(status_word_ | kDenormalBitMask);
++    RTC_DCHECK(!DenormalsEnabled(ReadStatusWord()));
++  }
++}
++
++bool DenormalDisabler::IsSupported() {
++  return true;
++}
++
++DenormalDisabler::~DenormalDisabler() {
++  if (disabling_activated_) {
++    RTC_DCHECK_NE(status_word_, kUnspecifiedStatusWord);
++    SetStatusWord(status_word_);
++  }
++}
++#else
++DenormalDisabler::DenormalDisabler() : DenormalDisabler(/*enabled=*/false) {}
++
++DenormalDisabler::DenormalDisabler(bool enabled)
++    : status_word_(kUnspecifiedStatusWord), disabling_activated_(false) {}
++
++bool DenormalDisabler::IsSupported() {
++  return false;
++}
++
++DenormalDisabler::~DenormalDisabler() = default;
++#endif
++
++}  // namespace webrtc

@@ -285,5 +285,28 @@
             ScrollingHost="{x:Bind ScrollingHost}"
             VerticalAlignment="Top"
             Grid.Row="1"/>
+
+        <StackPanel x:Name="InstantViewUnavailable"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MaxWidth="340"
+                    Margin="24,16">
+            <FontIcon Glyph="&#xE783;"
+                      FontSize="32"
+                      HorizontalAlignment="Center"
+                      Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"/>
+            <TextBlock Text="{CustomResource InstantViewUnavailable}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Margin="0,12,0,16"
+                       Style="{StaticResource BodyTextBlockStyle}"/>
+            <Button Content="{CustomResource OpenInExternalApp}"
+                    Command="{x:Bind ViewModel.BrowserCommand}"
+                    HorizontalAlignment="Center"
+                    MinWidth="160"
+                    MinHeight="48"
+                    AutomationProperties.Name="{CustomResource OpenInExternalApp}"/>
+        </StackPanel>
     </Grid>
 </local:HostedPage>

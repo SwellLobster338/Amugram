@@ -2,12 +2,15 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Input;
+using System;
 
 namespace Amugram.Controls
 {
     public class PlaybackSlider : RangeBase
     {
         private Grid LayoutRoot;
+
+        public event EventHandler SeekCompleted;
 
         public PlaybackSlider()
         {
@@ -17,9 +20,10 @@ namespace Amugram.Controls
         protected override void OnApplyTemplate()
         {
             LayoutRoot = GetTemplateChild("LayoutRoot") as Grid;
-
-            LayoutRoot.ColumnDefinitions[0].Width = new GridLength(Value, GridUnitType.Star);
-            LayoutRoot.ColumnDefinitions[1].Width = new GridLength(Maximum - Value, GridUnitType.Star);
+            if (LayoutRoot != null)
+            {
+                UpdateLayoutRoot();
+            }
 
             base.OnApplyTemplate();
         }
@@ -30,8 +34,7 @@ namespace Amugram.Controls
 
             if (LayoutRoot != null)
             {
-                LayoutRoot.ColumnDefinitions[0].Width = new GridLength(newValue, GridUnitType.Star);
-                LayoutRoot.ColumnDefinitions[1].Width = new GridLength(Maximum - newValue, GridUnitType.Star);
+                UpdateLayoutRoot();
             }
         }
 
@@ -41,9 +44,21 @@ namespace Amugram.Controls
 
             if (LayoutRoot != null)
             {
-                LayoutRoot.ColumnDefinitions[0].Width = new GridLength(Value, GridUnitType.Star);
-                LayoutRoot.ColumnDefinitions[1].Width = new GridLength(newMaximum - Value, GridUnitType.Star);
+                UpdateLayoutRoot();
             }
+        }
+
+        private void UpdateLayoutRoot()
+        {
+            if (LayoutRoot == null || LayoutRoot.ColumnDefinitions.Count < 2)
+            {
+                return;
+            }
+
+            var maximum = Math.Max(0, Maximum);
+            var value = Math.Max(0, Math.Min(maximum, Value));
+            LayoutRoot.ColumnDefinitions[0].Width = new GridLength(value, GridUnitType.Star);
+            LayoutRoot.ColumnDefinitions[1].Width = new GridLength(Math.Max(0.001, maximum - value), GridUnitType.Star);
         }
 
         private bool _pressed;
@@ -61,12 +76,18 @@ namespace Amugram.Controls
 
         protected override void OnPointerPressed(PointerRoutedEventArgs e)
         {
+            if (ActualWidth <= 0 || Maximum <= Minimum)
+            {
+                base.OnPointerPressed(e);
+                return;
+            }
+
             _pressed = true;
             VisualStateManager.GoToState(this, "PointerOver", true);
             CapturePointer(e.Pointer);
 
             var point = e.GetCurrentPoint(this);
-            Value = point.Position.X / ActualWidth * Maximum;
+            Value = Minimum + Math.Max(0, Math.Min(1, point.Position.X / ActualWidth)) * (Maximum - Minimum);
 
             base.OnPointerPressed(e);
         }
@@ -76,7 +97,10 @@ namespace Amugram.Controls
             if (_pressed)
             {
                 var point = e.GetCurrentPoint(this);
-                Value = point.Position.X / ActualWidth * Maximum;
+                if (ActualWidth > 0 && Maximum > Minimum)
+                {
+                    Value = Minimum + Math.Max(0, Math.Min(1, point.Position.X / ActualWidth)) * (Maximum - Minimum);
+                }
             }
 
             VisualStateManager.GoToState(this, "PointerOver", true);
@@ -118,11 +142,16 @@ namespace Amugram.Controls
 
         protected override void OnPointerReleased(PointerRoutedEventArgs e)
         {
+            var commit = _pressed;
             _pressed = false;
             ReleasePointerCapture(e.Pointer);
             UpdateVisualState(e);
 
             base.OnPointerReleased(e);
+            if (commit)
+            {
+                SeekCompleted?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         private void UpdateVisualState(PointerRoutedEventArgs e)

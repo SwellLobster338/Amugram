@@ -408,16 +408,20 @@ namespace Amugram.Views.Host
                 + ":state=" + session?.ProtoService?.GetAuthorizationState()?.GetType().Name);
             _lifetime.ActiveItem = session;
 
-            if (_navigationService != null)
+            var targetNavigationService = WindowContext.GetForCurrentView().NavigationServices.GetByFrameId($"{session.Id}");
+            if (_navigationService != null && !ReferenceEquals(_navigationService, targetNavigationService))
             {
-                (_navigationService as TLRootNavigationService)?.CancelDeferredStartupReadyNavigation();
-                Destroy(_navigationService);
+                // Keep each account's navigation and detail frames alive while it
+                // is inactive. Destroying the old service here discarded its back
+                // stack and forced every return to rebuild the page tree.
+                DetachNavigationService(_navigationService);
             }
 
             Navigation.IsPaneOpen = false;
             Navigation.SetTopPadding(new Thickness());
 
             var service = WindowContext.GetForCurrentView().NavigationServices.GetByFrameId($"{session.Id}") as NavigationService;
+            var reusingExistingRootContent = service?.Frame?.Content is IRootContentPage;
             StartupDiagnostics.Stage("Root.switch.service.lookup:session=" + session.Id + ":found=" + (service != null));
             if (service == null)
             {
@@ -455,6 +459,20 @@ namespace Amugram.Views.Host
             _navigationService = service;
             Navigation.Content = service.Frame;
             StartupDiagnostics.Stage("Root.switch.frame.assigned:session=" + session.Id + ":content=" + service.Frame.Content?.GetType().Name);
+            // Reusing an already-created session frame does not raise Frame.Navigated.
+            // The previous account's root identity subscription was detached when its
+            // frame stopped being active, so explicitly rebind the reused root page and refresh
+            // the self identity from this session's ProtoService.
+            if (reusingExistingRootContent)
+            {
+                StartupDiagnostics.Stage("Root.switch.rebindReusedRoot:session=" + session.Id
+                    + ":content=" + service.Frame.Content?.GetType().Name);
+                InitializeNavigation(service.Frame);
+                if (service.Frame.Content is MainPage switchedMainPage)
+                {
+                    switchedMainPage.OnAuthorizationReady();
+                }
+            }
             StartAuthorizationWatchdog();
 
         }
@@ -555,6 +573,23 @@ namespace Amugram.Views.Host
 
             WindowContext.GetForCurrentView().NavigationServices.Remove(master);
             WindowContext.GetForCurrentView().NavigationServices.Remove(detail);
+        }
+
+        private void DetachNavigationService(NavigationService master)
+        {
+            if (master == null) return;
+            (master as TLRootNavigationService)?.CancelDeferredStartupReadyNavigation();
+            if (master.Frame.Content is IRootContentPage content)
+            {
+                content.Root = null;
+            }
+            master.Frame.Navigating -= OnNavigating;
+            master.Frame.Navigated -= OnNavigated;
+            if (ReferenceEquals(_navigationService, master))
+            {
+                _navigationService = null;
+                BindAccountIdentity(null);
+            }
         }
 
         private void OnNavigating(object sender, NavigatingCancelEventArgs e)
@@ -780,8 +815,11 @@ namespace Amugram.Views.Host
                 else if (destination != RootDestination.Separator && !(args.ItemContainer is Controls.NavigationViewItem))
                 {
                     args.ItemContainer = new Controls.NavigationViewItem();
+                    args.ItemContainer.Style = (Style)Resources["RootNavigationItemStyle"];
                     args.ItemContainer.ContextRequested += OnContextRequested;
                 }
+                if (destination != RootDestination.Separator)
+                    args.ItemContainer.Tag = destination;
             }
 
             args.IsContainerPrepared = true;
@@ -930,35 +968,32 @@ namespace Amugram.Views.Host
             Automation.SetToolTip(Accounts, SettingsService.Current.IsAccountsSelectorExpanded ? Strings.Resources.AccDescrHideAccounts : Strings.Resources.AccDescrShowAccounts);
         }
 
+        private void OnDestinationButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.Tag is RootDestination destination)
+                NavigateFromDrawer(destination);
+        }
+
+        private void NavigateFromDrawer(RootDestination destination)
+        {
+            if (destination == RootDestination.Separator) return;
+            Navigation.IsPaneOpen = false;
+            if (destination == RootDestination.AddAccount)
+                Switch(_lifetime.Create());
+            else if (_navigationService?.Frame?.Content is IRootContentPage content)
+                content.NavigationView_ItemClick(destination);
+            var scroll = NavigationViewList.GetScrollViewer();
+            scroll?.ChangeView(null, 0, null, true);
+        }
+
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (e.ClickedItem is ISessionService session)
+            // Destination containers handle taps directly, including when a
+            // custom container causes ClickedItem to differ from the data item.
+            if (e.ClickedItem is ISessionService session && !session.IsActive)
             {
-                if (session.IsActive)
-                {
-                    return;
-                }
-
                 Switch(session);
-            }
-            else if (e.ClickedItem is RootDestination destination)
-            {
-                if (destination == RootDestination.AddAccount)
-                {
-                    Switch(_lifetime.Create());
-                }
-                else if (_navigationService?.Frame?.Content is IRootContentPage content)
-                {
-                    content.NavigationView_ItemClick(destination);
-                }
-            }
-
-            Navigation.IsPaneOpen = false;
-
-            var scroll = NavigationViewList.GetScrollViewer();
-            if (scroll != null)
-            {
-                scroll.ChangeView(null, 0, null, true);
+                Navigation.IsPaneOpen = false;
             }
         }
 

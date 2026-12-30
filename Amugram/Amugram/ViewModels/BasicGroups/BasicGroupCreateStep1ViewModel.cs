@@ -76,10 +76,13 @@ namespace Amugram.ViewModels.BasicGroups
 
             try
             {
-                var chats = await SharePopup.PickChatsAsync(Strings.Resources.SelectContacts, Items.Select(x => x.Id).ToArray());
+                var chats = await SharePopup.PickChatsAsync(
+                    Strings.Resources.SelectContacts,
+                    GetParticipantChats().Select(x => x.Id).ToArray(),
+                    SearchChatsType.GroupParticipants);
                 if (chats != null && CanAdd())
                 {
-                    Items.ReplaceWith(chats);
+                    Items.ReplaceWith(chats.Where(IsValidParticipantChat));
                 }
             }
             catch (Exception ex)
@@ -102,7 +105,7 @@ namespace Amugram.ViewModels.BasicGroups
         {
             return !string.IsNullOrWhiteSpace(Title)
                 && Items != null
-                && Items.Count > 0
+                && GetParticipantChats().Any()
                 && !_isPreparingPhoto
                 && !_isCreating
                 && !_didCreate;
@@ -129,7 +132,16 @@ namespace Amugram.ViewModels.BasicGroups
 
             var maxSize = CacheService.Options.BasicGroupSizeMax;
 
-            var peers = Items.Select(x => x.Type).OfType<ChatTypePrivate>().Select(x => x.UserId).ToArray();
+            // Revalidate at the final model boundary: the picker can return cached
+            // service/deleted/self peers and the collection can outlive a refresh.
+            var peers = GetParticipantChats()
+                .Select(x => ((ChatTypePrivate)x.Type).UserId)
+                .Distinct()
+                .ToArray();
+            if (peers.Length == 0)
+            {
+                return;
+            }
             if (peers.Length > maxSize)
             {
                 return;
@@ -198,6 +210,25 @@ namespace Amugram.ViewModels.BasicGroups
                 _isCreating = false;
                 RaiseCommandStates();
             }
+        }
+
+        private System.Collections.Generic.IEnumerable<Chat> GetParticipantChats()
+        {
+            return (Items ?? new MvxObservableCollection<Chat>())
+                .Where(IsValidParticipantChat);
+        }
+
+        private bool IsValidParticipantChat(Chat chat)
+        {
+            if (!(chat?.Type is ChatTypePrivate privateChat)
+                || privateChat.UserId == CacheService.Options.MyId
+                || privateChat.UserId == 777000)
+            {
+                return false;
+            }
+
+            var user = CacheService.GetUser(privateChat.UserId);
+            return user?.Type is UserTypeRegular && !user.IsSupport;
         }
 
         public RelayCommand<StorageMedia> EditPhotoCommand { get; }

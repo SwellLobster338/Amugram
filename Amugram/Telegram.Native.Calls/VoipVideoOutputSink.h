@@ -14,7 +14,7 @@ namespace winrt::Telegram::Native::Calls::implementation
 {
     struct VoipVideoOutputSink : VoipVideoOutputSinkT<VoipVideoOutputSink>
     {
-#if defined(_M_ARM)
+#if defined(_M_ARM) || defined(_M_X64)
         VoipVideoOutputSink(Compositor const& compositor, SpriteVisual const& visual, bool mirrored, bool uniformToFill);
 #else
         VoipVideoOutputSink(CompositionGraphicsDevice const& device, SpriteVisual const& visual, bool mirrored, bool uniformToFill);

@@ -1,0 +1,1736 @@
+{
+  "Найти человека в своих чатах": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Выбрано: ": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Найти": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Личные чаты не найдены.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Поиск": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Получатели": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Применить выбор": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessRecipientsPopup.cs"
+  ],
+  "Быстрые ответы": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Ссылки для чатов": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Подключённый бот": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Инструменты Business": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Приветственный экран — заголовок": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Приветственный экран — текст": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Стикер не выбран": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Стикер выбран": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выбрать стикер приветствия": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Без стикера": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить приветственный экран": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранено.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Приветственный экран": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Адрес": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Широта (пусто = без точки на карте)": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Долгота": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выбрать точку на карте": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить адрес": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Расположение": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Часовой пояс": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Часы работы: день 1–7 (Пн–Вс), время. Пример: 1 09:00-18:00. Пусто = удалить.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить часы работы": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Часы работы": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Команда приветствия": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Получатели приветствия": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Дней неактивности: 7, 14, 21 или 28": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить приветствие": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Проверьте количество дней.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Приветственные сообщения": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Команда ответа об отсутствии": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Получатели ответа об отсутствии": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Всегда": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Вне часов работы": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить текущее расписание": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Только когда я офлайн": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Сохранить ответ об отсутствии": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Ответы об отсутствии": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Для функций Business нужны соответствующие права аккаунта.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выключено": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Текущая команда": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Существующие чаты": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Новые чаты": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Контакты": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Не контакты": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выбрать всех, кроме указанных категорий": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Отдельных чатов: ": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "; исключений: ": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выбрать отдельные чаты": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выбрать исключения": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  " — исключения": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Укажите широту −90…90 и долготу −180…180.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Формат: 1 09:00 - 1 18:00 (1 = понедельник). Можно указать другой день окончания.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Неверный день окончания.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Неверная длительность интервала.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Интервалы не должны пересекаться.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Интервалы не должны пересекаться через границу недели.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Ссылки Business": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Название ссылки": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Текст сообщения": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Новая ссылка": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Создать ссылку": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Создано.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  " открытий\\n": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Скопировать ссылку": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Скопировано.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Ссылка": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Бот Business": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Подключён: ": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Отключить бота": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Бот отключён.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Имя бота (@username)": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Разрешить новому боту читать сообщения и отвечать в моих личных чатах": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Подключить нового бота": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Выберите разрешение для бота.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Укажите Telegram-бота.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Бот подключён.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Доступ бота": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessSettingsPopup.cs"
+  ],
+  "Стикер приветствия": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs"
+  ],
+  "Поиск по эмодзи": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs"
+  ],
+  "Найти стикеры": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs"
+  ],
+  "Убрать стикер": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs"
+  ],
+  "Стикер": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs",
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Стикеры не найдены. Попробуйте другой эмодзи.": [
+    "Amugram\\Amugram\\Views\\Popups\\BusinessStickerPopup.cs"
+  ],
+  "Сообщения каналу": [
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Принимать сообщения подписчиков": [
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs"
+  ],
+  "Стоимость сообщения в Stars (0 = бесплатно)": [
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs"
+  ],
+  "Сохранить": [
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs"
+  ],
+  "Введите неотрицательное количество Stars.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChannelDirectMessagesPopup.cs"
+  ],
+  "Перевод чата": [
+    "Amugram\\Amugram\\Views\\Popups\\ChatTranslationPopup.cs"
+  ],
+  "Включить перевод входящих сообщений": [
+    "Amugram\\Amugram\\Views\\Popups\\ChatTranslationPopup.cs"
+  ],
+  "Для автоматического перевода нужен Premium или перевод, включённый администраторами группы.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChatTranslationPopup.cs"
+  ],
+  "Показать оригиналы / выключить перевод": [
+    "Amugram\\Amugram\\Views\\Popups\\ChatTranslationPopup.cs"
+  ],
+  "Добавить задачи": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistAddPopup.cs"
+  ],
+  "Новые задачи (каждая с новой строки)": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistAddPopup.cs"
+  ],
+  "Добавить": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistAddPopup.cs"
+  ],
+  "Проверьте количество и длину задач.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistAddPopup.cs"
+  ],
+  "Задачи добавлены.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistAddPopup.cs"
+  ],
+  "Название": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Каждая задача с новой строки": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Другие могут отмечать задачи": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Другие могут добавлять задачи": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Форматирование Markdown (**жирный**, __курсив__, ||спойлер||)": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Новый чек-лист": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Изменить чек-лист": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Чек-лист": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs",
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Удалить эту задачу": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Задача": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Новые задачи": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Задачи": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Каждая задача — с новой строки.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Участники": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Введите название и задачи. Лимит задач: ": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "; длина задачи: ": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Сохранение…": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Не удалось сохранить: ": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Не удалось сохранить чек-лист.": [
+    "Amugram\\Amugram\\Views\\Popups\\ChecklistPopup.cs"
+  ],
+  "Опубликовать историю": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Фото или видео не выбрано": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Выбрать фото / видео": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Предпросмотр": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Рисовать пальцем на фото": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Жёлтый": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Белый": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Красный": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Синий": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Чёрный": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Толщина кисти": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Отменить последний штрих": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Текст поверх фото": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Рисунок и текст": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Добавить музыку из файла": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Убрать музыку": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Начало видео, секунд": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Длительность видео (1–60 секунд; пусто = до 60 секунд)": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Выключить исходный звук видео": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Музыка и видео": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Подпись": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Мои контакты": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Все": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Близкие друзья": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Кто увидит историю (24 часа)": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Оставить в профиле": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Интерактивная ссылка (необязательно)": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Добавить реакцию ❤️": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Публикация": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "История доступна 24 часа. Перед публикацией проверьте, кто сможет её увидеть.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Опубликовать": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Сначала выберите фото или видео.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "История отправлена на публикацию.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Рисование и текст поверх фото; для видео доступны музыка и обрезка.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Видео выбрано. Превью недоступно.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Снимите фото или видео\\nили выберите из галереи": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Камера": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Добавить подпись…": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Галерея": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Укажите ссылку http/https.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Дождитесь загрузки превью.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Неверное начало видео.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Неверная длительность видео.": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Подготовка видео…": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "Не удалось подготовить видео: ": [
+    "Amugram\\Amugram\\Views\\Popups\\CreateStoryPopup.cs"
+  ],
+  "По цене": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Новые предложения": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "По номеру": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Рынок подарков": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Выберите коллекцию. Просмотр каталога бесплатный.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подарок": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileGiftsGrid.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs",
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Рынок": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Аукцион": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Нет предложений за Stars.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Скрыть имя отправителя": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Модель: ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nСимвол: ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "\\nФон: ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "\\nЦена: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "О подарке": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Отправка": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Купить за Stars": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подарок больше не продаётся за Stars.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nПолучатель: ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nСтоимость: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Купить подарок?": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Цена изменилась. Проверьте новую стоимость перед повторной покупкой.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Покупка не подтверждена.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подарок куплен.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Аукцион подарка": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Обновить состояние": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Ставка в Stars": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Ваша ставка": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подтвердить ставку": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Проверьте минимальную ставку и состояние аукциона.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Получатель существующей ставки": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Ставка: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nПолучатель существующей ставки сохранится.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подтвердить ставку?": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Раунд ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nМинимальная ставка: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nОсталось подарков: ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nВаша ставка: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "\\nСледующая ставка от ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Аукцион завершён.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Крафт подарка": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Выбранные подарки будут безвозвратно потеряны. Крафт может не дать новый подарок. Просмотр списка ничего не расходует.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Показать подходящие подарки": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Крафт": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Выберите подарки": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подтвердить крафт": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Выберите от 1 до 4 подходящих подарков.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Один из подарков больше не подходит для крафта.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Первый подарок не должен быть выведен в блокчейн.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Безвозвратно использовать:\\n": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подтвердить крафт?": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Крафт пока недоступен. Попробуйте позже.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подарок больше не подходит для крафта.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Неожиданный ответ сервера.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Новый подарок создан. Обновите профиль.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Крафт не удался. Подарки использованы.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  " · шанс ": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Подходящих подарков нет.": [
+    "Amugram\\Amugram\\Views\\Popups\\GiftMarketPopup.cs"
+  ],
+  "Не удалось открыть страницу.": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernFeaturePopup.cs"
+  ],
+  "Загрузка…": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernFeaturePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernFeaturePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileMediaGrid.cs"
+  ],
+  "Ошибка: ": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernFeaturePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileMediaGrid.cs",
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Поиск по загруженному списку": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Истории": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Подарки": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileGiftsGrid.cs"
+  ],
+  "Опубликованные в профиле истории": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Мои истории и архив": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Создать быстрый ответ": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Загрузить ещё / обновить": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Действия": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Список": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Все подарки загружены.": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Все элементы загружены.": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "новая · ": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Участник": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  " · непрочитано ": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  " сообщений": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Подарок · ": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs",
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  " · в профиле": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Нет элементов в загруженном списке.": [
+    "Amugram\\Amugram\\Views\\Popups\\ModernListsPopup.cs"
+  ],
+  "Открыть архив": [
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs",
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs"
+  ],
+  "Истории профиля": [
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "История · ": [
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs"
+  ],
+  "с": [
+    "Amugram\\Amugram\\Views\\Popups\\ProfileStoriesGrid.cs"
+  ],
+  "Быстрый ответ": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Имя команды без /": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Текст нового сообщения": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Команда и сообщение": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Создать": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs",
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Добавить сообщение": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Введите команду и текст.": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Сообщения команды": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Переименовать команду": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Отправить быстрый ответ в текущий чат": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "В платный чат отправьте текст обычным сообщением с подтверждением Stars. Этот способ отправки быстрых ответов не поддерживает оплату.": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Отправлено.": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Удалить команду": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Удалить /": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  " и все её сообщения": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Подтвердить удаление": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Подтверждение удаления": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Управление командой": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Медиа": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "Сохранить сообщение": [
+    "Amugram\\Amugram\\Views\\Popups\\QuickReplyEditorPopup.cs"
+  ],
+  "\\nМодель: ": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Цена перепродажи в Stars (0 = снять с продажи)": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Сохранить цену продажи": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Укажите неотрицательную цену.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Перепродажа пока недоступна.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Снять подарок с продажи?": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Выставить подарок за ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Перепродажа": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Цена сохранена.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Крафт из подарков": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Коллекционный подарок": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs",
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Показывать в профиле": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Сохранить видимость": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Видимость": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Узнать стоимость улучшения": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Стоимость улучшения недоступна.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Улучшить за ": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Подтвердить улучшение": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Подарок улучшен. Обновите список подарков.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Подтверждение улучшения": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Улучшение": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Получатель (@username)": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Передать подарок за ": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Подтвердить передачу": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Получатель не найден.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Подарок передан.": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Передать подарок": [
+    "Amugram\\Amugram\\Views\\Popups\\ReceivedGiftPopup.cs"
+  ],
+  "Скрыть под спойлером": [
+    "Amugram\\Amugram\\Views\\Popups\\SendFilesPopup.xaml.cs"
+  ],
+  "Спойлер включён": [
+    "Amugram\\Amugram\\Views\\Popups\\SendFilesPopup.xaml.cs"
+  ],
+  "Баланс Stars: …": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Подарить Premium": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Отправить подарок": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Получатель": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Выберите подарок": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Лимитированные": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Мои": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Рынок и аукционы": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  " мес. Premium": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  " мес.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Баланс Stars недоступен": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Баланс: ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Передать": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Передать · ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "К подаркам": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Сообщение": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Скрыть моё имя": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Передать · ": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Отправить · ": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Проверка стоимости…": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Этот подарок уже недоступен.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Цена изменилась. Выберите подарок заново.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Стоимость Premium изменилась.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Условия передачи изменились.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Стоимость подарка недоступна.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Получатель: ": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs",
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "Отправить подарок?": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Отправка…": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Подарок отправлен.": [
+    "Amugram\\Amugram\\Views\\Popups\\SendGiftPopup.cs"
+  ],
+  "Расшифровка": [
+    "Amugram\\Amugram\\Views\\Popups\\SpeechRecognitionPopup.cs"
+  ],
+  "Обновить / повторить": [
+    "Amugram\\Amugram\\Views\\Popups\\SpeechRecognitionPopup.cs"
+  ],
+  "Распознавание…": [
+    "Amugram\\Amugram\\Views\\Popups\\SpeechRecognitionPopup.cs"
+  ],
+  "Обработка продолжается. Нажмите «Обновить» позже.": [
+    "Amugram\\Amugram\\Views\\Popups\\SpeechRecognitionPopup.cs"
+  ],
+  "Покупка за Stars": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Для этого платежа требуется другой способ оплаты.": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "\\nСтоимость: ": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Подтверждаю списание ": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Оплатить": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Оплачено. Закройте окно, чтобы обновить медиа.": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Платёж не завершён.": [
+    "Amugram\\Amugram\\Views\\Popups\\StarsPaymentPopup.cs"
+  ],
+  "Моя история": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Сохранить подпись": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Сохранить текущий список": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Сохранить аудиторию": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Аудитория": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Удалить эту историю": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Удаление": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryManagementPopup.cs"
+  ],
+  "Просмотрщик историй недоступен.": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryPreviewWindow.cs"
+  ],
+  "Переключить профиль / архив": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Загрузить ещё": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Открыть · ": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Изменить / удалить": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Убрать из профиля": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Добавить в профиль": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Архив": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Профиль": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  " · все истории загружены": [
+    "Amugram\\Amugram\\Views\\Popups\\StoryProfilePopup.cs"
+  ],
+  "Поиск по загруженной истории": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Сообщение или подпись": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Фото или видео": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Файл": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs",
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Убрать вложение": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Отправить": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Отправить сообщение за ★ ": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Не удалось подготовить вложение.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Ошибка отправки.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Сервер не подтвердил отправку.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Искать": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Обновить": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Все сообщения загружены.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  " · ошибка: ": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  " · отправляется": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Фото\\n": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Видео\\n": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Файл\\n": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Нет сообщений в загруженной истории.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Сохранение этого файла запрещено владельцем.": [
+    "Amugram\\Amugram\\Views\\Popups\\TopicHistoryPopup.cs"
+  ],
+  "Перевести": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs",
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Язык перевода": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs"
+  ],
+  "Перевод": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs"
+  ],
+  "Неожиданный ответ TDLib": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs"
+  ],
+  "Слишком много запросов. Попробуйте позже.": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs"
+  ],
+  "Не удалось перевести сообщение. Попробуйте ещё раз.": [
+    "Amugram\\Amugram\\Views\\Popups\\TranslateMessagePopup.cs"
+  ],
+  "Доступ к микрофону": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Для звонков Amugram нужен доступ к микрофону. Включите его в Параметры > Конфиденциальность > Микрофон.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Открыть параметры": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не сейчас": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "перед": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "фронт": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "зад": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "основ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Доступ к камере": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Для видео в голосовом чате Amugram нужен доступ к камере.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось изменить микрофон: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Ошибка микрофона голосового чата: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось получить доступ к камере.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось включить камеру: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Камера открылась, но WebRTC не получил ни одного кадра. ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Это уже точный сбой W10M capture path, а не Telegram/TDLib.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Ошибка камеры голосового чата: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Камера выключена локально, но Telegram вернул ошибку: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось открыть вторую камеру. Возвращена предыдущая.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось переключить камеру. Видео выключено, голосовой чат продолжает работать.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Камера остановилась до первого кадра. ARM32 использует прямой W10M capture ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "без DeviceInfo capability probe; аудио голосового чата продолжает работать.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Голосовой чат уже недоступен.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось получить доступ к микрофону.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось открыть голосовой чат: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось получить данные голосового чата.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Подключено": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Подключение…": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Трансляции и RTMP пока не поддерживаются на Windows 10 Mobile.": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось войти в голосовой чат: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Ошибка голосового чата: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Не удалось запустить голосовой чат: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Голосовой чат": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Участников: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Участники подключаются": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Микрофон": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Выключен": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Включен": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Скрыть": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Выйти": [
+    "Amugram\\Amugram\\Services\\CallsService.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Не удалось обновить видеоподключение: ": [
+    "Amugram\\Amugram\\Services\\CallsService.cs"
+  ],
+  "Выключить видео": [
+    "Amugram\\Amugram\\Views\\VoIPPage.xaml.cs"
+  ],
+  "Видео": [
+    "Amugram\\Amugram\\Views\\VoIPPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "сегодня, ": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "вчера, ": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Аккаунт изменился. Откройте профиль заново.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "История": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Не удалось получить историю от TDLib.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Этот тип истории пока не поддерживается.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Не удалось загрузить медиа истории.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Не удалось открыть историю: ": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Показывать истории на главной": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  " · микрофон выключен": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  " · микрофон включен": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Вы": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "говорит": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "микрофон выключен": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "вы в голосовом чате": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "слушает": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  " участник": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  " участников": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "голосовой чат пуст": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  " · нажмите «Войти»": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Вкл. микр.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Выкл. микр.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Войти": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Выкл. кам.": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Говорит: ": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Сейчас никто не говорит": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Войдите в голосовой чат, чтобы увидеть участников": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Сейчас в голосовом чате никого нет": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs"
+  ],
+  "Загрузка участников…": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Подключение": [
+    "Amugram\\Amugram\\Views\\MainPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Перевести чат": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Ошибка отправки": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Причина не указана сервером.": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Прочитано / реакции": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Подключение запущено": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Не удалось подключиться": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Нажмите, чтобы присоединиться": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Голосовой чат активен": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "голосовой чат": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "В голосовом чате · микрофон выключен": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "В голосовом чате · микрофон включен": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs",
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "В голосовом чате · микрофон выключен · ": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "В голосовом чате · микрофон включен · ": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  "Тема закрыта": [
+    "Amugram\\Amugram\\Views\\ChatView.xaml.cs"
+  ],
+  " Stars за сообщение": [
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs"
+  ],
+  "Сообщение за ": [
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs",
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs"
+  ],
+  "Ошибка": [
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs"
+  ],
+  "Для создания чек-листов требуется Telegram Premium. Получать и отмечать разрешённые задачи можно без Premium.": [
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs"
+  ],
+  "Чек-листы": [
+    "Amugram\\Amugram\\Views\\ChatView.ModernUI.cs"
+  ],
+  "Темы": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  " · темы": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Отметить прочитанным": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Открепить": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Закрепить": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Открыть тему": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Закрыть тему": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Удалить тему": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Удалить тему?": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Удалить": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Отмена": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs",
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Название темы": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Новая тема": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Не удалось создать тему": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Тема": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "закрыта": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "закреплена": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Нет сообщений": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Фото": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Голосовое сообщение": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Видеосообщение": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Аудио": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Опрос": [
+    "Amugram\\Amugram\\Views\\ForumTopicsPage.xaml.cs"
+  ],
+  "Загрузка истории…": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "История от ": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Пересланная история": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "История недоступна": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Загрузка видео…": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Видео недоступно": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Не удалось открыть историю": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Загрузка фото…": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Фото недоступно": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Профиль автора": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Ответить": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Ответ на историю": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs",
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Ответить на историю": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Не удалось отправить ответ": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Не удалось воспроизвести историю": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\StoryContent.cs"
+  ],
+  "Видео · ": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  " с": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Открыть фото": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Открыть видео": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Медиа недоступно.": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Этот тип платного медиа пока не поддерживается.": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Открыть за ": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Не удалось загрузить медиа.": [
+    "Amugram\\Amugram\\Controls\\Messages\\Content\\PaidMediaContent.cs"
+  ],
+  "Чек-лист: выполнено ": [
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  ", возвращено ": [
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Чек-лист: добавлено задач ": [
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Платное медиа · ": [
+    "Amugram\\Amugram\\Common\\ModernMessageHelper.cs"
+  ],
+  "Не удалось проверить цену сообщения.": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "Платные сообщения": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs",
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs",
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "Сообщения в платный чат нельзя отправлять по расписанию.": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "\\nЦена за сообщение: ": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  " Stars\\nСообщений: ": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "\\nВсего: ": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ],
+  "Отправить за ": [
+    "Amugram\\Amugram\\ViewModels\\DialogViewModel.Paid.cs"
+  ]
+}

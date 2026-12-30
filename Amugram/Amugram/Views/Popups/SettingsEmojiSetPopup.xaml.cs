@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Telegram.Td.Api;
@@ -64,18 +64,7 @@ namespace Amugram.Views.Popups
                 return;
             }
 
-            switch (emojiSet.Id)
-            {
-                case "microsoft":
-                    Theme.Current["EmojiThemeFontFamily"] = new FontFamily($"XamlAutoFontFamily");
-                    break;
-                case "apple":
-                    Theme.Current["EmojiThemeFontFamily"] = new FontFamily($"ms-appx:///Assets/Emoji/{emojiSet.Id}.ttf#Segoe UI Emoji");
-                    break;
-                default:
-                    Theme.Current["EmojiThemeFontFamily"] = new FontFamily($"ms-appdata:///local/emoji/{emojiSet.Id}.{emojiSet.Version}.ttf#Segoe UI Emoji");
-                    break;
-            }
+            Theme.Current["SelectedEmojiFontFamily"] = Theme.CreateEmojiFontFamily(emojiSet.Id, emojiSet.Version);
 
             SettingsService.Current.Appearance.EmojiSet = emojiSet.ToInstalled();
             TLContainer.Current.Resolve<IThemeService>().Refresh();
@@ -290,7 +279,9 @@ namespace Amugram.Views.Popups
             {
                 return AsyncInfo.Run(async (token) =>
                 {
-                    Add(new EmojiSet { Id = "apple", Title = "Apple", IsOfficial = true, IsDefault = true, Document = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "apple.ttf") } }, Thumbnail = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "apple.png") } } });
+                    Add(new EmojiSet { Id = "noto", Title = "Google Noto", IsOfficial = true, IsDefault = true, Document = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "noto.ttf") } }, Thumbnail = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "noto.png") } } });
+                    Add(new EmojiSet { Id = "fluent", Title = "Microsoft Fluent", IsOfficial = true, Document = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "fluent.ttf") } }, Thumbnail = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "fluent.png") } } });
+                    Add(new EmojiSet { Id = "apple", Title = "Apple", IsOfficial = true, IsDefault = false, Document = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "apple.ttf") } }, Thumbnail = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "apple.png") } } });
                     Add(new EmojiSet { Id = "microsoft", Title = "Microsoft", IsOfficial = true, Document = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "microsoft.ttf") } }, Thumbnail = new File { Local = new LocalFile { IsDownloadingCompleted = true, Path = System.IO.Path.Combine(Package.Current.InstalledLocation.Path, "Assets", "Emoji", "microsoft.png") } } });
 
                     var results = await _emojiSetService.GetCloudSetsAsync();

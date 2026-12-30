@@ -42,7 +42,7 @@
                     MaxWidth="420"
                     Margin="12,12,12,24"
                     Padding="16"
-                    HorizontalAlignment="Center"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Top">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -74,7 +74,7 @@
                               PlaceholderText="{CustomResource ChooseCountry}"
                               AutomationProperties.Name="{CustomResource ChooseCountry}"
                               SelectionChanged="Countries_SelectionChanged"
-                              MinWidth="280"
+                              MinWidth="0"
                               Margin="0,4,0,0"
                               Style="{StaticResource MobilePhoneCountryComboBoxStyle}"
                               Grid.Row="2">
@@ -93,7 +93,7 @@
                         x:Name="PrimaryInput"
                         Text="{x:Bind ViewModel.PhoneNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Country="{x:Bind ViewModel.SelectedCountry, Mode=TwoWay}"
-                        MinWidth="200"
+                        MinWidth="0"
                         MinHeight="{StaticResource AmugramMobileTouchPreferred}"
                         FontSize="{StaticResource AmugramMobileTypeBody}"
                         Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"

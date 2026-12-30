@@ -1,0 +1,2974 @@
+{
+  "source_commit": "bb6c017ffd87ba97fbd76b21312d01959e3a325f",
+  "meaning": "Inventory only: matching filenames do not establish GUI or feature parity.",
+  "surfaces": [
+    {
+      "source": "Views/BlankPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/BlankPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatBusinessRepliesPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/ChatEventLogPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ChatEventLogPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ChatPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatPinnedPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ChatPinnedPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatScheduledPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ChatScheduledPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatView.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ChatView.xaml"
+      ]
+    },
+    {
+      "source": "Views/ChatWelcomeMessagesPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/DebugPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/DiagnosticsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/DiagnosticsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/InstantPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/InstantPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/LandingPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/MainPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/MainPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/ProfilePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/ProfilePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/RevenuePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/SettingsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/SettingsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Authorization/AuthorizationCodePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationEmailAddressPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationEmailCodePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationPasswordPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationRecoveryPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Authorization/AuthorizationRegistrationPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Business/BusinessAwayPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessMessagesView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessBotsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessBotsView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessChatLinksPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessLinksView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessGreetPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessMessagesView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessHoursPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessHoursView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessIntroPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessIntroView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessLocationPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessLocationView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/BusinessRepliesPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBusinessRepliesView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Business/Popups/BusinessChatLinkPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Business/Popups/BusinessFeaturesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Business/Popups/ChooseAwayPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Business/Popups/ChooseHoursPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/GroupCallWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/LiveStreamWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/VoipWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/Popups/RecordVideoChatPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/Popups/ScheduleVideoChatPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/Popups/ShareGroupCallPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/Popups/VideoChatAliasesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Calls/Popups/VideoChatStreamsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatAffiliatePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatBoostsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatInviteLinksPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatRevenuePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatStarsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/ChatStatisticsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Chats/ChatStatisticsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Chats/ChatStoriesPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/MessageStatisticsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/Popups/ChatBoostFeaturesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/Popups/ChatBoostReassignPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/Popups/ChatInviteLinkInfoPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Chats/Popups/ChatInviteLinkPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Communities/CommunityAdministratorsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Communities/CommunityBannedPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Communities/CommunityEditPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Create/NewBotPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Create/NewChannelPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Create/NewContactPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Create/NewGroupPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Folders/FolderPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Folders/FolderPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Folders/FoldersPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Folders/FoldersPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Folders/Popups/AddFolderPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Folders/Popups/RemoveFolderPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Folders/Popups/ShareFolderPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Gifts/Popups/GiftCraftChoosePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Gifts/Popups/GiftCraftPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Gifts/Popups/GiftVariantsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Grams/GramsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Grams/Popups/TonReceiptPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/PasscodeWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/RichTextWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/RootWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/ShareWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/StandaloneWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/TabbedWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Host/WebAppWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Monetization/Popups/AboutAdsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Monetization/Popups/LearnMorePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Monetization/Popups/TransactionPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Monetization/Popups/TransferPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/News/NewsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Payments/PaymentAddressPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Payments/PaymentCredentialsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Payments/PaymentFormPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/AddProxyPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/BackgroundPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/BackgroundsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CalendarPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/CalendarPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/CallRatingPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/CallRatingPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/CallsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChatInviteFallbackPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChatJoinRequestsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChatMutePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChatNotificationsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChatTtlPopup.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopChatTtlPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/ChooseCapturePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseChatsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseColorPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseCountriesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseDateTimePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseGiftsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseNameColorView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseOptionPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseProfileColorView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseSoundPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseStatusDurationPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseStoriesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ChooseTimeZonePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CloudUpdatePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CocoonAboutPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CodeLanguagePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CollectiblePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityAddChatPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityAddOptionsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityAddPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityBanPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityEditAdministratorPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CommunityRequestsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ContactsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CreateChatPhotoPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CreateChecklistPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/CreateLinkPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/CreateLinkPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/CreatePollPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/CreatePollPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/DeleteChatPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/DeleteChatPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/DeleteMessagesPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/DeleteMessagesPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/DisableSharingPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/DoNotTranslatePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/DownloadsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/EditMediaPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/EditMediaPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/EmojiStatusPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/FactCheckPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/FormulaPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/FrozenPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/IdenticonPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/InputPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/JoinChatPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/JoinChatPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/JoinGroupCallPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/LoginUrlInfoPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/LoginUrlInfoPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/LogOutPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/MemberTagEditPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/MemberTagInfoPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/MoveGiftToWalletPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/OAuthMatchCodePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/OAuthPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/PlaybackPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/PollResultsPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/PollResultsPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/ProxyPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/ProxyPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/QrCodePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ReportAdsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ReportChatPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ReportStoryPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/RichButtonPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ScheduleMessagePopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/ScheduleMessagePopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/SendAudiosPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/SendFilesPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/SendFilesPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/SendLocationPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/SendLocationPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/SendPreparedMessagePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/StakeDicePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/StickersPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/SuggestPostPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TextEditorPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TextRecognitionDownloadPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TextStylePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TextStylePreviewPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ThemePreviewPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/ThemePreviewPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Popups/TransferGiftPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TranslatePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/TranslateToPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/UnconfirmedSessionPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/VerifyChatPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/WebAppRestorePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Popups/ZoomableMediaPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/ZoomableMediaPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Premium/Popups/ChangePrivacyPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/FeaturesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/GiftBoostsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/GiftPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/LimitReachedPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/PromoPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Premium/Popups/UniqueStickersPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileAnimationsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileBotsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileChannelsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileFilesTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileGiftsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileGroupsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileLinksTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileMediaTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileMembersTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileMusicTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfilePollsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileSavedChatsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileSavedMessagesTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileStoriesTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileTopicsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/ProfileVoiceTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Profile/Popups/ProfileRatingPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsAdvancedPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsAdvancedPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsAppearancePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsAppearancePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsAutoDeletePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopAutoDeleteView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsBackgroundsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsBackgroundsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsBlockedChatsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsBlockedChatsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsDataAndStoragePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsDataAndStoragePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsLanguagePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsLanguagePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsNetworkPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsNetworkPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsNightModePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsNightModePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsNotificationsExceptionsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsNotificationsExceptionsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsNotificationsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsNotificationsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsPasscodePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsPasscodePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsPasskeysPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPasskeysPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsPasswordPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsPasswordPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsPowerSavingPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPowerSavingPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsPrivacyAndSecurityPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsPrivacyAndSecurityPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsProfileColorNameTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsProfileColorPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsProfileColorProfileTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsProfilePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopSettingsProfilePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsProxyPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsProxyPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/SettingsSessionsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsSessionsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsShortcutsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsShortcutsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsStickersPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsStickersPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsStorageOptimizationPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsStorageOptimizationPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsStoragePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsStoragePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsThemePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsThemePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsThemesPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Settings/SettingsThemesPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/SettingsWebSessionsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/SettingsWebSessionsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/LoginEmail/SettingsLoginEmailAddressPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/LoginEmail/SettingsLoginEmailCodePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Passkey/SettingsPasskeysIntroPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordConfirmPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordCreatePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordDonePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordEmailAddressPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordEmailCodePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordHintPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Password/SettingsPasswordIntroPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Phone/ChangePhoneNumberPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsArchivePopup.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopArchivePopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsBirthdatePopup.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopBirthdatePopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsDataAutoView.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopDataAutoView.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsPasscodeConfirmPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/SettingsPasscodeConfirmPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsPasscodeInputPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/SettingsPasscodeInputPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsPasscodePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsPersonalChatPopup.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPersonalChatPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsSessionPopup.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopSessionPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Popups/SettingsUsernamePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyAllowCallsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyAllowCallsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyAllowChatInvitesPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyAllowChatInvitesPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyAllowP2PCallsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyAllowP2PCallsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyAllowPrivateVoiceAndVideoNoteMessagesPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyVoicePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyAutosaveGiftsPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyGiftsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyNewChatPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyNewChatPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyPhonePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyShowPhonePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowBioPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyShowBioPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowBirthdatePage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyShowBirthdatePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowForwardedPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyShowForwardedPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowPhotoPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyShowPhotoPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowProfileAudioPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopPrivacyShowProfileAudioPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Settings/Privacy/SettingsPrivacyShowStatusPage.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Settings/Privacy/SettingsPrivacyShowStatusPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Stars/GiftMarketPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/StarsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/BuyPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/ConnectedAffiliateProgramPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/FoundAffiliateProgramPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftMessagePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftOfferConfirmPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftOfferPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftOnChainConfirmPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftResalePricePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/GiftUpgradePricesPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/PayPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/ReactPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/ReceiptPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/ReceivedGiftPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/ResoldGiftsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/SendGiftPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/SubscribeChannelPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/SubscriptionPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stars/Popups/UpgradedGiftValuePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stories/Popups/EditStoryPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stories/Popups/PostStoryPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stories/Popups/StealthPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stories/Popups/StoryInteractionsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Stories/Popups/StoryLinkPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/SupergroupAdministratorsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupAdministratorsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupBannedPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupBannedPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupDirectMessagesPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/SupergroupEditLinkedChatPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupEditLinkedChatPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupEditPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupEditPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupEditStickerSetPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupEditStickerSetPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupEditTypePage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupEditTypePage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupMembersPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupMembersPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupPermissionsPage.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Supergroups/SupergroupPermissionsPage.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/SupergroupProfileColorPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/SupergroupTopicsPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupBroadcastGroupPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupChooseMemberPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupEditAdministratorPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupEditRestrictedPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupEventLogFiltersPopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Views/Popups/SupergroupEventLogFiltersPopup.xaml"
+      ]
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupReactionsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Supergroups/Popups/SupergroupTopicPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Tabbed/WebBrowserPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Users/UserAffiliatePage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Users/UserEditPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Users/Popups/UserAffiliatePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/WalletAmountBox.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/WalletWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletAboutPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletBackupPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletBalancePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletCollectiblePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletConnectedAppsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletConnectPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletCurrencyPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletDisableBackupPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletEnrollPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletFirstGramsPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletHelloPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletImportPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletOAuthPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletPhrasePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletRecoveryInfoPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletRequestPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletSendPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletSharePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletStakeAmountPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletStakePopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletStakingAboutPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletStakingPendingPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletTestPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Views/Wallet/Popups/WalletTransactionPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ChatCommunityPanel.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ChatListHintCard.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ChatStatisticsOverview.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/ChatStatisticsOverview.xaml"
+      ]
+    },
+    {
+      "source": "Controls/ColorsPicker.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/CountryBox.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/CropToolbar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/DownloadsFooter.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/FrozenAccountCard.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/InlineBotResultsView.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/InlineBotResultsView.xaml"
+      ]
+    },
+    {
+      "source": "Controls/LandingTips.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/MediaEditorSurface.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/MessagePopup.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/MessagePopup.xaml"
+      ]
+    },
+    {
+      "source": "Controls/NativeVideoPlayer.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PaintColorPicker.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PaintEntityLayer.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PaintTabs.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PaintToolbar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PatternBackground.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PlaybackHeader.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/PlaybackHeader.xaml"
+      ]
+    },
+    {
+      "source": "Controls/PlaybackMasterHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PlaybackOverlay.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/PollMediaButton.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ProfileColorBadge.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ProfileGiftsCover.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/ProfileHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/SettingsSuggestionCard.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/StartupSwitch.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/StartupSwitch.xaml"
+      ]
+    },
+    {
+      "source": "Controls/StickerPanel.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/StickerPanel.xaml"
+      ]
+    },
+    {
+      "source": "Controls/TabbedPageHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/TrimToolbar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/UnconfirmedSessionCard.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/WalletCard.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Calls/CallTitleBarIndicator.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Calls/MediaStateBadge.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Calls/SignalBars.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Calls/VerificationState.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Calls/VerificationStateReel.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ActiveStoriesCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/BaseThemeCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/BoostCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/BurnedGiftCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/CallCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/CallCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/CaptureSessionItemCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChartCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChatBoostFeaturesCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChatCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/ChatCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/ChatFolderCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChatInviteLinkCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChatShareCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ChatThemeCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/CryptoAmountCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/FileDownloadCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ForumTopicCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ForumTopicShareCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ForumTopicVerticalCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/GiftVariantCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/GroupCallMessageCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/GroupCallParticipantGridCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/InlineResultArticleCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/InlineResultMediaCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/LiveStoryMessageCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/LiveStoryPinnedMessageCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/NewsInterestsCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/NewsMessageCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/PaidReactorCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/PlaybackItemCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/PremiumGiftCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ProfileCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ProfileHoursCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ProxyCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/ReceivedGiftCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/SessionCell.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Controls/Cells/SessionCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/SharedAudioCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/SharedAudioCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/SharedFileCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/SharedFileCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/SharedLinkCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/SharedLinkCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/SharedMediaCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/SharedVoiceCell.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Cells/SharedVoiceCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/StarAmountCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/StarWithdrawCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/StoryCell.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Views/Desktop/DesktopStoryResources.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/UsernameInfoCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/VenueCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/WalletCollectibleCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/WalletTransactionCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/WebSessionCell.xaml",
+      "status": "integrated_adapter_requires_device_verification",
+      "candidates": [
+        "Controls/Cells/WebSessionCell.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Cells/Business/BusinessChatLinkCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Business/BusinessHoursCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Business/BusinessRepliesCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Premium/PremiumFeatureBusinessCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Premium/PremiumFeatureCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Premium/PremiumFeatureIncreasedLimitsCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Premium/PremiumFeatureUniqueStickersCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Premium/PremiumFeatureUpgradedStoriesCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Revenue/ChatRevenueTransactionCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Revenue/StarSubscriptionCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Revenue/StarTransactionCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Cells/Revenue/TonTransactionCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatAccountInfo.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatAccountInfoHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatActionBarView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatConnectedBotHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatGroupCallHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatHistoryArrows.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatJoinRequestsHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatPinnedMessage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatRecordBar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatSearchBar.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Chats/ChatSearchBar.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Chats/ChatSponsoredHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatTextFlyout.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatThemeDrawer.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Chats/ChatTranslateBar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Contacts/ContactsSortedByHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Drawers/AnimationDrawer.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Drawers/AnimationDrawer.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Drawers/EffectDrawer.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Drawers/EmojiDrawer.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Drawers/EmojiDrawer.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Drawers/EmojiSkinFlyout.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Drawers/StickerDrawer.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Drawers/StickerDrawer.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Gallery/GalleryCompactOverlay.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gallery/GalleryContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gallery/GallerySponsoredContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gallery/GalleryTransportControls.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gallery/GalleryWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gifts/GiftAttributeGauge.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gifts/GiftRecipientsView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Gifts/GiftResaleFilterView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/EmojiMenuFlyout.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/InvoiceFooter.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/InvoiceFooter.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/MessageBubble.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/MessageBubble.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/MessageEffectMenuFlyout.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/MessageFactCheck.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/MessageFooter.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/MessageFooter.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/MessageForwardHeader.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/MessageReply.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/MessageSelector.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/MessageSummary.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/ReactionsMenuFlyout.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/AnimationContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/AnimationContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/AudioContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/AudioContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/CallContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/CallContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/ChecklistContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/ChecklistTaskContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/ContactContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/ContactContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/DiceContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/DiceContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/DocumentContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/DocumentContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/GameContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/GameContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/GiveawayContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/InstantContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/InvoiceContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/InvoiceContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/InvoicePhotoContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/InvoicePhotoContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/InvoicePreviewContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/LiveLocationContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/LocationContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/LocationContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/PaidMediaContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/PhotoContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/PhotoContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/PollAddContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/PollContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/PollContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/PollOptionContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/PreviewContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/SponsoredContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/StakeDiceContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/StickerContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/StickerContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/StickerSetContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/ThumbnailContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/VenueContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/VenueContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/VideoContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/VideoContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/VideoNoteContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/VideoNoteContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/VoiceNoteContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/VoiceNoteContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/WallpaperContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Content/WebPageContent.xaml",
+      "status": "existing_mobile_surface_requires_source_comparison",
+      "candidates": [
+        "Controls/Messages/Content/WebPageContent.xaml"
+      ]
+    },
+    {
+      "source": "Controls/Messages/Content/WidgetContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageChatAddedToCommunityContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageChatHasProtectedContentDisableRequestedContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageChatSetBackgroundContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageGiftContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageGiveawayPrizeStarsContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageHeaderAccountInfoContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageHeaderMessageTopicContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessagePhotoContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageSuggestBirthdateContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageTonWalletTransferContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageUnsupportedContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageUpgradedGiftContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageUpgradedGiftOnChainPurchaseOfferContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/MessageUpgradedGiftPurchaseOfferContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/StakeDiceInfoCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Messages/Service/SuggestedPostInfoCell.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/RichEditor/RichEditor.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/ActiveStoriesAvatar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoriesStrip.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoriesWindow.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoryChannelInteractionBar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoryContent.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoryInteractionBar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/StoryLiveInteractionBar.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/Popups/StoryReactPopup.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Stories/Widgets/StoryWeatherWidget.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/ForumView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/InteractionsView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/RecentChatsView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/SearchChatsView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/SearchPostsTabPage.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Views/SendMessagesView.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    },
+    {
+      "source": "Controls/Wallet/WalletStickerFrame.xaml",
+      "status": "not_integrated",
+      "candidates": []
+    }
+  ]
+}

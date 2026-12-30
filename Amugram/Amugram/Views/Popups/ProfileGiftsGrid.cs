@@ -21,7 +21,8 @@ namespace Amugram.Views.Popups
             var owner = Service.GetChat(_chatId)?.Type is ChatTypePrivate user
                 ? (MessageSender)new MessageSenderUser(user.UserId) : new MessageSenderChat(_chatId);
             var page = await Request(new GetReceivedGifts("", owner, 0, false, false, false, false, false, false, false, false, false, _offset, 40)) as ReceivedGifts;
-            if (IsClosed || page == null) return;
+            if (IsClosed) return;
+            if (page == null) throw new System.InvalidOperationException(Strings.Resources.UnknownError);
             foreach (var gift in page.Gifts)
             {
                 if (!ProfileGiftHelper.Add(_gifts, gift)) continue;

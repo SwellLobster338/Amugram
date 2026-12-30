@@ -14,6 +14,7 @@ using Windows.Storage;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
 
 namespace Compatibility
 {
@@ -700,6 +701,20 @@ namespace Amugram.Services
                 return Color.FromArgb(0xFF, 0x10, 0x14, 0x16);
             }
         }
+
+        public virtual Color PreviewForegroundColor
+        {
+            get
+            {
+                var background = ChatBackgroundColor;
+                var luminance = (0.2126 * background.R) + (0.7152 * background.G) + (0.0722 * background.B);
+                return luminance >= 150
+                    ? Color.FromArgb(0xFF, 0x10, 0x14, 0x16)
+                    : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+            }
+        }
+
+        public virtual SolidColorBrush PreviewForegroundBrush => new SolidColorBrush(PreviewForegroundColor);
 
         public virtual Color ChatBorderColor
         {

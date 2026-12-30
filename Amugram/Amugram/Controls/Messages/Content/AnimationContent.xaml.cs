@@ -4,12 +4,15 @@ using Amugram.Common;
 using Amugram.Converters;
 using Amugram.ViewModels;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace Amugram.Controls.Messages.Content
 {
     public sealed partial class AnimationContent : AspectView, IContentWithFile
     {
         private MessageViewModel _message;
+        private int _thumbnailGeneration;
         public MessageViewModel Message => _message;
 
         public AnimationContent(MessageViewModel message)
@@ -21,6 +24,7 @@ namespace Amugram.Controls.Messages.Content
         public void UpdateMessage(MessageViewModel message)
         {
             _message = message;
+            _thumbnailGeneration++;
 
             var animation = GetContent(message.Content);
             if (animation == null)
@@ -127,10 +131,23 @@ namespace Amugram.Controls.Messages.Content
             if (file.Local.IsDownloadingCompleted)
             {
                 if (thumbnail.Format is ThumbnailFormatJpeg)
-                    //Texture.Source = new BitmapImage(new Uri("file:///" + file.Local.Path));
-                    Texture.Source = PlaceholderHelper.GetBlurred(file.Local.Path);
+                    Texture.Source = message.IsSecret()
+                        ? PlaceholderHelper.GetBlurred(file.Local.Path)
+                        : new BitmapImage(UriEx.GetLocal(file.Local.Path));
                 else if (!Services.SettingsService.Current.Diagnostics.SoftwareDecoderEnabled)
-                    this.BeginOnUIThread(async () => { Texture.Source = await PlaceholderHelper.GetFirstVideoFrameAsBlurredTumbnailAsync(file.Local.Path); });
+                {
+                    var generation = _thumbnailGeneration;
+                    var path = file.Local.Path;
+                    this.BeginOnUIThread(async () =>
+                    {
+                        ImageSource source;
+                        try { source = await PlaceholderHelper.GetFirstVideoFrameAsBlurredTumbnailAsync(path); }
+                        catch { return; }
+                        if (generation == _thumbnailGeneration && ReferenceEquals(message, _message) &&
+                            GetContent(message.Content)?.Thumbnail?.File?.Id == file.Id && source != null)
+                            Texture.Source = source;
+                    });
+                }
             }
             else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
             {

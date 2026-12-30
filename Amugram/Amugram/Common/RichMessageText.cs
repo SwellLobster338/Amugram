@@ -319,11 +319,25 @@ namespace Amugram.Common
             if (value is RichTextCustomEmoji emoji)
             {
                 var alternative = string.IsNullOrEmpty(emoji.AlternativeText) ? "\uFFFC" : emoji.AlternativeText;
+                // A bounded preview must not split a surrogate pair or a ZWJ
+                // sequence. The replacement still carries the emoji id.
+                if (alternative.Length > maxCharacters - text.Length) alternative = "\uFFFC";
                 text.Append(alternative);
                 type = new TextEntityTypeCustomEmoji(emoji.CustomEmojiId);
             }
             else if (value is RichTextMathematicalExpression formula) { AppendLimited(formula.Expression, text, maxCharacters); return; }
-            else if (value is RichTextDateTime date) { AppendLimited(FormatDate(date.UnixTime, date.FormattingType, date.Text?.ToPlainText()), text, maxCharacters); return; }
+            else if (value is RichTextDateTime date)
+            {
+                // Without a formatting type TDLib requires the original rich
+                // text, including its nested entities, to remain unchanged.
+                if (date.FormattingType == null) { Append(date.Text, text, entities, depth + 1, maxCharacters); return; }
+                var formatted = FormatDate(date.UnixTime, date.FormattingType, date.Text?.ToPlainText());
+                AppendLimited(formatted, text, maxCharacters);
+                // Preserve the timestamp and formatting for copy and for the
+                // message renderer. A clipped preview remains plain text.
+                if (text.Length - start == formatted.Length)
+                    type = new TextEntityTypeDateTime(date.UnixTime, date.FormattingType);
+            }
             else
             {
                 if (value is RichTextBold) type = new TextEntityTypeBold();
@@ -331,6 +345,9 @@ namespace Amugram.Common
                 else if (value is RichTextUnderline) type = new TextEntityTypeUnderline();
                 else if (value is RichTextStrikethrough) type = new TextEntityTypeStrikethrough();
                 else if (value is RichTextSpoiler) type = new TextEntityTypeSpoiler();
+                // This TDLib build has no TextEntityTypeMarked. RichMessage
+                // rendering handles RichTextMarked directly, while this text
+                // projection preserves its child without inventing an API type.
                 else if (value is RichTextFixed) type = new TextEntityTypeCode();
                 else if (value is RichTextUrl url) type = new TextEntityTypeTextUrl(url.Url);
                 else if (value is RichTextMentionName mention) type = new TextEntityTypeMentionName(mention.UserId);
@@ -339,8 +356,8 @@ namespace Amugram.Common
                 else if (value is RichTextCashtag) type = new TextEntityTypeCashtag();
                 else if (value is RichTextBankCardNumber) type = new TextEntityTypeBankCardNumber();
                 else if (value is RichTextBotCommand) type = new TextEntityTypeBotCommand();
-                else if (value is RichTextEmailAddress email) type = new TextEntityTypeTextUrl("mailto:" + email.EmailAddress);
-                else if (value is RichTextPhoneNumber phone) type = new TextEntityTypeTextUrl("tel:" + phone.PhoneNumber);
+                else if (value is RichTextEmailAddress) type = new TextEntityTypeEmailAddress();
+                else if (value is RichTextPhoneNumber) type = new TextEntityTypePhoneNumber();
                 else if (value is RichTextAnchorLink anchor) type = new TextEntityTypeTextUrl(anchor.Url);
                 else if (value is RichTextReferenceLink reference) type = new TextEntityTypeTextUrl(reference.Url);
                 var child = Read(value, "Text") as RichText;
@@ -366,17 +383,17 @@ namespace Amugram.Common
         private static void AppendBlock(object value, StringBuilder text, List<TextEntity> entities, int depth, int maxCharacters)
         {
             if (value == null || depth > 64 || text.Length >= maxCharacters) return;
-            if (value is RichText rich) { Append(rich, text, entities, depth + 1); return; }
+            if (value is RichText rich) { Append(rich, text, entities, depth + 1, maxCharacters); return; }
             if (value is IEnumerable list) { foreach (var child in list) AppendBlock(child, text, entities, depth + 1, maxCharacters); return; }
             if (value is PageBlockAnchor) return;
             var start = text.Length;
             foreach (var name in new[] { "Text", "Title", "Subtitle", "Header", "Subheader", "Kicker", "Footer", "Author", "Expression", "Label", "Blocks", "Items", "Cells", "Buttons", "Cover", "Caption", "Credit" })
             {
                 var child = Read(value, name);
-                if (child is string literal && !string.IsNullOrEmpty(literal)) text.Append(literal);
+                if (child is string literal && !string.IsNullOrEmpty(literal)) AppendLimited(literal, text, maxCharacters);
                 else AppendBlock(child, text, entities, depth + 1, maxCharacters);
             }
-            if (text.Length > start && text[text.Length - 1] != '\n') text.Append('\n');
+            if (text.Length > start && text.Length < maxCharacters && text[text.Length - 1] != '\n') text.Append('\n');
         }
 
         public static string FormatDate(int unixTime, DateTimeFormattingType formatting, string fallback)

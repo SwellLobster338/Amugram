@@ -60,6 +60,13 @@ namespace Amugram.Controls.Gallery
         {
             InitializeComponent();
 
+            // Photos use the gallery's explicit tap handler. Letting the media
+            // transport also auto-toggle on that gesture causes a second toggle.
+            if (ApiInfo.IsUniversalApiContract5Present)
+            {
+                Transport.ShowAndHideAutomatically = false;
+            }
+
             _layer = ElementCompositionPreview.GetElementVisual(Layer);
             _layer.Opacity = 0;
 
@@ -171,8 +178,19 @@ namespace Amugram.Controls.Gallery
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 Transport.TransportVisibility = _mediaPlayer == null || _mediaPlayer.Source == null ? Visibility.Collapsed : Visibility.Visible;
-                Details.Visibility = _mediaPlayer == null || _mediaPlayer.Source == null ? Visibility.Visible : Visibility.Collapsed;
-                Caption.Visibility = _mediaPlayer == null || _mediaPlayer.Source == null ? Visibility.Visible : Visibility.Collapsed;
+                var video = _mediaPlayer != null && _mediaPlayer.Source != null;
+                if (ApiInfo.IsUniversalApiContract5Present)
+                {
+                    // A previously viewed video may have enabled automatic
+                    // transport visibility. Restore manual control for photos.
+                    Transport.ShowAndHideAutomatically = video;
+                }
+                Details.Visibility = video ? Visibility.Collapsed : Visibility.Visible;
+                FooterActions.Visibility = video ? Visibility.Collapsed : Visibility.Visible;
+                FooterSeparator.Visibility = video ? Visibility.Collapsed : Visibility.Visible;
+                VideoActionsPanel.Visibility = video ? Visibility.Visible : Visibility.Collapsed;
+                BotBar.Background = new Windows.UI.Xaml.Media.SolidColorBrush(video ? Colors.Transparent : Colors.Black);
+                // Caption visibility follows the selected item's caption binding.
                 Element0.IsHitTestVisible = _mediaPlayer == null || _mediaPlayer.Source == null;
                 Element1.IsHitTestVisible = _mediaPlayer == null || _mediaPlayer.Source == null;
                 Element2.IsHitTestVisible = _mediaPlayer == null || _mediaPlayer.Source == null;

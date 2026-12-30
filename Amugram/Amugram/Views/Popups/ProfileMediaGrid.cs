@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,7 +34,18 @@ namespace Amugram.Views.Popups
         public bool Requested { get; set; }
         public bool Visible { get; set; }
         private ImageSource _preview;
-        public ImageSource Preview { get => _preview; set { _preview = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview))); } }
+        public ImageSource Preview
+        {
+            get => _preview;
+            set
+            {
+                if (ReferenceEquals(_preview, value)) return;
+                _preview = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Preview)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewVisibility)));
+            }
+        }
+        public Visibility PreviewVisibility => Preview == null ? Visibility.Visible : Visibility.Collapsed;
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
@@ -42,7 +54,10 @@ namespace Amugram.Views.Popups
     {
         protected readonly ObservableCollection<ProfileMediaTile> Tiles = new ObservableCollection<ProfileMediaTile>();
         private readonly GridView _grid;
-        private readonly TextBlock _emptyState;
+        private readonly StackPanel _emptyState;
+        private readonly TextBlock _emptyStateText;
+        private readonly Button _retryButton;
+        private readonly StackPanel _retryPanel;
         private readonly SemaphoreSlim _downloads = new SemaphoreSlim(3);
         private readonly Dictionary<int, Task<ImageSource>> _previews = new Dictionary<int, Task<ImageSource>>();
         private ScrollViewer _viewer;
@@ -69,25 +84,79 @@ namespace Amugram.Views.Popups
         {
             _gifts = gifts;
             _catalog = catalog;
-            _emptyState = new TextBlock
+            _retryButton = new Button
             {
+                Content = Strings.Resources.Retry,
+                MinHeight = 44,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed
+            };
+            _retryButton.Click += async (s, e) =>
+            {
+                if (_paginationError && !Loading && !IsClosed)
+                    await LoadMoreSafelyAsync();
+            };
+            _retryPanel = new StackPanel
+            {
+                Margin = new Thickness(12),
+                Visibility = Visibility.Collapsed
+            };
+            _retryPanel.Children.Add(new TextBlock
+            {
+                Text = Strings.Resources.UnknownError,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+            _retryPanel.Children.Add(_retryButton);
+            var emptyIcon = new Border
+            {
+                Width = 64,
+                Height = 64,
+                CornerRadius = new CornerRadius(32),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                // The platform chrome brush can merge into the modal canvas. The
+                // accent-tinted mobile token keeps this empty-state surface visible.
+                Background = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["AmugramMobilePressedBrush"],
+                Child = new FontIcon
+                {
+                    Glyph = "\uE91B",
+                    FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                    FontSize = 26,
+                    Foreground = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SystemControlForegroundAccentBrush"],
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            _emptyStateText = new TextBlock
+            {
+                Margin = new Thickness(0, 12, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
                 MaxWidth = 280,
-                Margin = new Thickness(24),
                 FontSize = 15,
                 Foreground = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["SystemControlForegroundBaseMediumBrush"],
+            };
+            _emptyState = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = 300,
+                Margin = new Thickness(24),
                 IsHitTestVisible = false,
                 Visibility = Visibility.Collapsed
             };
+            _emptyState.Children.Add(emptyIcon);
+            _emptyState.Children.Add(_emptyStateText);
+            Tiles.CollectionChanged += (s, e) => UpdateEmptyState();
             Panel.Margin = new Thickness(12);
             // The base form owns Panel through its ScrollViewer. Detach it before
             // reusing it as a GridView header; W10M fails during Measure otherwise.
             if (Content is ScrollViewer previous) previous.Content = null;
             Content = null;
             _grid = new GridView { ItemsSource = Tiles, SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, Header = Panel, Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Stretch };
+            _grid.Footer = _retryPanel;
             _grid.ItemsPanel = (ItemsPanelTemplate)XamlReader.Load("<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ItemsWrapGrid Orientation='Horizontal' ItemWidth='96' ItemHeight='120'/></ItemsPanelTemplate>");
             _grid.ItemTemplate = (DataTemplate)XamlReader.Load(@"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
 <Border Background='{ThemeResource ApplicationPageBackgroundThemeBrush}' CornerRadius='12'>
@@ -127,7 +196,11 @@ namespace Amugram.Views.Popups
             _grid.ItemClick += async (s, e) =>
             {
                 if (!(e.ClickedItem is ProfileMediaTile tile)) return;
-                try { await OpenAsync(tile); } catch (Exception ex) { if (!IsClosed) Status.Text = ex.Message; }
+                try { await OpenAsync(tile); }
+                catch (Exception ex)
+                {
+                    if (!IsClosed) { Status.Text = ex.Message; Status.Visibility = Visibility.Visible; }
+                }
             };
             _grid.SizeChanged += (s, e) => Resize();
             _grid.Loaded += (s, e) => { _gridVisible = true; QueueViewportFill(); };
@@ -173,16 +246,39 @@ namespace Amugram.Views.Popups
         }
         private async void ScrollChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
-            if (_viewer != null && _viewer.VerticalOffset >= _viewer.ScrollableHeight - 160 && !e.IsIntermediate)
+            if (!_paginationError && _viewer != null && _viewer.VerticalOffset >= _viewer.ScrollableHeight - 160 && !e.IsIntermediate)
                 await LoadMoreSafelyAsync();
         }
         protected async Task LoadMoreSafelyAsync()
         {
             if (Loading || End || IsClosed) return;
-            Loading = true; Status.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText227");
+            Loading = true;
+            var loadingText = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText227");
+            Status.Text = loadingText;
+            Status.Visibility = Visibility.Visible;
+            _retryButton.Visibility = Visibility.Collapsed;
+            _retryPanel.Visibility = Visibility.Collapsed;
             _paginationError = false;
-            try { await LoadMoreAsync(); if (!IsClosed) Status.Text = string.Empty; }
-            catch (Exception ex) { _paginationError = true; if (!IsClosed) { Status.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText228") + ex.Message; await Amugram.Controls.MessagePopup.ShowAsync(ex.Message, Title, Strings.Resources.OK); } }
+            try
+            {
+                await LoadMoreAsync();
+                if (!IsClosed)
+                {
+                    if (Status.Text == loadingText) Status.Text = string.Empty;
+                    Status.Visibility = string.IsNullOrEmpty(Status.Text) ? Visibility.Collapsed : Visibility.Visible;
+                }
+            }
+            catch (Exception)
+            {
+                _paginationError = true;
+                if (!IsClosed)
+                {
+                    Status.Text = Strings.Resources.UnknownError;
+                    Status.Visibility = Visibility.Visible;
+                    _retryButton.Visibility = Visibility.Visible;
+                    _retryPanel.Visibility = Visibility.Visible;
+                }
+            }
             finally
             {
                 UpdateEmptyState();
@@ -240,13 +336,17 @@ namespace Amugram.Views.Popups
         protected void SetEmptyState(string text)
         {
             _showEmptyState = true;
-            _emptyState.Text = text ?? string.Empty;
+            _emptyStateText.Text = text ?? string.Empty;
             UpdateEmptyState();
         }
         private void UpdateEmptyState()
         {
-            _emptyState.Visibility = _showEmptyState && End && Tiles.Count == 0 && !_paginationError
+            _emptyState.Visibility = ShouldShowEmptyState(_showEmptyState, End, Tiles.Count, _paginationError)
                 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        private static bool ShouldShowEmptyState(bool enabled, bool end, int tileCount, bool paginationError)
+        {
+            return enabled && end && tileCount == 0 && !paginationError;
         }
         protected virtual MenuFlyout CreateTileMenu(ProfileMediaTile tile) => null;
         protected abstract Task LoadMoreAsync();

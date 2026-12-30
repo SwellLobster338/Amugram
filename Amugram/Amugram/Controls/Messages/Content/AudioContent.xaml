@@ -44,5 +44,7 @@
     <StackPanel Margin="8,0,0,2" VerticalAlignment="Center" Grid.Column="1">
         <TextBlock x:Name="Title" Foreground="{ThemeResource MessageForegroundBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource BaseTextBlockStyle}"/>
         <TextBlock x:Name="Subtitle" Style="{StaticResource DisabledCaptionTextBlockStyle}"/>
+        <Slider x:Name="SeekSlider" Visibility="Collapsed" Minimum="0" Maximum="1"
+                MinHeight="24" ValueChanged="SeekSlider_ValueChanged"/>
     </StackPanel>
 </Grid>

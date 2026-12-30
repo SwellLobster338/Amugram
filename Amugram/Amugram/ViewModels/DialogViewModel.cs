@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 using System.Collections.Concurrent;
 
@@ -203,6 +203,10 @@ namespace Amugram.ViewModels
             _networkService = networkService;
 
             _messageFactory = messageFactory;
+            Items.CollectionChanged += (sender, args) =>
+            {
+                if (_botIntroDescription != null) RaisePropertyChanged(() => BotIntroVisibility);
+            };
 
 
 
@@ -560,6 +564,12 @@ namespace Amugram.ViewModels
 
             {
 
+                if (_chat?.Id != value?.Id)
+                {
+                    CancelBotIntroLoad();
+                    ClearBotIntroduction();
+                }
+
                 Set(ref _chat, value);
 
             }
@@ -821,6 +831,8 @@ namespace Amugram.ViewModels
 
 
         private OutputChatActionManager _chatActionManager;
+
+        private bool _isCreatingGroupVoiceChat;
 
         public OutputChatActionManager ChatActionManager
 
@@ -1243,6 +1255,10 @@ namespace Amugram.ViewModels
         protected bool _isLoadingNextSlice;
 
         protected bool _isLoadingPreviousSlice;
+
+        private bool _isExecutingPreviousSliceCommand;
+        private int _navigationGeneration;
+        private System.Threading.CancellationTokenSource _pendingJumpCancellation;
 
 
 
@@ -1716,19 +1732,190 @@ namespace Amugram.ViewModels
 
 
 
+        private FormattedText _botIntroDescription;
+        private Windows.UI.Xaml.Media.ImageSource _botIntroImage;
+        private int _botIntroFileId;
+        private int _botIntroWidth;
+        private int _botIntroHeight;
+
+        public FormattedText BotIntroDescription
+        {
+            get => _botIntroDescription;
+            private set
+            {
+                Set(ref _botIntroDescription, value);
+                RaisePropertyChanged(() => BotIntroVisibility);
+            }
+        }
+
+        public Windows.UI.Xaml.Media.ImageSource BotIntroImage
+        {
+            get => _botIntroImage;
+            private set
+            {
+                Set(ref _botIntroImage, value);
+                RaisePropertyChanged(() => BotIntroImageVisibility);
+            }
+        }
+
+        private System.Threading.CancellationTokenSource _botIntroLoadCancellation;
+        private long _botIntroLoadChatId;
+
+        private void CancelBotIntroLoad()
+        {
+            var cancellation = _botIntroLoadCancellation;
+            _botIntroLoadCancellation = null;
+            _botIntroLoadChatId = 0;
+            if (cancellation != null)
+            {
+                cancellation.Cancel();
+                cancellation.Dispose();
+            }
+        }
+
+        public override Task OnNavigatedFromAsync(IDictionary<string, object> pageState, bool suspending)
+        {
+            CancelBotIntroLoad();
+            ClearBotIntroduction();
+            return base.OnNavigatedFromAsync(pageState, suspending);
+        }
+
+        private async Task LoadBotIntroForChatAsync(Chat chat)
+        {
+            if (!(chat?.Type is ChatTypePrivate privateChat) || _botIntroLoadChatId == chat.Id)
+            {
+                return;
+            }
+
+            CancelBotIntroLoad();
+            var cancellation = new System.Threading.CancellationTokenSource();
+            _botIntroLoadCancellation = cancellation;
+            _botIntroLoadChatId = chat.Id;
+            var token = cancellation.Token;
+
+            try
+            {
+                var user = CacheService.GetUser(privateChat.UserId)
+                    ?? await ProtoService.SendAsync(new GetUser(privateChat.UserId)) as User;
+                if (token.IsCancellationRequested || _chat?.Id != chat.Id) return;
+                if (user == null)
+                {
+                    StartupDiagnostics.Trace("botIntro.result=no_user");
+                    return;
+                }
+                if (!(user.Type is UserTypeBot)) return;
+
+                var full = CacheService.GetUserFull(user.Id);
+                if (full?.BotInfo == null || (string.IsNullOrEmpty(full.BotInfo.Description) &&
+                    full.BotInfo.Photo == null && full.BotInfo.Animation == null))
+                {
+                    full = await ProtoService.SendAsync(new GetUserFullInfo(user.Id)) as UserFullInfo;
+                }
+
+                if (token.IsCancellationRequested || _chat?.Id != chat.Id) return;
+                if (full?.BotInfo == null)
+                {
+                    StartupDiagnostics.Trace("botIntro.result=no_bot_info");
+                    return;
+                }
+
+                var description = full.BotInfo.Description ?? string.Empty;
+                var photo = full.BotInfo.Photo?.GetBig();
+                var thumbnail = full.BotInfo.Animation?.Thumbnail;
+                var file = photo?.Photo ?? thumbnail?.File;
+                if (description.Length == 0 && file == null)
+                {
+                    StartupDiagnostics.Trace("botIntro.result=empty");
+                    return;
+                }
+
+                List<TextEntity> entities = null;
+                if (description.Length > 0)
+                {
+                    try
+                    {
+                        entities = (ProtoService.Execute(new GetTextEntities(description)) as TextEntities)?.Entities?.ToList();
+                    }
+                    catch (Exception)
+                    {
+                        StartupDiagnostics.Trace("botIntro.entities=fallback");
+                    }
+                }
+                BotIntroDescription = new FormattedText(description, entities ?? new List<TextEntity>());
+                if (file != null)
+                {
+                    _botIntroFileId = file.Id;
+                    _botIntroWidth = photo?.Width ?? thumbnail.Width;
+                    _botIntroHeight = photo?.Height ?? thumbnail.Height;
+                    RaisePropertyChanged(() => BotIntroImageHeight);
+                    UpdateBotIntroImage(file);
+                }
+                StartupDiagnostics.Trace("botIntro.result=ready media=" + (file != null));
+            }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    StartupDiagnostics.Trace("botIntro.error=" + ex.GetType().Name);
+                }
+            }
+        }
+        private bool CanShowBotIntroduction()
+        {
+            MessageViewModel first = null;
+            foreach (var item in Items)
+            {
+                // Date and unread separators are UI rows, not conversation history.
+                if (item == null || item.Id == 0 || item.ChatId != _chat?.Id) continue;
+                if (first != null) return false;
+                first = item;
+            }
+
+            if (first == null) return true;
+            if (!first.IsOutgoing || !(first.Content is MessageText text)) return false;
+            var command = text.Text?.Text?.Trim().Split(' ')[0];
+            return command == "/start" || (command?.StartsWith("/start@", StringComparison.Ordinal) == true);
+        }
+
+        public Visibility BotIntroVisibility => _botIntroDescription != null && CanShowBotIntroduction()
+            ? Visibility.Visible : Visibility.Collapsed;
+
+        public double GetBotIntroWidth(double availableWidth) => Math.Min(420, Math.Max(0, availableWidth - 32));
+
+        public double BotIntroImageHeight => _botIntroWidth > 0 && _botIntroHeight > 0
+            ? Math.Min(320, Math.Max(96, 360.0 * _botIntroHeight / _botIntroWidth)) : 220;
+
+        public Visibility BotIntroImageVisibility => _botIntroImage != null
+            ? Visibility.Visible : Visibility.Collapsed;
+
+        private void ClearBotIntroduction()
+        {
+            BotIntroDescription = null;
+            BotIntroImage = null;
+            _botIntroFileId = 0;
+            _botIntroWidth = _botIntroHeight = 0;
+        }
+
+        private void UpdateBotIntroImage(Telegram.Td.Api.File file)
+        {
+            if (file == null || file.Id != _botIntroFileId || _botIntroFileId == 0)
+            {
+                return;
+            }
+
+            // Decode only the size needed for the card on low-memory devices.
+            var scale = Math.Min(1.0, 360.0 / Math.Max(1, Math.Max(_botIntroWidth, _botIntroHeight)));
+            var width = Math.Max(1, (int)(_botIntroWidth * scale));
+            var height = Math.Max(1, (int)(_botIntroHeight * scale));
+            BotIntroImage = PlaceholderHelper.GetBitmap(ProtoService, file, width, height);
+        }
         protected async Task AddHeaderAsync()
 
         {
 
             var previous = Items.FirstOrDefault();
 
-            if (previous != null && (previous.Content is MessageHeaderDate /*|| previous.Id == 0*/))
-
-            {
-
-                return;
-
-            }
+            var hasDateHeader = previous?.Content is MessageHeaderDate;
 
 
 
@@ -1744,69 +1931,8 @@ namespace Amugram.ViewModels
 
 
 
-            var user = CacheService.GetUser(chat);
-
-            if (user == null || !(user.Type is UserTypeBot))
-
-            {
-
-                goto AddDate;
-
-            }
-
-
-
-            var fullInfo = CacheService.GetUserFull(user.Id);
-
-            if (fullInfo == null)
-
-            {
-
-                fullInfo = await ProtoService.SendAsync(new GetUserFullInfo(user.Id)) as UserFullInfo;
-
-            }
-
-
-
-            if (fullInfo != null && fullInfo.GetDescriptionCompat().Length > 0)
-
-            {
-
-                var result = ProtoService.Execute(new GetTextEntities(fullInfo.GetDescriptionCompat())) as TextEntities;
-
-                var entities = result?.Entities ?? new List<TextEntity>();
-
-
-
-                foreach (var entity in entities)
-
-                {
-
-                    entity.Offset += Strings.Resources.BotInfoTitle.Length + Environment.NewLine.Length;
-
-                }
-
-
-
-                entities.Add(new TextEntity(0, Strings.Resources.BotInfoTitle.Length, new TextEntityTypeBold()));
-
-
-
-                var message = $"{Strings.Resources.BotInfoTitle}{Environment.NewLine}{fullInfo.GetDescriptionCompat()}";
-
-                var text = new FormattedText(message, entities);
-
-
-
-                Items.Insert(0, _messageFactory.Create(this, Amugram.Common.TdExtensions.CreateLegacyMessage(0, new MessageSenderUser(user.Id), chat.Id, null, null, false, false, false, false, false, true, false, false, false, false, false, false, false, false, 0, 0, null, null, 0, 0, 0, 0, 0, 0, string.Empty, 0, string.Empty, Amugram.Common.TdExtensions.CreateLegacyMessageText(text, null), null)));
-
-                return;
-
-            }
-
-
-
-            AddDate:
+          AddDate:
+            if (hasDateHeader) return;
 
             var thread = _thread;
 
@@ -2107,89 +2233,122 @@ namespace Amugram.ViewModels
         public RelayCommand PreviousSliceCommand { get; }
 
         private async void PreviousSliceExecute()
-
         {
-
-            if (_type == DialogType.ScheduledMessages || _type == DialogType.EventLog)
-
+            // A tap during history loading used to enter LoadMessageSliceAsync, hit its
+            // loading guard and disappear. The first tap waits for the active slice;
+            // later taps while that same jump runs are idempotent and cannot pop another
+            // go-back target.
+            if (_isExecutingPreviousSliceCommand)
             {
+                return;
+            }
 
-                var already = Items.LastOrDefault();
-
-                if (already != null)
-
+            _isExecutingPreviousSliceCommand = true;
+            try
+            {
+                var chat = _chat;
+                var threadId = _threadId;
+                var forumThreadId = _forumThreadId;
+                var dialogType = _type;
+                var navigationGeneration = _navigationGeneration;
+                if (chat == null)
                 {
+                    return;
+                }
 
-                    var field = ListField;
-
-                    if (field != null)
-
+                // The latest message may already be in the list while an older
+                // history slice is loading. Scroll immediately in that case.
+                // Keep thread and go-back destinations on their existing path.
+                if (_type == DialogType.History && _goBackStack.Count == 0 && ListField != null && chat.LastMessage != null)
+                {
+                    var last = Items.LastOrDefault();
+                    if (last?.Content is MessageAlbum album)
                     {
+                        last = album.Messages.LastOrDefault();
+                    }
+                    // Scrolling an incomplete slice can hide the arrow before
+                    // the latest messages arrive. Only scroll here when the
+                    // actual latest message is already present.
+                    if (last != null && last.Id != 0 && last.Id == chat.LastMessage?.Id)
+                    {
+                        ScrollToBottom(null);
+                        return;
+                    }
+                }
 
-                        await field.ScrollToItem(already, VerticalAlignment.Bottom, false, int.MaxValue, ScrollIntoViewAlignment.Leading, false);
+                if (_isLoadingNextSlice || _isLoadingPreviousSlice)
+                {
+                    using (var cancellation = new System.Threading.CancellationTokenSource())
+                    {
+                        _pendingJumpCancellation = cancellation;
+                        try
+                        {
+                            // Slice loads hold this mutex until they finish. Wait
+                            // once for completion and release it before jumping.
+                            using (await _loadMoreLock.WaitAsync(cancellation.Token))
+                            {
+                                // Recover flags left behind by a failed loader.
+                                _isLoadingNextSlice = false;
+                                _isLoadingPreviousSlice = false;
+                                IsLoading = false;
+                            }
+                        }
+                        finally
+                        {
+                            if (ReferenceEquals(_pendingJumpCancellation, cancellation))
+                                _pendingJumpCancellation = null;
+                        }
+                    }
+                }
 
+                if (_navigationGeneration != navigationGeneration || _chat?.Id != chat.Id || _threadId != threadId || _forumThreadId != forumThreadId || _type != dialogType)
+                {
+                    return;
+                }
+
+                if (_type == DialogType.ScheduledMessages || _type == DialogType.EventLog)
+                {
+                    var already = Items.LastOrDefault();
+                    var field = ListField;
+                    if (already != null && field != null)
+                    {
+                        await field.ScrollToItem(already, VerticalAlignment.Bottom, false, int.MaxValue, ScrollIntoViewAlignment.Leading, true);
+                    }
+                }
+                else if (_goBackStack.Count > 0)
+                {
+                    var target = _goBackStack.Pop();
+                    await LoadMessageSliceAsync(null, target, disableAnimation: true);
+                }
+                else
+                {
+                    long lastMessageId;
+                    var thread = _thread;
+                    if (_isForumTopic)
+                    {
+                        lastMessageId = _forumTopic?.LastMessage?.Id ?? long.MaxValue;
+                    }
+                    else if (thread != null)
+                    {
+                        lastMessageId = thread.ReplyInfo?.LastMessageId ?? long.MaxValue;
+                    }
+                    else
+                    {
+                        lastMessageId = chat.LastMessage?.Id ?? long.MaxValue;
                     }
 
+                    await LoadMessageSliceAsync(null, lastMessageId, VerticalAlignment.Bottom, disableAnimation: true);
                 }
-
             }
-
-            else if (_goBackStack.Count > 0)
-
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
             {
-
-                await LoadMessageSliceAsync(null, _goBackStack.Pop());
-
+                Logs.Logger.Error(Logs.Target.Chat, ex.Message);
             }
-
-            else
-
+            finally
             {
-
-                var chat = _chat;
-
-                if (chat == null)
-
-                {
-
-                    return;
-
-                }
-
-
-
-                long lastMessageId;
-
-
-
-                var thread = _thread;
-
-                if (thread != null)
-
-                {
-
-                    lastMessageId = thread.ReplyInfo?.LastMessageId ?? long.MaxValue;
-
-                }
-
-                else
-
-                {
-
-                    lastMessageId = chat.LastMessage?.Id ?? long.MaxValue;
-
-                }
-
-
-
-                await LoadMessageSliceAsync(null, lastMessageId, VerticalAlignment.Bottom, disableAnimation: false);
-
+                _isExecutingPreviousSliceCommand = false;
             }
-
-
-
-            TextField?.Focus(FocusState.Programmatic);
-
         }
 
 
@@ -2419,10 +2578,20 @@ namespace Amugram.ViewModels
 
 
 
+        private static int _slowFirstSliceSamples;
+
         public async Task LoadMessageSliceAsync(long? previousId, long maxId, VerticalAlignment alignment = VerticalAlignment.Center, double? pixel = null, ScrollIntoViewAlignment? direction = null, bool? disableAnimation = null, bool second = false)
 
         {
+            var requestedThreadId = _threadId;
+            var requestedForumThreadId = _forumThreadId;
+            var requestedType = _type;
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var firstSliceStart = Items.Count == 0 && !second ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#else
+            const long firstSliceStart = 0L;
+#endif
             if (_type != DialogType.History && _type != DialogType.Thread && _type != DialogType.Pinned)
 
             {
@@ -2533,7 +2702,8 @@ namespace Amugram.ViewModels
 
             {
 
-                if (_isLoadingNextSlice || _isLoadingPreviousSlice || _chat?.Id != chat.Id)
+                if (_isLoadingNextSlice || _isLoadingPreviousSlice || _chat?.Id != chat.Id ||
+                    _threadId != requestedThreadId || _forumThreadId != requestedForumThreadId || _type != requestedType)
 
                 {
 
@@ -2605,13 +2775,17 @@ namespace Amugram.ViewModels
                 // work was still progressing and amplified the impression of a freeze.
 
                 var response = await send;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                var responseAt = firstSliceStart != 0 ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
                 var messagesValue = response.GetMessagesCompat();
 
                 if (messagesValue != null)
 
                 {
 
-                    if (_chat?.Id != chat.Id)
+                    if (_chat?.Id != chat.Id || _threadId != requestedThreadId ||
+                        _forumThreadId != requestedForumThreadId || _type != requestedType)
 
                     {
 
@@ -2645,7 +2819,29 @@ namespace Amugram.ViewModels
 
 
 
-                    var replied = messagesValue.OrderBy(x => x.Id).Select(x => _messageFactory.Create(this, x)).ToList();
+                    // TDLib history normally arrives newest first. Reverse strictly
+                    // descending results directly; preserve stable OrderBy behavior
+                    // for equal IDs or responses in any other order.
+                    bool descending = true;
+                    for (int i = 1; i < messagesValue.Count; i++)
+                    {
+                        if (messagesValue[i - 1].Id <= messagesValue[i].Id)
+                        {
+                            descending = false;
+                            break;
+                        }
+                    }
+                    List<MessageViewModel> replied;
+                    if (descending)
+                    {
+                        replied = new List<MessageViewModel>(messagesValue.Count);
+                        for (int i = messagesValue.Count - 1; i >= 0; i--)
+                            replied.Add(_messageFactory.Create(this, messagesValue[i]));
+                    }
+                    else
+                    {
+                        replied = messagesValue.OrderBy(x => x.Id).Select(x => _messageFactory.Create(this, x)).ToList();
+                    }
 
                     await ProcessMessagesAsync(chat, replied);
 
@@ -2814,6 +3010,18 @@ namespace Amugram.ViewModels
 
 
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                if (firstSliceStart != 0 && responseAt != 0)
+                {
+                    var end = System.Diagnostics.Stopwatch.GetTimestamp();
+                    var totalMs = (end - firstSliceStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    if (System.Threading.Interlocked.Increment(ref _slowFirstSliceSamples) <= 60)
+                        Amugram.Common.StartupDiagnostics.Trace("chat.firstSlice totalMs=" + (int)totalMs +
+                            " responseMs=" + (int)((responseAt - firstSliceStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency) +
+                            " messages=" + (Items?.Count ?? 0));
+                }
+#endif
+
                 _isLoadingNextSlice = false;
 
                 _isLoadingPreviousSlice = false;
@@ -2828,7 +3036,15 @@ namespace Amugram.ViewModels
 
 
 
+            if (_chat?.Id != chat.Id || _threadId != requestedThreadId ||
+                _forumThreadId != requestedForumThreadId || _type != requestedType)
+                return;
+
             await LoadMessageSliceAsync(null, maxId, alignment, pixel, direction, disableAnimation, true);
+
+            if (_chat?.Id != chat.Id || _threadId != requestedThreadId ||
+                _forumThreadId != requestedForumThreadId || _type != requestedType)
+                return;
 
             using (await _loadMoreLock.WaitAsync())
             {
@@ -4097,9 +4313,37 @@ namespace Amugram.ViewModels
 
         {
 
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var chatNavigationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            Amugram.Common.StartupDiagnostics.Trace("chat.nav.begin mode=" + mode);
+#endif
+
+            // ForumTopicsPage already owns the freshly loaded chat/topic rows.
+            // Reuse that data so opening a topic can paint its ChatView header
+            // without serially refetching chat, supergroup and topic metadata.
+            Chat preloadedForumChat = null;
+            ForumTopic preloadedForumTopic = null;
+            _isForumTopic = false;
+            _forumThreadId = 0;
+            _forumTopic = null;
+            Thread = null;
+            if (state != null)
+            {
+                state.TryGet("forum_chat", out preloadedForumChat);
+                state.TryGet("forum_topic", out preloadedForumTopic);
+                state.Remove("forum_chat");
+                state.Remove("forum_topic");
+            }
+
+#if DEBUG || AMUGRAM_DIAGNOSTICS
 
             Amugram.Common.StartupDiagnostics.ChatStage = "D0";
+
+            Amugram.Common.StartupDiagnostics.Trace("chat.nav.resolve.begin");
+
+#endif
+
+#if DEBUG
 
             Windows.Storage.ApplicationData.Current.LocalSettings.Values["PortLastChatError"] = null;
 
@@ -4139,7 +4383,7 @@ namespace Amugram.ViewModels
 
 
 
-                var threadChat = ProtoService.GetChat(result1);
+                var threadChat = preloadedForumChat?.Id == result1 ? preloadedForumChat : ProtoService.GetChat(result1);
                 if (threadChat == null)
                 {
                     threadChat = await ProtoService.SendAsync(new GetChat(result1)) as Chat;
@@ -4150,7 +4394,15 @@ namespace Amugram.ViewModels
                     return;
                 }
 
-                if (threadChat.Type is ChatTypeSupergroup threadSuper)
+                var preloadedTopicId = preloadedForumTopic?.Info?.GetForumTopicIdCompat() ?? 0;
+                var hasPreloadedForumTopic = threadChat.Type is ChatTypeSupergroup && result2 > 0 && result2 <= int.MaxValue && preloadedTopicId == result2;
+                if (hasPreloadedForumTopic)
+                {
+                    _isForumTopic = true;
+                    _forumThreadId = (int)result2;
+                    _forumTopic = preloadedForumTopic;
+                }
+                else if (threadChat.Type is ChatTypeSupergroup threadSuper)
                 {
                     var supergroup = ProtoService.GetSupergroup(threadSuper.SupergroupId);
                     if (supergroup == null)
@@ -4174,7 +4426,9 @@ namespace Amugram.ViewModels
 
                     var forumTopicId = (int)result2;
                     _forumThreadId = forumTopicId;
-                    _forumTopic = await ProtoService.SendAsync(new GetForumTopic(result1, forumTopicId)) as ForumTopic;
+                    _forumTopic = preloadedTopicId == result2
+                        ? preloadedForumTopic
+                        : await ProtoService.SendAsync(new GetForumTopic(result1, forumTopicId)) as ForumTopic;
                 }
 
                 // A forum topic id is a MessageTopicForum identifier, not a
@@ -4200,7 +4454,7 @@ namespace Amugram.ViewModels
 
 
 
-            var chat = ProtoService.GetChat((long)parameter);
+            var chat = preloadedForumChat?.Id == (long)parameter ? preloadedForumChat : ProtoService.GetChat((long)parameter);
 
             if (chat == null)
 
@@ -4237,10 +4491,13 @@ namespace Amugram.ViewModels
 
 
             Chat = chat;
+            if (_type == DialogType.History) _ = LoadBotIntroForChatAsync(chat);
 
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
 
             Amugram.Common.StartupDiagnostics.ChatStage = "D1";
+
+            Amugram.Common.StartupDiagnostics.Trace("chat.nav.chatReady.ms=" + ((System.Diagnostics.Stopwatch.GetTimestamp() - chatNavigationStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
 
 #endif
 
@@ -4362,7 +4619,7 @@ namespace Amugram.ViewModels
 
 
 
-                        LoadMessageSliceAsync(null, start, VerticalAlignment.Bottom, pixel);
+                        _ = LoadInitialHistoryAsync(chat.Id, _threadId, start, VerticalAlignment.Bottom, pixel);
 
                     }
 
@@ -4374,7 +4631,7 @@ namespace Amugram.ViewModels
 
 
 
-                        LoadMessageSliceAsync(null, start, VerticalAlignment.Bottom);
+                        _ = LoadInitialHistoryAsync(chat.Id, _threadId, start, VerticalAlignment.Bottom);
 
                     }
 
@@ -4388,7 +4645,7 @@ namespace Amugram.ViewModels
 
 
 
-                    LoadMessageSliceAsync(null, lastReadMessageId, VerticalAlignment.Top);
+                    _ = LoadInitialHistoryAsync(chat.Id, _threadId, lastReadMessageId, VerticalAlignment.Top);
 
                 }
 
@@ -4500,9 +4757,11 @@ namespace Amugram.ViewModels
 
             ProtoService.Send(new OpenChat(chat.Id));
 
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
 
             Amugram.Common.StartupDiagnostics.ChatStage = "D2";
+
+            Amugram.Common.StartupDiagnostics.Trace("chat.nav.openChatSent.ms=" + ((System.Diagnostics.Stopwatch.GetTimestamp() - chatNavigationStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
 
 #endif
 
@@ -4514,9 +4773,11 @@ namespace Amugram.ViewModels
 
 
 
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
 
                 Amugram.Common.StartupDiagnostics.ChatStage = "D3";
+
+                Amugram.Common.StartupDiagnostics.Trace("chat.nav.delegateUpdate.begin.ms=" + ((System.Diagnostics.Stopwatch.GetTimestamp() - chatNavigationStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
 
 #endif
 
@@ -4732,9 +4993,11 @@ namespace Amugram.ViewModels
 
                 ShowSwitchInline(state);
 
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
 
                 Amugram.Common.StartupDiagnostics.ChatStage = "D9";
+
+                Amugram.Common.StartupDiagnostics.Trace("chat.nav.hydrationReady.ms=" + ((System.Diagnostics.Stopwatch.GetTimestamp() - chatNavigationStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
 
 #endif
 
@@ -4776,9 +5039,25 @@ namespace Amugram.ViewModels
 
 
 
+        private async Task LoadInitialHistoryAsync(long chatId, long threadId, long maxId, VerticalAlignment alignment, double? pixel = null)
+        {
+            var forumThreadId = _forumThreadId;
+            if (_type == DialogType.History)
+            {
+                // Let the page present its header and composer before history
+                // realization competes for the UI thread on low memory phones.
+                await Windows.UI.Xaml.Window.Current.Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => { });
+                if (_chat?.Id != chatId || _threadId != threadId || _forumThreadId != forumThreadId)
+                    return;
+            }
+            await LoadMessageSliceAsync(null, maxId, alignment, pixel);
+        }
+
         public override void OnNavigatingFrom(NavigatingEventArgs args)
 
         {
+            _navigationGeneration++;
+            _pendingJumpCancellation?.Cancel();
 
             //Aggregator.Unsubscribe(this);
 
@@ -5134,11 +5413,15 @@ namespace Amugram.ViewModels
 
 
 
-                if (((draft.ReplyTo as InputMessageReplyToMessage)?.MessageId ?? 0) != 0)
+                var localReply = draft.ReplyTo as InputMessageReplyToMessage;
+                var externalReply = draft.ReplyTo as InputMessageReplyToExternalMessage;
+                var draftReplyId = localReply?.MessageId ?? externalReply?.MessageId ?? 0;
+                var draftReplyChatId = externalReply?.ChatId ?? chat.Id;
+                if (draftReplyId != 0)
 
                 {
 
-                    var response = await ProtoService.SendAsync(new GetMessage(chat.Id, (draft.ReplyTo as InputMessageReplyToMessage)?.MessageId ?? 0));
+                    var response = await ProtoService.SendAsync(new GetMessage(draftReplyChatId, draftReplyId));
 
                     if (response is Message message)
 
@@ -5147,7 +5430,7 @@ namespace Amugram.ViewModels
                         ComposerHeader = new MessageComposerHeader
                         {
                             ReplyToMessage = _messageFactory.Create(this, message),
-                            ReplyToQuote = (draft.ReplyTo as InputMessageReplyToMessage)?.Quote
+                            ReplyToQuote = localReply?.Quote ?? externalReply?.Quote
                         };
 
                     }
@@ -5355,7 +5638,7 @@ namespace Amugram.ViewModels
 
 
                 draft = new DraftMessage(
-                    Amugram.Common.TdExtensions.CreateLegacyReplyTo(reply, embedded?.ReplyToQuote),
+                    Amugram.Common.TdExtensions.CreateReplyTo(_chat.Id, embedded?.ReplyToMessage?.ChatId ?? 0, reply, embedded?.ReplyToQuote),
                     0,
                     Amugram.Common.TdExtensions.CreateLegacyDraftText(formattedText, false),
                     0,
@@ -5549,7 +5832,7 @@ namespace Amugram.ViewModels
 
 
 
-        private async Task<BaseObject> SendMessageAsync(Chat chat, long replyToMessageId, InputTextQuote quote, InputMessageContent inputMessageContent, MessageSendOptions options)
+        private async Task<BaseObject> SendMessageAsync(Chat chat, long replyToMessageId, InputTextQuote quote, InputMessageContent inputMessageContent, MessageSendOptions options, long replyChatId)
         {
             if (options == null)
             {
@@ -5562,7 +5845,7 @@ namespace Amugram.ViewModels
             return await ProtoService.SendAsync(new SendMessage(
                 chat.Id,
                 Amugram.Common.TdExtensions.CreateLegacyTopic(_threadId, _isForumTopic),
-                Amugram.Common.TdExtensions.CreateLegacyReplyTo(replyToMessageId, quote),
+                Amugram.Common.TdExtensions.CreateReplyTo(chat.Id, replyChatId, replyToMessageId, quote),
                 options,
                 null,
                 inputMessageContent));
@@ -5828,6 +6111,7 @@ namespace Amugram.ViewModels
             {
 
                 var replyQuote = _composerHeader?.ReplyToQuote;
+                var replyChatId = _composerHeader?.ReplyToMessage?.ChatId ?? 0;
                 var reply = GetReply(true);
 
 
@@ -5840,7 +6124,7 @@ namespace Amugram.ViewModels
 
                     var input = new InputMessageDice(dice, true);
 
-                    await SendMessageAsync(chat, reply, replyQuote, input, options);
+                    await SendMessageAsync(chat, reply, replyQuote, input, options, replyChatId);
 
                 }
 
@@ -5858,7 +6142,7 @@ namespace Amugram.ViewModels
 
                             var input = Amugram.Common.TdExtensions.CreateLegacyInputMessageText(split, disablePreview, true);
 
-                            await SendMessageAsync(chat, reply, replyQuote, input, options);
+                            await SendMessageAsync(chat, reply, replyQuote, input, options, replyChatId);
 
                         }
 
@@ -5870,7 +6154,7 @@ namespace Amugram.ViewModels
 
                         var input = Amugram.Common.TdExtensions.CreateLegacyInputMessageText(formattedText, disablePreview, true);
 
-                        await SendMessageAsync(chat, reply, replyQuote, input, options);
+                        await SendMessageAsync(chat, reply, replyQuote, input, options, replyChatId);
 
                     }
 
@@ -6386,6 +6670,85 @@ namespace Amugram.ViewModels
             }
 
             await _voipService.JoinGroupCallAsync(chat);
+        }
+
+        public async Task<int> CreateGroupVoiceChatAsync()
+        {
+            var chat = _chat;
+            if (chat == null ||
+                _isCreatingGroupVoiceChat ||
+                (!(chat.Type is ChatTypeBasicGroup) &&
+                 !(chat.Type is ChatTypeSupergroup supergroup && !supergroup.IsChannel)))
+            {
+                return 0;
+            }
+
+            _isCreatingGroupVoiceChat = true;
+            try
+            {
+                var response = await ProtoService.SendAsync(
+                    new CreateVideoChat(chat.Id, string.Empty, 0, false));
+
+                var createdCall = response as GroupCallId;
+                if (createdCall == null || createdCall.Id == 0)
+                {
+                    await MessagePopup.ShowAsync(
+                        Amugram.Services.LocaleService.Current.GetString("Additional.GroupVoiceChatCreateFailed"),
+                        Strings.Resources.AppName,
+                        Strings.Resources.OK);
+                    return 0;
+                }
+
+                Chat updatedChat = chat;
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    var refreshed = await ProtoService.SendAsync(new GetChat(chat.Id)) as Chat;
+                    if (refreshed != null)
+                    {
+                        updatedChat = refreshed;
+                    }
+
+                    if (updatedChat.VideoChat != null &&
+                        updatedChat.VideoChat.GroupCallId == createdCall.Id)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(100);
+                }
+
+                if (updatedChat.VideoChat == null ||
+                    updatedChat.VideoChat.GroupCallId != createdCall.Id)
+                {
+                    await MessagePopup.ShowAsync(
+                        Amugram.Services.LocaleService.Current.GetString("Additional.GroupVoiceChatCreateFailed"),
+                        Strings.Resources.AppName,
+                        Strings.Resources.OK);
+                    return 0;
+                }
+
+                if (_chat?.Id == chat.Id)
+                {
+                    Chat = updatedChat;
+                    await _voipService.JoinGroupCallAsync(updatedChat);
+                }
+
+                return createdCall.Id;
+            }
+            catch (Exception ex)
+            {
+                Amugram.Common.StartupDiagnostics.Trace(
+                    "group.call.create failed hresult=0x" + ex.HResult.ToString("X8"));
+                await MessagePopup.ShowAsync(
+                    Amugram.Services.LocaleService.Current.GetString("Additional.GroupVoiceChatCreateFailed"),
+                    Strings.Resources.AppName,
+                    Strings.Resources.OK);
+                return 0;
+            }
+            finally
+            {
+                _isCreatingGroupVoiceChat = false;
+            }
         }
 
         public void LeaveGroupCall()
@@ -7044,7 +7407,8 @@ namespace Amugram.ViewModels
 
                 var first = dialog.SelectedDates.FirstOrDefault();
 
-                var offset = first.Date.ToTimestamp();
+                // Search for the latest message on the selected local day.
+                var offset = first.Date.AddDays(1).ToTimestamp() - 1;
 
 
 
@@ -7675,6 +8039,18 @@ namespace Amugram.ViewModels
         //}
 
 
+
+        // Release detached chat messages after a successful Mini App navigation
+        // on low-memory phones. Their media references can retain large images.
+        internal void ReleaseForMiniApp()
+        {
+            AttachChanged = null;
+            using (SuppressEvents())
+            {
+                Clear();
+                _messages.Clear();
+            }
+        }
 
         public bool ContainsKey(long id)
 

@@ -20,9 +20,66 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0,6,12,6"/>
             <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundBaseHighBrush}"/>
+            <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}"/>
+            <Setter Property="Foreground" Value="{ThemeResource PageHeaderForegroundBrush}"/>
+            <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <!-- The text host and placeholder share the same padding and origin. -->
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Focused"/>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="ContentElement.Opacity" Value="0.6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Opacity" Value="0.4"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="ButtonStates">
+                                    <VisualState x:Name="ButtonVisible">
+                                        <VisualState.Setters>
+                                            <Setter Target="DeleteButton.Visibility" Value="Visible"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="ButtonCollapsed"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="BorderElement" Grid.ColumnSpan="2"
+                                Background="{TemplateBinding Background}" Control.IsTemplateFocusTarget="True"/>
+                            <ScrollViewer x:Name="ContentElement"
+                                Margin="{TemplateBinding BorderThickness}"
+                                FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
+                                Foreground="{TemplateBinding Foreground}"
+                                Padding="{TemplateBinding Padding}" IsTabStop="False"
+                                HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden"
+                                ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock x:Name="PlaceholderTextContentPresenter"
+                                Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}"
+                                FontFamily="{TemplateBinding FontFamily}"
+                                Foreground="{TemplateBinding Foreground}" Opacity="0.65"
+                                TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                            <Button x:Name="DeleteButton" Grid.Column="1"
+                                Style="{StaticResource TextDeleteButtonStyle}" Visibility="Collapsed"
+                                Width="40" Height="40" Margin="0" VerticalAlignment="Center" IsTabStop="False"
+                                AutomationProperties.Name="{CustomResource Delete}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="ForumCreateButtonStyle" TargetType="Button">
@@ -50,8 +107,8 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
-            <Setter Property="MinHeight" Value="68"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="MinHeight" Value="72"/>
             <Setter Property="Background" Value="Transparent"/>
         </Style>
     </local:HostedPage.Resources>
@@ -62,16 +119,17 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Margin="12,8,12,8">
+        <Grid Margin="12,10,12,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition x:Name="CreateTopicColumn" Width="48"/>
+                <ColumnDefinition x:Name="CreateTopicColumn" Width="56"/>
             </Grid.ColumnDefinitions>
 
             <Border
                 Height="48"
-                Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}"
-                BorderBrush="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                Margin="0,0,8,0"
+                Background="{ThemeResource PageBackgroundDarkBrush}"
+                BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
                 BorderThickness="1"
                 CornerRadius="10">
                 <Grid>
@@ -80,20 +138,25 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <FontIcon
-                        Glyph="&#xE721;"
-                        FontFamily="Segoe MDL2 Assets"
-                        FontSize="17"
-                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                    <Grid Width="18" Height="18"
                         HorizontalAlignment="Center"
-                        VerticalAlignment="Center"/>
+                        VerticalAlignment="Center" IsHitTestVisible="False">
+                        <Ellipse Width="11" Height="11" Margin="1,1,0,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Stroke="{ThemeResource SystemControlForegroundBaseMediumBrush}" StrokeThickness="1.6"/>
+                        <Line X1="10" Y1="10" X2="16" Y2="16" StrokeThickness="1.6"
+                            StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                            Stroke="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                    </Grid>
 
                     <TextBox
                         x:Name="SearchBox"
                         Grid.Column="1"
                         Style="{StaticResource ForumSearchInputStyle}"
+                        AutomationProperties.Name="{CustomResource Search}"
                         PlaceholderText="{CustomResource Search}"
                         TextChanged="SearchBox_TextChanged"/>
+
                 </Grid>
             </Border>
 
@@ -116,6 +179,7 @@
                 ItemsSource="{x:Bind Topics}"
                 IsItemClickEnabled="True"
                 ItemClick="TopicsList_ItemClick"
+                ContainerContentChanging="TopicsList_ContainerContentChanging"
                 SelectionMode="None"
                 HorizontalContentAlignment="Stretch"
                 Background="Transparent"
@@ -123,33 +187,35 @@
 
                 <ListView.ItemTemplate>
                     <DataTemplate>
-                        <Grid MinHeight="68" Background="Transparent"
+                        <Grid MinHeight="76" Padding="12,4,12,4" Background="Transparent"
                               Holding="Topic_Holding"
-                              RightTapped="Topic_RightTapped">
+                              RightTapped="Topic_RightTapped"
+                              AutomationProperties.Name="{Binding AutomationName}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="58"/>
+                                <ColumnDefinition Width="60"/>
                                 <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="80"/>
                             </Grid.ColumnDefinitions>
 
-                            <Grid
-                                Width="40"
-                                Height="40"
-                                Margin="10,0,8,0"
+                            <Border
+                                Width="48"
+                                Height="48"
+                                Margin="0,0,12,0"
+                                CornerRadius="24"
+                                Background="{Binding IconBackgroundBrush}"
                                 HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Holding="Topic_Holding"
-                                RightTapped="Topic_RightTapped">
-                                <Grid
-                                    Width="28"
-                                    Height="28"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding DefaultIconVisibility}">
-                                    <Path
-                                        Fill="{Binding IconBrush}"
-                                        Stretch="Uniform"
-                                        Data="M2.00003 14C2.00003 7.37258 7.37261 2 14 2C20.6274 2 26 7.37258 26 14C26 20.6274 20.6274 26 14 26C11.964 26 10.0446 25.4924 8.36332 24.5963L3.59342 25.9527C2.65148 26.2206 1.78133 25.3504 2.04919 24.4085L3.40531 19.6396C2.50826 17.9577 2.00003 16.0372 2.00003 14Z"/>
+                                VerticalAlignment="Center">
+                                <Grid>
+                                    <Grid
+                                        Width="34"
+                                        Height="34"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding DefaultIconVisibility}">
+                                        <Path
+                                            Fill="{Binding IconBrush}"
+                                            Stretch="Uniform"
+                                            Data="M2.00003 14C2.00003 7.37258 7.37261 2 14 2C20.6274 2 26 7.37258 26 14C26 20.6274 20.6274 26 14 26C11.964 26 10.0446 25.4924 8.36332 24.5963L3.59342 25.9527C2.65148 26.2206 1.78133 25.3504 2.04919 24.4085L3.40531 19.6396C2.50826 17.9577 2.00003 16.0372 2.00003 14Z"/>
                                     <TextBlock
                                         Text="{Binding Initial}"
                                         FontSize="15"
@@ -158,61 +224,84 @@
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         Margin="0,-1,0,0"/>
+                                    </Grid>
+
+                                    <TextBlock
+                                        Text="#"
+                                        FontSize="30"
+                                        FontWeight="SemiBold"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Visibility="{Binding GeneralIconVisibility}"/>
+
+                                    <ContentControl
+                                        Width="34"
+                                        Height="34"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        Visibility="{Binding CustomEmojiVisibility}"
+                                        DataContextChanged="TopicCustomEmoji_DataContextChanged"
+                                        Loaded="TopicCustomEmoji_Loaded"/>
                                 </Grid>
+                            </Border>
 
-                                <TextBlock
-                                    Text="#"
-                                    FontSize="26"
-                                    FontWeight="SemiBold"
-                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    Visibility="{Binding GeneralIconVisibility}"/>
-
-                                <ContentControl
-                                    Width="28"
-                                    Height="28"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    Visibility="{Binding CustomEmojiVisibility}"
-                                    Loaded="TopicCustomEmoji_Loaded"/>
-                            </Grid>
-
-                            <Grid Grid.Column="1" Margin="0,9,8,8">
+                            <Grid Grid.Column="1" Margin="0,2,8,2">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <Grid>
+                                <Grid
+                                    x:Name="TopicTitleRow"
+                                    SizeChanged="TopicTitleRow_SizeChanged">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock
+                                        x:Name="TopicTitleText"
                                         Text="{Binding Name}"
                                         Grid.Column="0"
-                                        FontSize="15"
+                                        FontSize="16"
                                         FontWeight="SemiBold"
                                         Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
                                         TextTrimming="CharacterEllipsis"
-                                        MaxLines="1"/>
-
-                                    <FontIcon
+                                        MaxLines="1"
+                                        DataContextChanged="TopicTitleText_DataContextChanged"
+                                        Loaded="TopicTitleText_Loaded"/>
+                                    <StackPanel
+                                        x:Name="TopicTitleIndicators"
                                         Grid.Column="1"
-                                        Glyph="{Binding StatusGlyph}"
-                                        FontFamily="Segoe MDL2 Assets"
-                                        FontSize="12"
-                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                        Margin="8,2,0,0"
-                                        Visibility="{Binding StatusVisibility}"/>
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                        <FontIcon
+                                            Glyph="{Binding StatusGlyph}"
+                                            FontFamily="Segoe MDL2 Assets"
+                                            FontSize="12"
+                                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                            Visibility="{Binding StatusVisibility}"
+                                            Margin="6,0,0,0"
+                                            VerticalAlignment="Center"/>
+                                        <FontIcon
+                                            Glyph="&#xE198;"
+                                            FontFamily="Segoe MDL2 Assets"
+                                            FontSize="12"
+                                            Margin="6,0,0,0"
+                                            Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{CustomResource MuteNotifications}"
+                                            Visibility="{Binding MutedVisibility}"/>
+                                    </StackPanel>
+
                                 </Grid>
 
                                 <TextBlock
                                     Grid.Row="1"
                                     Margin="0,3,0,0"
-                                    FontSize="13"
+                                    FontSize="14"
                                     TextTrimming="CharacterEllipsis"
                                     TextWrapping="NoWrap"
                                     MaxLines="1">
@@ -224,29 +313,24 @@
                                         Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
                                 </TextBlock>
 
-                                <Border
-                                    Grid.Row="2"
-                                    Height="1"
-                                    Margin="0,7,0,0"
-                                    Background="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                                    Opacity="0.35"
-                                    VerticalAlignment="Bottom"/>
                             </Grid>
 
                             <Grid
                                 Grid.Column="2"
-                                Width="58"
-                                Margin="0,8,10,7">
+                                Width="80"
+                                Margin="0,4,0,4">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
 
-                                <TextBlock
-                                    Text="{Binding Time}"
-                                    FontSize="11"
-                                    Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                    HorizontalAlignment="Right"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <TextBlock
+                                        Text="{Binding Time}"
+                                        FontSize="11"
+                                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                                        VerticalAlignment="Center"/>
+                                </StackPanel>
 
                                 <StackPanel
                                     Grid.Row="1"
@@ -254,6 +338,7 @@
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center">
                                     <Border
+                                        Margin="4,0,0,0"
                                         Background="{ThemeResource SystemControlHighlightAccentBrush}"
                                         CornerRadius="10"
                                         MinWidth="20"
@@ -269,7 +354,6 @@
                                     </Border>
 
                                     <Border
-                                        Margin="4,0,0,0"
                                         Background="{ThemeResource SystemControlHighlightAccentBrush}"
                                         CornerRadius="10"
                                         Width="20"

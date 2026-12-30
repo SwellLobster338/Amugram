@@ -162,27 +162,48 @@ namespace Amugram.Views
                 return;
             }
 
+            if (Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+            {
+                ViewModel.ShareLink = uri;
+                ViewModel.ShareTitle = url;
+            }
+
+            InstantViewUnavailable.Visibility = Visibility.Collapsed;
             ViewModel.IsLoading = true;
 
-            var response = await ViewModel.ProtoService.SendAsync(new GetWebPageInstantView(url, true));
-            if (response is WebPageInstantView instantView)
+            try
             {
-                if (Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+                var response = await ViewModel.ProtoService.SendAsync(new GetWebPageInstantView(url, true));
+                if (response is WebPageInstantView instantView)
                 {
-                    ViewModel.ShareLink = uri;
-                    ViewModel.ShareTitle = url;
-
                     //if (uri.Fragment.Length > 0 && _anchors.TryGetValue(uri.Fragment.Substring(1), out Border anchor))
                     //{
                     //    await ScrollingHost.ScrollToItem(anchor, SnapPointsAlignment.Near, false);
                     //}
-                }
 
-                UpdateView(instantView);
+                    UpdateView(instantView);
+                }
+                else
+                {
+                    ShowInstantViewUnavailable();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("InstantPage: failed to load instant view: " + ex.Message);
+                ShowInstantViewUnavailable();
+            }
+            finally
+            {
                 ViewModel.IsLoading = false;
             }
 
             base.OnNavigatedTo(e);
+        }
+
+        private void ShowInstantViewUnavailable()
+        {
+            InstantViewUnavailable.Visibility = Visibility.Visible;
         }
 
         private WebPageInstantView _instantView;
@@ -1115,9 +1136,7 @@ namespace Amugram.Views
                 }
             }
 
-            var flip = new FlipView();
-            flip.ItemsSource = items;
-            flip.MaxHeight = 420;
+            var flip = new RichSlideshowView(items) { MaxHeight = 420 };
 
             element.Children.Add(flip);
 
@@ -1293,7 +1312,7 @@ namespace Amugram.Views
                     {
                         var highlight = new TextHighlighter();
                         highlight.Background = new SolidColorBrush(Colors.PaleGoldenrod);
-                        highlight.Ranges.Add(new TextRange { StartIndex = offset, Length = plainText.Text.Length });
+                        highlight.Ranges.Add(new Windows.UI.Xaml.Documents.TextRange { StartIndex = offset, Length = plainText.Text.Length });
 
                         textBlock.TextHighlighters.Add(highlight);
                     }

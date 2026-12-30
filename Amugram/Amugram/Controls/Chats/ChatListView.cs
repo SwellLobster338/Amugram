@@ -42,7 +42,9 @@ namespace Amugram.Controls.Chats
         {
             if (ScrollingHost != null)
             {
-                ScrollingHost.ChangeView(null, ScrollingHost.ScrollableHeight, null);
+                // The down button should respond immediately even while media
+                // realization is keeping the UI thread busy.
+                ScrollingHost.ChangeView(null, ScrollingHost.ScrollableHeight, null, true);
             }
         }
 
@@ -169,7 +171,6 @@ namespace Amugram.Controls.Chats
                     else
                     {
                         SetScrollMode(ItemsUpdatingScrollMode.KeepLastItemInView, true);
-                        Logs.Logger.Debug(Logs.Target.Chat, "Setting scroll mode to KeepLastItemInView");
                     }
                 }
             }
@@ -213,15 +214,17 @@ namespace Amugram.Controls.Chats
 
             if (mode == ItemsUpdatingScrollMode.KeepItemsInView && (force || scroll.VerticalOffset < 200))
             {
-                Debug.WriteLine("Changed scrolling mode to KeepItemsInView");
-
-                panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepItemsInView;
+                if (panel.ItemsUpdatingScrollMode != ItemsUpdatingScrollMode.KeepItemsInView)
+                {
+                    panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepItemsInView;
+                }
             }
             else if (mode == ItemsUpdatingScrollMode.KeepLastItemInView && (force || scroll.ScrollableHeight - scroll.VerticalOffset < 200))
             {
-                Debug.WriteLine("Changed scrolling mode to KeepLastItemInView");
-
-                panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
+                if (panel.ItemsUpdatingScrollMode != ItemsUpdatingScrollMode.KeepLastItemInView)
+                {
+                    panel.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
+                }
             }
         }
 

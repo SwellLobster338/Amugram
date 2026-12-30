@@ -10,108 +10,118 @@
                  >
 
     <local:HostedPage.Header><controls:PageHeader Text="{CustomResource Desktop.PowerUsage}" /></local:HostedPage.Header>
-    <Grid Background="{ThemeResource PageBackgroundDarkBrush}">
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
         <ScrollViewer x:Name="ScrollingHost"
+                      HorizontalScrollBarVisibility="Disabled"
+                      HorizontalScrollMode="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       VerticalScrollMode="Auto">
-            <controls:DesktopSettingsPanel HasTopPadding="False">
-                <controls:DesktopHeaderedControl x:Name="AutoPanel"
-                                          x:Load="{x:Bind ViewModel.IsAutoSupported}"
-                                          Footer="{CustomResource Desktop.LitePowerSaverInfo}">
-                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.IsAutoEnabled, Mode=TwoWay}"
-                              Content="{CustomResource Desktop.LitePowerSaver}"
-                               />
-                </controls:DesktopHeaderedControl>
+            <StackPanel Margin="12,8,12,24" MaxWidth="640">
+                <Border x:Name="AutoPanel"
+                        x:Load="{x:Bind ViewModel.IsAutoSupported}"
+                        Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Padding="12"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <CheckBox MinHeight="48"
+                                  IsChecked="{x:Bind ViewModel.IsAutoEnabled, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LitePowerSaver}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <TextBlock Text="{CustomResource Desktop.LitePowerSaverInfo}"
+                                   Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="4,4,4,0"/>
+                    </StackPanel>
+                </Border>
 
-                <controls:DesktopHeaderedControl Header="{CustomResource Desktop.LiteOptionsTitle}"
-                                          IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}">
-                    <controls:DesktopSettingsExpander>
-                        <controls:DesktopSettingsExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="42" />
-                                    <ColumnDefinition />
-                                </Grid.ColumnDefinitions>
-                                <CheckBox MinWidth="0" IsChecked="{x:Bind ViewModel.AutoPlayStickersAll, Mode=TwoWay}"
-                                          Margin="2,-11,0,-12" />
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Padding="12"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="{CustomResource Desktop.LiteOptionsTitle}"
+                                   Style="{StaticResource AmugramMobileSectionTextStyle}"
+                                   TextWrapping="Wrap"
+                                   Margin="4,0,4,8"/>
+                        <CheckBox MinHeight="48" IsThreeState="True"
+                                  IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayStickersAll, Mode=TwoWay}">
+                            <TextBlock Style="{StaticResource AmugramMobileBodyTextStyle}" TextWrapping="Wrap">
+                                <Run Text="{CustomResource Desktop.LiteOptionsStickers}"/>
+                                <Run Text="{x:Bind ViewModel.AutoPlayStickersCount, Mode=OneWay}" FontWeight="SemiBold"/>
+                            </TextBlock>
+                        </CheckBox>
+                        <Rectangle Height="1" Fill="{StaticResource AmugramMobileSeparatorBrush}" Margin="4,0,0,0"/>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayStickers, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayKeyboard}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayStickersInChats, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayChat}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <Rectangle Height="1" Fill="{StaticResource AmugramMobileSeparatorBrush}" Margin="4,4,0,4"/>
+                        <CheckBox MinHeight="48" IsThreeState="True"
+                                  IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayEmojiAll, Mode=TwoWay}">
+                            <TextBlock Style="{StaticResource AmugramMobileBodyTextStyle}" TextWrapping="Wrap">
+                                <Run Text="{CustomResource Desktop.LiteOptionsEmoji}"/>
+                                <Run Text="{x:Bind ViewModel.AutoPlayEmojiCount, Mode=OneWay}" FontWeight="SemiBold"/>
+                            </TextBlock>
+                        </CheckBox>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayEmoji, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayKeyboard}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayEmojiInChats, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayChat}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <Rectangle Height="1" Fill="{StaticResource AmugramMobileSeparatorBrush}" Margin="4,4,0,4"/>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayVideos, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayVideo}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                        <CheckBox MinHeight="48" IsEnabled="{x:Bind ViewModel.IsAutoDisabled, Mode=OneWay}"
+                                  IsChecked="{x:Bind ViewModel.AutoPlayAnimations, Mode=TwoWay}">
+                            <TextBlock Text="{CustomResource Desktop.LiteOptionsAutoplayGifs}"
+                                       Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                       TextWrapping="Wrap"/>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
 
-                                <TextBlock Grid.Column="1">
-                                    <Run Text="{CustomResource Desktop.LiteOptionsStickers}" />
-                                    <Run Text="{x:Bind ViewModel.AutoPlayStickersCount, Mode=OneWay}"
-                                         FontWeight="SemiBold" />
-                                </TextBlock>
-                            </Grid>
-                        </controls:DesktopSettingsExpander.Header>
-                        <StackPanel>
-                            <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayStickers, Mode=TwoWay}"
-                                      Content="{CustomResource Desktop.LiteOptionsAutoplayKeyboard}"
-                                      
-                                      Background="Transparent"
-                                      BorderThickness="0,0,0,1"
-                                      Radius="0" />
-
-                            <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayStickersInChats, Mode=TwoWay}"
-                                      Content="{CustomResource Desktop.LiteOptionsAutoplayChat}"
-                                      
-                                      Background="Transparent"
-                                      Radius="0,0,4,4" />
-                        </StackPanel>
-                    </controls:DesktopSettingsExpander>
-
-                    <controls:DesktopSettingsExpander>
-                        <controls:DesktopSettingsExpander.Header>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="42" />
-                                    <ColumnDefinition />
-                                </Grid.ColumnDefinitions>
-
-                                <CheckBox MinWidth="0" IsChecked="{x:Bind ViewModel.AutoPlayEmojiAll, Mode=TwoWay}"
-                                          Margin="2,-11,0,-12" />
-
-                                <TextBlock Grid.Column="1">
-                                    <Run Text="{CustomResource Desktop.LiteOptionsEmoji}" />
-                                    <Run Text="{x:Bind ViewModel.AutoPlayEmojiCount, Mode=OneWay}"
-                                         FontWeight="SemiBold" />
-                                </TextBlock>
-                            </Grid>
-                        </controls:DesktopSettingsExpander.Header>
-                        <StackPanel>
-                            <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayEmoji, Mode=TwoWay}"
-                                      Content="{CustomResource Desktop.LiteOptionsAutoplayKeyboard}"
-                                      
-                                      Background="Transparent"
-                                      BorderThickness="0,0,0,1"
-                                      Radius="0" />
-
-                            
-
-                            <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayEmojiInChats, Mode=TwoWay}"
-                                      Content="{CustomResource Desktop.LiteOptionsAutoplayChat}"
-                                      
-                                      Background="Transparent"
-                                      Radius="0,0,4,4" />
-                        </StackPanel>
-                    </controls:DesktopSettingsExpander>
-
-                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayVideos, Mode=TwoWay}"
-                              Content="{CustomResource Desktop.LiteOptionsAutoplayVideo}"
-                               />
-
-                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AutoPlayAnimations, Mode=TwoWay}"
-                              Content="{CustomResource Desktop.LiteOptionsAutoplayGifs}"
-                               />
-                </controls:DesktopHeaderedControl>
-
-                <controls:DesktopHeaderedControl IsFooterLink="True"
-                                          Footer="{x:Bind ConvertAnimationsFooter(ViewModel.AreAnimationsEnabled), Mode=OneWay}"
-                                          Click="HeaderedControl_Click">
-                    <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.AreSmoothTransitionsEnabled, Mode=TwoWay}"
-                              IsEnabled="{x:Bind ViewModel.AreAnimationsEnabled, Mode=OneWay}"
-                              Content="{CustomResource Desktop.LiteOptionsAnimationEffects}"
-                               />
-                </controls:DesktopHeaderedControl>
-            </controls:DesktopSettingsPanel>
+                <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                        Padding="12">
+                    <CheckBox MinHeight="48"
+                              IsChecked="{x:Bind ViewModel.AreSmoothTransitionsEnabled, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.AreAnimationsEnabled, Mode=OneWay}">
+                        <TextBlock Text="{CustomResource Desktop.LiteOptionsAnimationEffects}"
+                                   Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                   TextWrapping="Wrap"/>
+                    </CheckBox>
+                </Border>
+                <HyperlinkButton Click="HeaderedControl_Click"
+                                 HorizontalAlignment="Left"
+                                 HorizontalContentAlignment="Left"
+                                 Margin="12,0,12,8"
+                                 Padding="0,4">
+                    <TextBlock Text="{x:Bind ConvertAnimationsFooter(ViewModel.AreAnimationsEnabled), Mode=OneWay}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"/>
+                </HyperlinkButton>
+            </StackPanel>
         </ScrollViewer>
     </Grid>
 </local:HostedPage>

@@ -24,8 +24,11 @@ namespace Amugram.Views
         private void AddModernMessageFeatures(MenuFlyout flyout, Amugram.ViewModels.MessageViewModel message, MessageProperties properties)
         {
             if ((message.Content is MessageVoiceNote || message.Content is MessageVideoNote) && properties?.CanRecognizeSpeech == true)
-                AddModernFeature(flyout, "Расшифровать", async () => await new SpeechRecognitionPopup(ViewModel.ProtoService, message.ChatId, message.Id,
-                    properties.HasProtectedContentByCurrentUser || properties.HasProtectedContentByOtherUser).ShowQueuedAsync(ViewModel.NavigationService));
+                AddModernFeature(flyout, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText329"), async () =>
+                {
+                    var result = await ViewModel.ProtoService.SendAsync(new RecognizeSpeech(message.ChatId, message.Id));
+                    if (result is Error error) throw new InvalidOperationException(error.Message);
+                });
             if (!(message.Content is MessageChecklist checklist)) return;
             if (properties?.CanBeEdited == true)
                 AddModernFeature(flyout, "Изменить чек-лист", async () => await new ChecklistPopup(ViewModel.ProtoService,

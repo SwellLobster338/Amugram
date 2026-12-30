@@ -1,16 +1,19 @@
 using System.Linq;
 using Telegram.Td.Api;
 using Amugram.Common;
+using Amugram.Services;
 using Amugram.Converters;
 using Amugram.ViewModels.Settings;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Navigation;
 
 namespace Amugram.Views.Settings
 {
-    public sealed partial class SettingsMasksPage : HostedPage
+    public sealed partial class SettingsMasksPage : HostedPage, IHandle<UpdateFile>
     {
+        private readonly StickerSetThumbnailUpdates _thumbnails = new StickerSetThumbnailUpdates();
         public SettingsMasksViewModel ViewModel => DataContext as SettingsMasksViewModel;
 
         public SettingsMasksPage()
@@ -18,6 +21,16 @@ namespace Amugram.Views.Settings
             InitializeComponent();
             DataContext = TLContainer.Current.Resolve<SettingsMasksViewModel>();
         }
+
+        protected override void OnNavigatedTo(NavigationEventArgs e) => ViewModel.Aggregator.Subscribe(this);
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            ViewModel.Aggregator.Unsubscribe(this);
+            _thumbnails.Clear();
+        }
+
+        public void Handle(UpdateFile update) => _thumbnails.Update(update.File, Dispatcher);
 
         private void ArchivedStickers_Click(object sender, RoutedEventArgs e)
         {
@@ -48,6 +61,8 @@ namespace Amugram.Views.Settings
         {
             if (args.InRecycleQueue)
             {
+                if (args.ItemContainer.ContentTemplateRoot is Grid recycled && recycled.Children.Count > 0)
+                    _thumbnails.Unbind(recycled.Children[0] as Windows.UI.Xaml.Controls.Image);
                 return;
             }
 
@@ -68,29 +83,7 @@ namespace Amugram.Views.Settings
             {
                 var photo = content.Children[0] as Image;
 
-                var cover = stickerSet.Thumbnail ?? stickerSet.Covers.FirstOrDefault()?.Thumbnail;
-                if (cover == null)
-                {
-                    return;
-                }
-
-                var file = cover.File;
-                if (file.Local.IsDownloadingCompleted)
-                {
-                    if (cover.Format is ThumbnailFormatTgs)
-                    {
-                        photo.Source = PlaceholderHelper.GetLottieFrame(file.Local.Path, 0, 48, 48);
-                    }
-                    else
-                    {
-                        photo.Source = PlaceholderHelper.GetWebPFrame(file.Local.Path);
-                    }
-                }
-                else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
-                {
-                    photo.Source = null;
-                    ViewModel.ProtoService.DownloadFile(file.Id, 1);
-                }
+                _thumbnails.Bind(photo, stickerSet, ViewModel.ProtoService);
             }
 
             if (args.Phase < 2)

@@ -77,7 +77,7 @@
             <Setter Property="BorderThickness" Value="0" />
         </Style>
 
-        <Style TargetType="controls:DesktopSettingsCheckBox">
+        <Style TargetType="controls:DesktopSettingsCheckBox" BasedOn="{StaticResource AmugramSettingsCheckBoxStyle}">
             <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}" />
             <Setter Property="Padding" Value="{StaticResource AmugramMobileListRowPadding}" />
             <Setter Property="FontSize" Value="{StaticResource AmugramMobileTypeBody}" />

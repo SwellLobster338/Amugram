@@ -15,31 +15,34 @@
         <Style TargetType="controls:ProgressVoice">
             <Setter Property="Foreground" Value="{ThemeResource MessageHeaderBorderBrush}" />
             <Setter Property="Background" Value="{ThemeResource SystemControlBackgroundBaseLowBrush}" />
-            <Setter Property="BorderThickness" Value="{ThemeResource ProgressBarBorderThemeThickness}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource SystemControlHighlightTransparentBrush}" />
-            <Setter Property="Maximum" Value="100" />
-            <Setter Property="MinHeight" Value="{ThemeResource ProgressBarThemeMinHeight}" />
+            <Setter Property="MinHeight" Value="20" />
+            <Setter Property="Height" Value="20" />
             <Setter Property="IsTabStop" Value="False" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <!--<Setter Property="Width" Value="209"/>-->
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="MinWidth" Value="142"/>
-            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="Margin" Value="0,1,0,2"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="controls:ProgressVoice">
-                        <Grid>
-                            <Path x:Name="HorizontalTrackRect"
-                                  Margin="{TemplateBinding Padding}"
-                                  Fill="{TemplateBinding Background}"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  HorizontalAlignment="Stretch" />
-                            <Path x:Name="ProgressBarIndicator"
-                                  Margin="{TemplateBinding Padding}"
-                                  Fill="{TemplateBinding Foreground}"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  HorizontalAlignment="Left" />
+                        <Grid x:Name="LayoutRoot" Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="1*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.ColumnSpan="2" IsHitTestVisible="False">
+                                <Path x:Name="HorizontalTrackRect"
+                                      Stroke="{TemplateBinding Background}"
+                                      StrokeThickness="2.5"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Stretch" />
+                                <Path x:Name="ProgressBarIndicator"
+                                      Stroke="{TemplateBinding Foreground}"
+                                      StrokeThickness="2.5"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      HorizontalAlignment="Stretch" />
+                            </Grid>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -47,6 +50,10 @@
         </Style>
     </Grid.Resources>
 
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition/>
@@ -56,8 +63,22 @@
     </Border>
     <StackPanel Margin="8,0,0,2" VerticalAlignment="Center" Grid.Column="1">
         <!--<TextBlock x:Name="Title" Foreground="{ThemeResource MessageForegroundBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource BaseTextBlockStyle}"/>-->
-        <controls:ProgressVoice x:Name="Progress" HorizontalAlignment="Left"/>
+        <controls:ProgressVoice x:Name="Progress" HorizontalAlignment="Stretch" AutomationProperties.Name="Voice message waveform" />
 
-        <TextBlock x:Name="Subtitle" Style="{StaticResource DisabledCaptionTextBlockStyle}"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="Subtitle" Style="{StaticResource DisabledCaptionTextBlockStyle}"/>
+            <Ellipse x:Name="UnheardIndicator"
+                     Width="6"
+                     Height="6"
+                     Margin="5,0,0,0"
+                     Fill="{ThemeResource SystemControlHighlightAccentBrush}"
+                     VerticalAlignment="Center"
+                     Visibility="Collapsed"
+                     AutomationProperties.Name="Unheard voice message" />
+        </StackPanel>
+    </StackPanel>
+    <StackPanel x:Name="RecognitionPanel" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="0,6,0,0">
+        <Button x:Name="RecognitionToggle" Click="RecognitionToggle_Click" HorizontalAlignment="Left" MinHeight="36"/>
+        <TextBlock x:Name="RecognitionText" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource MessageForegroundBrush}"/>
     </StackPanel>
 </Grid>

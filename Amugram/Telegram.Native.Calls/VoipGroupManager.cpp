@@ -4,9 +4,13 @@
 #include "VoipGroupManager.g.cpp"
 #endif
 
+#if defined(_M_X64)
+#include "VoipScreenCapture.h"
+#endif
 #include "VoipVideoCapture.h"
 #include "VoipVideoOutputSink.h"
 #include "GroupNetworkStateChangedEventArgs.h"
+#include "GroupAudioLevelUpdatedEventArgs.h"
 #include "BroadcastPartRequestedEventArgs.h"
 #include "BroadcastTimeRequestedEventArgs.h"
 #include "MediaChannelDescriptionsRequestedEventArgs.h"
@@ -106,7 +110,12 @@ namespace winrt::Telegram::Native::Calls::implementation
                 return;
             }
 
-            m_loopback = winrt::make_self<VoipLoopbackCapture>([weakThis{ get_weak() }](std::vector<uint8_t>&& samples) {
+            #if defined(_M_X64)
+            m_loopback = Microsoft::WRL::Make<VoipLoopbackCapture>([weakThis
+#else
+            m_loopback = winrt::make_self<VoipLoopbackCapture>([weakThis
+#endif
+            { get_weak() }](std::vector<uint8_t>&& samples) {
                 if (auto strongThis = weakThis.get())
                 {
                     strongThis->AddExternalAudioSamples(std::move(samples));
@@ -347,6 +356,14 @@ namespace winrt::Telegram::Native::Calls::implementation
         }
 
         m_audioLevelsUpdated(*this, winrt::single_threaded_vector(std::move(participants)));
+        for (const auto& update : levels.updates)
+        {
+            if (update.ssrc == 0) continue;
+            auto args = winrt::make_self<GroupAudioLevelUpdatedEventArgs>(
+                static_cast<int32_t>(update.ssrc), update.value.level,
+                update.value.voice, update.value.isMuted);
+            m_audioLevelUpdated(*this, *args);
+        }
     }
 
     std::shared_ptr<tgcalls::BroadcastPartTask> VoipGroupManager::OnRequestCurrentTime(std::function<void(int64_t)> done)
@@ -478,6 +495,18 @@ namespace winrt::Telegram::Native::Calls::implementation
     }
 
 
+
+    winrt::event_token VoipGroupManager::AudioLevelUpdated(Windows::Foundation::TypedEventHandler<
+        winrt::Telegram::Native::Calls::VoipGroupManager,
+        winrt::Telegram::Native::Calls::GroupAudioLevelUpdatedEventArgs> const& value)
+    {
+        return m_audioLevelUpdated.add(value);
+    }
+
+    void VoipGroupManager::AudioLevelUpdated(winrt::event_token const& token)
+    {
+        m_audioLevelUpdated.remove(token);
+    }
 
     winrt::event_token VoipGroupManager::AudioLevelsUpdated(Windows::Foundation::TypedEventHandler<
         winrt::Telegram::Native::Calls::VoipGroupManager,

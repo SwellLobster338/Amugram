@@ -1,0 +1,79 @@
+--- a/cc/tiles/software_image_decode_cache.cc
++++ b/cc/tiles/software_image_decode_cache.cc
+@@ -8,17 +8,20 @@
+ #include <stdint.h>
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <string>
+ #include <utility>
+ 
+ #include "base/format_macros.h"
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/metrics/histogram_macros.h"
+ #include "base/numerics/ostream_operators.h"
+ #include "base/strings/stringprintf.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "base/time/time.h"
+ #include "base/trace_event/memory_dump_manager.h"
+ #include "cc/base/devtools_instrumentation.h"
+ #include "cc/base/histograms.h"
+@@ -347,6 +350,34 @@ SoftwareImageDecodeCache::DecodeImageInTask(const CacheKey& key,
+   TaskProcessingResult result =
+       DecodeImageIfNecessary(key, paint_image, cache_entry);
+   DCHECK(cache_entry->decode_failed || cache_entry->is_locked);
++#if defined(VENETIUM_W10M)
++  // Logical allocations, including unlocked discardable data, not resident bytes.
++  static std::atomic<unsigned> next_sample{0};
++  static const base::TimeTicks start = base::TimeTicks::Now();
++  unsigned sample = next_sample.load(std::memory_order_relaxed);
++  constexpr int delays[] = {0, 2, 5, 10};
++  if (sample < 4 && base::TimeTicks::Now() - start >= base::Seconds(delays[sample]) &&
++      next_sample.compare_exchange_strong(sample, sample + 1,
++                                          std::memory_order_relaxed)) {
++    uint64_t allocated = 0, locked = 0;
++    unsigned scanned = 0;
++    for (const auto& pair : decoded_images_) {
++      if (scanned == 256) break;
++      ++scanned;
++      const auto* entry = pair.second.get();
++      if (!entry->memory) continue;
++      allocated += pair.first.locked_bytes();
++      if (entry->is_locked) locked += pair.first.locked_bytes();
++    }
++    const bool truncated = decoded_images_.size() > scanned;
++    {
++      base::AutoUnlock unlock(lock_);
++      LOG(WARNING) << "vw_sw_image_sample=" << sample << " allocated=" << allocated
++                   << " locked=" << locked << " scanned=" << scanned
++                   << " truncated=" << static_cast<unsigned>(truncated);
++    }
++  }
++#endif
+   return result;
+ }
+ 
+--- a/venetium_w10m/common/vw_log.cc
++++ b/venetium_w10m/common/vw_log.cc
+@@ -34,6 +34,18 @@ bool OnChromiumLog(int severity,
+                    int line,
+                    size_t message_start,
+                    const std::string& str) {
++  constexpr std::string_view sw_prefix = "vw_sw_image_sample=";
++  if (severity == logging::LOGGING_WARNING && file && message_start < str.size() &&
++      std::string_view(file).ends_with("software_image_decode_cache.cc") &&
++      str.compare(message_start, sw_prefix.size(), sw_prefix) == 0) {
++    std::string_view message(str.data() + message_start, str.size() - message_start);
++    while (!message.empty() && (message.back() == '\n' || message.back() == '\r'))
++      message.remove_suffix(1);
++    if (message.size() <= 150)
++      Note(std::string("webapp: memory sw_image_sample=") +
++           std::string(message.substr(sw_prefix.size())));
++    return true;
++  }
+   // Only this fixed diagnostic from the image cache may reach the shell.
+   if (severity == logging::LOGGING_WARNING && file && message_start < str.size() &&
+       std::string_view(file).ends_with("gpu_image_decode_cache.cc") &&

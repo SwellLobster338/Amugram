@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Amugram.Common;
 using Amugram.Views;
 using Windows.ApplicationModel;
@@ -27,10 +28,13 @@ namespace Amugram.Controls
     {
         private CanvasControl _canvas;
         private CanvasBitmap _bitmap;
+        private readonly object _bitmapLifetimeSync = new object();
+        private readonly object _cacheLifetimeSync = new object();
 
         private Image _thumbnail;
         private bool _hideThumbnail;
         private bool _hasRenderedFrame;
+        private Type _lastRenderErrorType;
 
         private static volatile string _lastDiagnostic;
         public static string LastDiagnostic => _lastDiagnostic;
@@ -63,6 +67,8 @@ namespace Amugram.Controls
         private LoopThread _thread;
         private LoopThread _threadUI;
         private bool _subscribed;
+        // Includes a play request waiting for the canvas or decoder.
+        public bool IsPlaybackRequested => _subscribed || _shouldPlay;
 
         private ICanvasResourceCreator _device;
 
@@ -123,14 +129,30 @@ namespace Amugram.Controls
 
         public void Dispose()
         {
-            //if (_animation is IDisposable disposable)
-            //{
-            //    Debug.WriteLine("Disposing animation for: " + Path.GetFileName(_source));
-            //    disposable.Dispose();
-            //}
-
-            //_animation = null;
             _source = null;
+            RetireAnimation();
+        }
+
+        private void RetireAnimation()
+        {
+            // Detach first. RenderSync and CreateCache each check ownership under
+            // their respective gates. Dispose off the UI thread after both
+            // admitted operations have finished; queued cache work then skips.
+            var animation = Interlocked.Exchange(ref _animation, null);
+            if (animation == null) return;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    lock (_cacheLifetimeSync)
+                    lock (_bitmapLifetimeSync)
+                        (animation as IDisposable)?.Dispose();
+                }
+                catch (Exception error)
+                {
+                    MediaTrace.Write("decoder", "state=TGS_DISPOSE_" + error.GetType().Name);
+                }
+            });
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -149,12 +171,16 @@ namespace Amugram.Controls
 
             Dispose();
 
-            //_animation?.Dispose();
-            _animation = null;
             _hasRenderedFrame = false;
+            _lastRenderErrorType = null;
 
-            //_bitmap?.Dispose();
-            _bitmap = null;
+            lock (_bitmapLifetimeSync)
+            {
+                var bitmap = _bitmap;
+                _bitmap = null;
+                bitmap?.Dispose();
+            }
+            _device = null;
         }
 
         private void OnTick(object sender, EventArgs args)
@@ -188,7 +214,12 @@ namespace Amugram.Controls
             }
 
             _device = sender;
-            _bitmap = CanvasBitmap.CreateFromBytes(sender, _reusableBuffer, _frameSize.Width, _frameSize.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
+            lock (_bitmapLifetimeSync)
+            {
+                var previous = _bitmap;
+                _bitmap = CanvasBitmap.CreateFromBytes(sender, _reusableBuffer, _frameSize.Width, _frameSize.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
+                previous?.Dispose();
+            }
 
             if (args.Reason == CanvasCreateResourcesReason.FirstTime)
             {
@@ -235,9 +266,21 @@ namespace Amugram.Controls
                 _skipFrame = true;
             }
 
+            var scheduleCache = false;
             try
             {
-                animation.RenderSync(_bitmap, index);
+                lock (_bitmapLifetimeSync)
+                {
+                    if (_canvas == null || _bitmap == null || _animationIsCaching || !ReferenceEquals(animation, _animation)) return;
+                    animation.RenderSync(_bitmap, index);
+                    if (_animationShouldCache)
+                    {
+                        _animationShouldCache = false;
+                        _animationIsCaching = true;
+                        scheduleCache = true;
+                    }
+                }
+                _lastRenderErrorType = null;
 
                 if (!_hasRenderedFrame)
                 {
@@ -249,15 +292,18 @@ namespace Amugram.Controls
             }
             catch (Exception ex)
             {
-                _lastDiagnostic = "TGS:RENDER_" + ex.GetType().Name;
-                MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + _lastDiagnostic);
+                var errorType = ex.GetType();
+                if (_lastRenderErrorType != errorType)
+                {
+                    _lastRenderErrorType = errorType;
+                    _lastDiagnostic = "TGS:RENDER_" + errorType.Name;
+                    MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + _lastDiagnostic);
+                }
                 return;
             }
 
-            if (_animationShouldCache)
+            if (scheduleCache)
             {
-                _animationShouldCache = false;
-                _animationIsCaching = true;
 #pragma warning disable CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
                 Windows.System.Threading.ThreadPool.RunAsync(state =>
                 {
@@ -266,7 +312,10 @@ namespace Amugram.Controls
                         _cachingSemaphone.Wait();
                         try
                         {
-                            cached.CreateCache(256, 256);
+                            lock (_cacheLifetimeSync)
+                            {
+                                if (ReferenceEquals(_animation, animation)) cached.CreateCache(256, 256);
+                            }
                         }
                         catch (Exception error)
                         {
@@ -280,7 +329,10 @@ namespace Amugram.Controls
                             // sticker on this semaphore, nor leave this view
                             // permanently refusing to render frames.
                             _cachingSemaphone.Release();
-                            if (ReferenceEquals(_animation, animation)) _animationIsCaching = false;
+                            lock (_bitmapLifetimeSync)
+                            {
+                                if (ReferenceEquals(_animation, animation)) _animationIsCaching = false;
+                            }
                         }
                     }
                 });
@@ -304,7 +356,7 @@ namespace Amugram.Controls
                     {
                         //sender.Paused = true;
                         //sender.ResetElapsedTime();
-                        _ = Dispatcher.RunIdleAsync(idle => Subscribe(false));
+                        _ = Dispatcher.RunIdleAsync(idle => { if (ReferenceEquals(_animation, animation) && !_isLoopingEnabled) Subscribe(false); });
                     }
                 }
             }
@@ -324,7 +376,7 @@ namespace Amugram.Controls
                     {
                         //sender.Paused = true;
                         //sender.ResetElapsedTime();
-                        _ = Dispatcher.RunIdleAsync(idle => Subscribe(false));
+                        _ = Dispatcher.RunIdleAsync(idle => { if (ReferenceEquals(_animation, animation) && !_isLoopingEnabled) Subscribe(false); });
                     }
 
                     PositionChanged?.Invoke(this, 1);
@@ -345,10 +397,10 @@ namespace Amugram.Controls
                 return;
             }
 
-            _index = (int)Math.Min(_animation.TotalFrame - 1, Math.Ceiling(_animation.TotalFrame * position));
+            _index = (int)Math.Min(_animationTotalFrame - 1, Math.Ceiling(_animationTotalFrame * position));
         }
 
-        public int Ciccio => _animation.TotalFrame;
+        public int Ciccio => _animationTotalFrame;
         public int Index => _index == int.MaxValue ? 0 : _index;
 
         private void OnSourceChanged(Uri newValue, Uri oldValue)
@@ -380,15 +432,17 @@ namespace Amugram.Controls
                 return;
             }
 
+            // Preserve a running play request when the source changes.
+            _shouldPlay = _shouldPlay || _subscribed;
+            Subscribe(false);
             _hasRenderedFrame = false;
-            _animationIsCaching = false;
             _hideThumbnail = false;
             if (_thumbnail != null)
             {
                 _thumbnail.Opacity = 1;
             }
 
-            _animation = null;
+            RetireAnimation();
 
             LottieAnimation animation;
             try
@@ -417,11 +471,17 @@ namespace Amugram.Controls
 
             MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + _lastDiagnostic);
             _source = newValue;
-            _animation = animation;
-
-            _animationShouldCache = animation.ShouldCache;
-            _animationFrameRate = animation.FrameRate;
-            _animationTotalFrame = animation.TotalFrame;
+            var shouldCache = animation.ShouldCache;
+            var frameRate = animation.FrameRate;
+            var totalFrame = animation.TotalFrame;
+            lock (_bitmapLifetimeSync)
+            {
+                _animationShouldCache = shouldCache;
+                _animationIsCaching = false;
+                _animationFrameRate = frameRate;
+                _animationTotalFrame = totalFrame;
+                _animation = animation;
+            }
 
             if (_backward)
             {
@@ -484,6 +544,7 @@ namespace Amugram.Controls
 
         public void Pause()
         {
+            _shouldPlay = false;
             var canvas = _canvas;
             if (canvas == null)
             {

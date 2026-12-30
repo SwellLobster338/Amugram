@@ -5,6 +5,7 @@ using System.Linq;
 using Telegram.Td.Api;
 using Amugram.Controls;
 using Amugram.ViewModels.Drawers;
+using Amugram.Views;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Amugram.Common;
@@ -39,6 +40,11 @@ namespace Amugram.Common
 
         public Action<FrameworkElement, LottieView> LoadView { get; set; }
         public Action<FrameworkElement, LottieView> UnloadView { get; set; }
+
+        // GIF search results in the composer use their own preview surface. Keep
+        // the diagnostics switch for other animation surfaces, but allow this
+        // drawer to follow the user's normal autoplay preference.
+        public bool IgnoreGifPreviewSetting { get; set; }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
@@ -169,10 +175,8 @@ namespace Amugram.Common
                 }
             }
 
-            if (animations.Count > 0)
-            {
-                Play(animations, !intermediate);
-            }
+            // Also reconcile an empty viewport so recycled players are released.
+            Play(animations, !intermediate);
         }
 
         public void UnloadVisibleItems()
@@ -184,7 +188,7 @@ namespace Amugram.Common
                 {
                     try
                     {
-                        presenter.Pause();
+                        (presenter as IPlayerView)?.Pause();
                     }
                     catch { }
 
@@ -203,7 +207,8 @@ namespace Amugram.Common
         {
             public File File { get; set; }
             public Grid Container { get; set; }
-            public AnimationView Presenter { get; set; }
+            public FrameworkElement Presenter { get; set; }
+            public bool IsVideo { get; set; }
         }
 
         private Dictionary<long, MediaPlayerItem> _old = new Dictionary<long, MediaPlayerItem>();
@@ -216,35 +221,45 @@ namespace Amugram.Common
             foreach (var item in items)
             {
                 File file;
+                var isVideo = false;
                 if (item.Sticker is StickerViewModel viewModel)
                 {
                     file = viewModel.StickerValue;
+                    isVideo = viewModel.IsVideo;
                 }
                 else if (item.Sticker is StickerSetViewModel setViewModel)
                 {
-                    file = setViewModel.Thumbnail?.File ?? setViewModel.Covers.FirstOrDefault()?.Thumbnail?.File;
+                    var cover = setViewModel.Covers.FirstOrDefault();
+                    file = cover?.StickerValue;
+                    isVideo = cover?.IsVideoStickerCompat() ?? false;
                 }
                 else if (item.Sticker is Sticker sticker)
                 {
                     file = sticker.StickerValue;
+                    isVideo = sticker.IsVideoStickerCompat();
                 }
                 else if (item.Sticker is StickerSetInfo set)
                 {
-                    file = set.Thumbnail?.File ?? set.Covers.FirstOrDefault()?.Thumbnail?.File;
+                    var cover = set.Covers.FirstOrDefault();
+                    file = cover?.StickerValue;
+                    isVideo = cover?.IsVideoStickerCompat() ?? false;
                 }
                 else if (item.Sticker is Animation animation)
                 {
                     file = animation.AnimationValue;
+                    isVideo = true;
                 }
                 else if (item.Sticker is InlineQueryResultAnimation inlineQueryResultAnimation)
                 {
-                    file = inlineQueryResultAnimation.Animation.AnimationValue;
+                    file = inlineQueryResultAnimation.Animation?.AnimationValue;
+                    isVideo = true;
                 }
                 else
                 {
                     continue;
                 }
 
+                if (file?.Local == null) continue;
                 if (file.Local.IsDownloadingCompleted)
                 {
                     var panel = item.Contaner.ContentTemplateRoot as Grid;
@@ -254,7 +269,8 @@ namespace Amugram.Common
                         news[item.Sticker.GetHashCode()] = new MediaPlayerItem
                         {
                             File = file,
-                            Container = final
+                            Container = final,
+                            IsVideo = isVideo
                         };
                     }
                 }
@@ -264,12 +280,13 @@ namespace Amugram.Common
                 }
             }
 
-            foreach (var item in _old.Keys.Except(news.Keys).ToList())
+            foreach (var item in _old.Keys.Where(key => !news.ContainsKey(key) ||
+                !ReferenceEquals(_old[key].Container, news[key].Container)).ToList())
             {
                 var presenter = _old[item].Presenter;
                 if (presenter != null)
                 {
-                    //presenter.Dispose();
+                    (presenter as IPlayerView)?.Pause();
                 }
 
                 var container = _old[item].Container;
@@ -295,10 +312,22 @@ namespace Amugram.Common
 
                 if (news.TryGetValue(item, out MediaPlayerItem data) && data.Container != null && data.Container.Children.Count < 2)
                 {
-                    var presenter = new AnimationView();
-                    presenter.AutoPlay = DesktopPowerSavingPolicy.AutoPlayAnimations && Services.SettingsService.Current.Diagnostics.PlayGifPreview;
-                    presenter.IsLoopingEnabled = true;
-                    presenter.Source = UriEx.GetLocal(data.File.Local.Path);
+                    var source = UriEx.GetLocal(data.File.Local.Path);
+                    FrameworkElement presenter;
+                    if (data.IsVideo)
+                    {
+                        presenter = new AnimationView
+                        {
+                            AutoPlay = DesktopPowerSavingPolicy.AutoPlayAnimations &&
+                                (IgnoreGifPreviewSetting || Services.SettingsService.Current.Diagnostics.PlayGifPreview),
+                            IsLoopingEnabled = true,
+                            Source = source
+                        };
+                    }
+                    else
+                    {
+                        presenter = new LottieView(false) { AutoPlay = true, IsLoopingEnabled = true, Source = source };
+                    }
 
                     data.Presenter = presenter;
                     data.Container.Children.Insert(1, presenter);

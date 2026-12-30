@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Numerics;
 using System.Windows.Input;
 using Telegram.Td.Api;
@@ -15,7 +15,6 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Navigation;
 
 namespace Amugram.Controls
 {
@@ -42,14 +41,6 @@ namespace Amugram.Controls
             Slider.AddHandler(PointerReleasedEvent, new PointerEventHandler(Slider_PointerReleased), true);
             Slider.AddHandler(PointerCanceledEvent, new PointerEventHandler(Slider_PointerCanceled), true);
             Slider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(Slider_PointerCaptureLost), true);
-            CompactSlider.AddHandler(PointerPressedEvent, new PointerEventHandler(Slider_PointerPressed), true);
-            CompactSlider.AddHandler(PointerReleasedEvent, new PointerEventHandler(Slider_PointerReleased), true);
-            CompactSlider.AddHandler(PointerCanceledEvent, new PointerEventHandler(Slider_PointerCanceled), true);
-            CompactSlider.AddHandler(PointerCaptureLostEvent, new PointerEventHandler(Slider_PointerCaptureLost), true);
-
-            var phone = ApiInfo.IsPhoneContractPresent;
-            FullPlayer.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
-            CompactPlayer.Visibility = Visibility.Collapsed;
 
             if (!ApiInfo.IsPhoneContractPresent)
             {
@@ -65,16 +56,20 @@ namespace Amugram.Controls
 
         public void Update(IProtoService cacheService, IPlaybackService playbackService, INavigationService navigationService, IEventAggregator aggregator)
         {
+            if (_playbackService != null && !ReferenceEquals(_playbackService, playbackService))
+            {
+                _playbackService.MediaFailed -= OnMediaFailed;
+                _playbackService.PropertyChanged -= OnCurrentItemChanged;
+                _playbackService.PlaybackStateChanged -= OnPlaybackStateChanged;
+                _playbackService.PositionChanged -= OnPositionChanged;
+                _playbackService.PlaylistChanged -= OnPlaylistChanged;
+                Items.ItemsSource = null;
+            }
+            if (_aggregator != null && !ReferenceEquals(_aggregator, aggregator))
+                _aggregator.Unsubscribe(this);
             _cacheService = cacheService;
             _playbackService = playbackService;
-            if (!ReferenceEquals(_navigationService, navigationService))
-            {
-                if (_navigationService?.Frame != null)
-                    _navigationService.Frame.Navigated -= NavigationService_Navigated;
-                _navigationService = navigationService;
-                if (_navigationService?.Frame != null)
-                    _navigationService.Frame.Navigated += NavigationService_Navigated;
-            }
+            _navigationService = navigationService;
             _aggregator = aggregator;
 
             _playbackService.MediaFailed -= OnMediaFailed;
@@ -88,26 +83,7 @@ namespace Amugram.Controls
             _playbackService.PlaylistChanged -= OnPlaylistChanged;
             _playbackService.PlaylistChanged += OnPlaylistChanged;
             UpdateGlyph();
-            UpdateCompactPlayerVisibility();
             UpdateRate();
-        }
-
-        private void NavigationService_Navigated(object sender, NavigationEventArgs e)
-        {
-            this.BeginOnUIThread(UpdateCompactPlayerVisibility);
-        }
-
-        private void UpdateCompactPlayerVisibility()
-        {
-            if (!ApiInfo.IsPhoneContractPresent || _playbackService?.CurrentItem == null)
-            {
-                CompactPlayer.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            var fullPlayerOpen = _navigationService?.Frame?.Content is Amugram.Views.ModernFeaturePage page
-                && page.FeatureView is Amugram.Views.Popups.PlaybackPopup;
-            CompactPlayer.Visibility = fullPlayerOpen ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void OnMediaFailed(MediaPlaybackSession sender, MediaPlayerFailedEventArgs args)
@@ -131,6 +107,7 @@ namespace Amugram.Controls
 
         private void OnCurrentItemChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
+            if (!ReferenceEquals(sender, _playbackService)) return;
             this.BeginOnUIThread(UpdateGlyph);
         }
 
@@ -146,6 +123,7 @@ namespace Amugram.Controls
 
         private void OnPlaylistChanged(object sender, EventArgs e)
         {
+            if (!ReferenceEquals(sender, _playbackService)) return;
             this.BeginOnUIThread(() =>
             {
                 Items.ItemsSource = null;
@@ -193,8 +171,6 @@ namespace Amugram.Controls
 
             Slider.Maximum = _playbackService.Duration.TotalSeconds;
             Slider.Value = _playbackService.Position.TotalSeconds;
-            CompactSlider.Maximum = _playbackService.Duration.TotalSeconds;
-            CompactSlider.Value = _playbackService.Position.TotalSeconds;
         }
 
         private void UpdateGlyph()
@@ -209,7 +185,6 @@ namespace Amugram.Controls
 
                 TitleLabel1.Text = TitleLabel2.Text = string.Empty;
                 SubtitleLabel1.Text = SubtitleLabel2.Text = string.Empty;
-                CompactTitle.Text = CompactSubtitle.Text = string.Empty;
                 Visibility = Visibility.Collapsed;
 
                 return;
@@ -218,17 +193,12 @@ namespace Amugram.Controls
             {
                 _aggregator.Subscribe(this);
                 Visibility = Visibility.Visible;
-                var phone = ApiInfo.IsPhoneContractPresent;
-                FullPlayer.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
-                UpdateCompactPlayerVisibility();
             }
 
             VolumeSlider.Value = _playbackService.Volume * 100;
 
             PlaybackButton.Glyph = _playbackService.PlaybackState == MediaPlaybackState.Playing ? "\uE103" : "\uE102";
-            CompactPlaybackButton.Glyph = PlaybackButton.Glyph;
             Automation.SetToolTip(PlaybackButton, _playbackService.PlaybackState == MediaPlaybackState.Playing ? Strings.Resources.AccActionPause : Strings.Resources.AccActionPlay);
-            Automation.SetToolTip(CompactPlaybackButton, _playbackService.PlaybackState == MediaPlaybackState.Playing ? Strings.Resources.AccActionPause : Strings.Resources.AccActionPlay);
 
             var LinkPreview = message.Content is MessageText text ? text.LinkPreview : null;
 
@@ -293,9 +263,6 @@ namespace Amugram.Controls
 
         private void UpdateText(long chatId, long messageId, string title, string subtitle)
         {
-            CompactTitle.Text = title;
-            CompactSubtitle.Text = subtitle;
-
             if (_chatId == chatId && _messageId == messageId)
             {
                 return;
@@ -450,6 +417,12 @@ namespace Amugram.Controls
                 var flyout = FlyoutBase.GetAttachedFlyout(ViewButton);
                 if (flyout != null)
                 {
+                    // The track list is a phone-wide sheet anchored to the
+                    // player header, not a narrow flyout sized to its longest
+                    // title. Leave a small safe inset for system edge gestures.
+                    var width = Math.Max(0, Window.Current.Bounds.Width - 16);
+                    Items.Width = width;
+                    Items.MaxWidth = width;
                     flyout.ShowAt(ViewButton);
                 }
             }
@@ -457,23 +430,6 @@ namespace Amugram.Controls
             {
                 Command?.Execute(message);
             }
-        }
-
-        private void CompactView_Click(object sender, RoutedEventArgs e)
-        {
-            var message = _playbackService?.CurrentItem;
-            if (message == null)
-            {
-                return;
-            }
-
-            if (message.Content is MessageAudio)
-            {
-                _ = new Amugram.Views.Popups.PlaybackPopup(_cacheService, _playbackService).ShowQueuedAsync(_navigationService);
-                return;
-            }
-
-            _navigationService?.NavigateToChat(message.ChatId, message.Id, force: false);
         }
 
         public ICommand Command { get; set; }
@@ -489,8 +445,7 @@ namespace Amugram.Controls
 
         private void Slider_PointerReleased(object sender, PointerRoutedEventArgs e)
         {
-            var slider = sender as PlaybackSlider;
-            _playbackService?.SetPosition(TimeSpan.FromSeconds(slider?.Value ?? Slider.Value));
+            _playbackService?.SetPosition(TimeSpan.FromSeconds(Slider.Value));
             _scrubbing = false;
         }
 

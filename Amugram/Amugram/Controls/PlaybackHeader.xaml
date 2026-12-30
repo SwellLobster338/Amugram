@@ -194,8 +194,12 @@
 
     </UserControl.Resources>
 
-    <Grid>
-    <StackPanel x:Name="FullPlayer" Background="{ThemeResource PageHeaderBackgroundBrush}" Height="44">
+    <StackPanel x:Name="InlinePlaybackPanel"
+                Background="{ThemeResource PageHeaderBackgroundBrush}"
+                Height="44"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Top"
+                MinWidth="0">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -221,9 +225,10 @@
                         contract7NotPresent:Placement="Bottom">
                         <Flyout.FlyoutPresenterStyle>
                             <Style TargetType="FlyoutPresenter">
-                                <Setter Property="MaxWidth" Value="360"/>
+                                <Setter Property="MaxWidth" Value="720"/>
                                 <Setter Property="MaxHeight" Value="500"/>
                                 <Setter Property="Padding" Value="0"/>
+                                <Setter Property="HorizontalAlignment" Value="Stretch"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="FlyoutPresenter">
@@ -244,6 +249,7 @@
                         <ListView x:Name="Items"
                                 SelectionMode="None"
                                 ContainerContentChanging="Items_ContainerContentChanging"
+                                HorizontalAlignment="Stretch"
                                 Padding="0,11,0,0">
                             <ListView.ItemTemplate>
                                 <DataTemplate>
@@ -404,67 +410,4 @@
             Height="8"
             Margin="0,-8,0,0"/>
     </StackPanel>
-
-    <!-- Compact master-page player, matching Unigram's floating playback row. -->
-    <Grid x:Name="CompactPlayer"
-          Height="44"
-          Background="{ThemeResource PageHeaderBackgroundBrush}"
-          Visibility="Collapsed">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="48" />
-            <ColumnDefinition Width="40" />
-        </Grid.ColumnDefinitions>
-
-        <Button x:Name="CompactViewButton"
-                Grid.Column="0"
-                Click="CompactView_Click"
-                Background="Transparent"
-                BorderThickness="0"
-                HorizontalContentAlignment="Stretch"
-                VerticalContentAlignment="Center"
-                Padding="12,0,6,4"
-                AutomationProperties.Name="{CustomResource AccDescrOpenChat}">
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="CompactTitle"
-                           FontFamily="{StaticResource TelegramThemeFontFamily}"
-                           FontSize="14"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource PageHeaderForegroundBrush}"
-                           TextTrimming="CharacterEllipsis"
-                           TextWrapping="NoWrap" />
-                <TextBlock x:Name="CompactSubtitle"
-                           FontFamily="{StaticResource TelegramThemeFontFamily}"
-                           FontSize="11"
-                           Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                           TextTrimming="CharacterEllipsis"
-                           TextWrapping="NoWrap" />
-            </StackPanel>
-        </Button>
-
-        <controls:GlyphButton x:Name="CompactPlaybackButton"
-                              Grid.Column="1"
-                              Click="Toggle_Click"
-                              Glyph="&#xE102;"
-                              Width="40"
-                              Height="40"
-                              FontSize="16"
-                              Foreground="{ThemeResource SystemControlBackgroundAccentBrush}"
-                              AutomationProperties.Name="{CustomResource AccActionPlay}" />
-        <controls:GlyphButton Grid.Column="2"
-                              Click="Clear_Click"
-                              Glyph="&#xE711;"
-                              Width="40"
-                              Height="40"
-                              FontSize="16"
-                              Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
-                              AutomationProperties.Name="{CustomResource AccDescrClosePlayer}"
-                              ToolTipService.ToolTip="{CustomResource AccDescrClosePlayer}" />
-
-        <controls:PlaybackSlider x:Name="CompactSlider"
-                                 Grid.ColumnSpan="3"
-                                 Height="3"
-                                 VerticalAlignment="Bottom" />
-    </Grid>
-    </Grid>
 </UserControl>

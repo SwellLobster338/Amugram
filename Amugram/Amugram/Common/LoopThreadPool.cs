@@ -5,16 +5,14 @@ namespace Amugram.Common
     public class LoopThreadPool
     {
         private readonly LoopThread[] _pool;
+        private readonly TimeSpan _interval;
         private int _lastUsed = -1;
 
         public LoopThreadPool(int count, TimeSpan interval)
         {
+            if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
             _pool = new LoopThread[count];
-
-            for (int i = 0; i < count; i++)
-            {
-                _pool[i] = new LoopThread(interval);
-            }
+            _interval = interval;
         }
 
         [ThreadStatic]
@@ -34,7 +32,8 @@ namespace Amugram.Common
                 _lastUsed = 0;
             }
 
-            return _pool[_lastUsed];
+            // Pools are thread-local. Create timers only for slots actually used.
+            return _pool[_lastUsed] ?? (_pool[_lastUsed] = new LoopThread(_interval));
         }
     }
 }

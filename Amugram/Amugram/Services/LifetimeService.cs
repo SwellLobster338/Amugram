@@ -54,14 +54,35 @@ namespace Amugram.Services
 
         public void Update()
         {
-            Items.ReplaceWith(TLContainer.Current.GetSessions());
+            RefreshSessionList();
             ActiveItem = Items.FirstOrDefault(x => x.IsActive) ?? Items.FirstOrDefault();
         }
 
         private void Update(ISessionService session)
         {
-            Items.ReplaceWith(TLContainer.Current.GetSessions());
+            RefreshSessionList();
             ActiveItem = session;
+        }
+
+        private void RefreshSessionList()
+        {
+            var sessions = TLContainer.Current.GetSessions().ToArray();
+            if (Items.Count == sessions.Length)
+            {
+                bool unchanged = true;
+                for (int i = 0; i < sessions.Length; i++)
+                {
+                    if (!ReferenceEquals(Items[i], sessions[i]))
+                    {
+                        unchanged = false;
+                        break;
+                    }
+                }
+                // Self-user updates also call Update. Avoid resetting account
+                // bindings when the same session instances are still present.
+                if (unchanged) return;
+            }
+            Items.ReplaceWith(sessions);
         }
 
         public MvxObservableCollection<ISessionService> Items { get; }

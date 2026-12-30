@@ -28,6 +28,7 @@ namespace Amugram.Views.Popups
         private readonly bool _isChannel;
         private readonly HashSet<string> _selectedPollCountryCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<PollOptionViewModel, int> _pollMediaGenerations = new Dictionary<PollOptionViewModel, int>();
+        private readonly HashSet<PollOptionViewModel> _pendingPollMedia = new HashSet<PollOptionViewModel>();
         private readonly Dictionary<PollOptionViewModel, Windows.Foundation.IAsyncOperation<StorageFile>> _pollMediaPickerOperations = new Dictionary<PollOptionViewModel, Windows.Foundation.IAsyncOperation<StorageFile>>();
         private readonly Dictionary<PollOptionViewModel, StorageFile> _pollMediaTemporaryFiles = new Dictionary<PollOptionViewModel, StorageFile>();
         private bool _pollPopupClosed;
@@ -332,6 +333,11 @@ namespace Amugram.Views.Popups
 
         private void ContentDialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
         {
+            if (_pendingPollMedia.Count > 0)
+            {
+                args.Cancel = true;
+                return;
+            }
             var optionWithoutText = Items.FirstOrDefault(x => x.Media != null && string.IsNullOrWhiteSpace(x.Text));
             if (optionWithoutText != null)
             {
@@ -490,6 +496,10 @@ namespace Amugram.Views.Popups
             video.Click += async (s, args) => await PickPollVideoAsync(media, refreshOptionsFooter);
             flyout.Items.Add(video);
 
+            var animation = new MenuFlyoutItem { Text = Strings.Resources.AttachGif };
+            animation.Click += async (s, args) => await PickPollAnimationAsync(media);
+            flyout.Items.Add(animation);
+
             if (refreshOptionsFooter)
             {
                 var link = new MenuFlyoutItem
@@ -501,9 +511,6 @@ namespace Amugram.Views.Popups
                 link.Click += (s, args) => ShowPollOptionLinkEditor(button, media);
                 flyout.Items.Add(link);
 
-                var animation = new MenuFlyoutItem { Text = Strings.Resources.AttachGif };
-                animation.Click += async (s, args) => await PickPollAnimationAsync(media);
-                flyout.Items.Add(animation);
             }
 
             if (media.Media != null)
@@ -741,6 +748,7 @@ namespace Amugram.Views.Popups
             finally
             {
                 ClearPollMediaPickerOperation(target, pickerOperation);
+                if (IsPollMediaSelectionCurrent(target, generation)) _pendingPollMedia.Remove(target);
                 if (!retained && temporaryFile != null)
                 {
                     await DeleteTemporaryMediaFileAsync(temporaryFile);
@@ -834,6 +842,7 @@ namespace Amugram.Views.Popups
             finally
             {
                 ClearPollMediaPickerOperation(target, pickerOperation);
+                if (IsPollMediaSelectionCurrent(target, generation)) _pendingPollMedia.Remove(target);
                 if (!retained && temporaryFile != null)
                 {
                     await DeleteTemporaryMediaFileAsync(temporaryFile);
@@ -888,7 +897,8 @@ namespace Amugram.Views.Popups
                 {
                     if (IsPollMediaSelectionCurrent(target, generation))
                     {
-                        OptionsPanel.Footer = Strings.Resources.UnsupportedMedia;
+                        if (target == PollMedia || target == ExplanationMedia) SetBodyMediaError(target);
+                        else OptionsPanel.Footer = Strings.Resources.UnsupportedMedia;
                     }
                     return;
                 }
@@ -906,18 +916,21 @@ namespace Amugram.Views.Popups
                     return;
                 }
 
-                RefreshOptionsFooter();
+                if (target == PollMedia || target == ExplanationMedia) ClearBodyMediaError(target);
+                else RefreshOptionsFooter();
             }
             catch (Exception ex)
             {
                 if (IsPollMediaSelectionCurrent(target, generation))
                 {
-                    OptionsPanel.Footer = ex.Message;
+                    if (target == PollMedia || target == ExplanationMedia) SetBodyMediaError(target);
+                    else OptionsPanel.Footer = ex.Message;
                 }
             }
             finally
             {
                 ClearPollMediaPickerOperation(target, pickerOperation);
+                if (IsPollMediaSelectionCurrent(target, generation)) _pendingPollMedia.Remove(target);
                 if (!retained && temporaryFile != null)
                 {
                     await DeleteTemporaryMediaFileAsync(temporaryFile);
@@ -943,6 +956,7 @@ namespace Amugram.Views.Popups
             }
 
             _pollMediaGenerations[target] = next;
+            _pendingPollMedia.Add(target);
             return next;
         }
 
@@ -961,6 +975,7 @@ namespace Amugram.Views.Popups
             }
 
             CancelPollMediaPickerOperation(target);
+            _pendingPollMedia.Remove(target);
 
             int current;
             _pollMediaGenerations.TryGetValue(target, out current);

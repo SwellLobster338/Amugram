@@ -3,7 +3,7 @@
        can safely replace the project file without disabling version bumps. -->
   <Target Name="AmugramAutoPackageVersion"
           AfterTargets="PreBuildEvent"
-          Condition="'$(MSBuildProjectName)' == 'Amugram' and Exists('$(MSBuildProjectDirectory)\..\AutoVersion.ps1')">
+          Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(AmugramUsePinnedPackageVersion)' != 'true' and Exists('$(MSBuildProjectDirectory)\..\AutoVersion.ps1')">
     <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -file &quot;$(MSBuildProjectDirectory)\..\AutoVersion.ps1&quot; -path &quot;$(MSBuildProjectDirectory).&quot;" />
   </Target>
 </Project>

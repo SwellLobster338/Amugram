@@ -31,7 +31,7 @@ namespace Amugram.Views.Popups
 
             _shortcutsService = shortcutsService;
 
-            Title = info.Command;
+            Title = info.DisplayName;
             TextField.Text = info.Shortcut.ToString();
 
             PrimaryButtonText = Strings.Resources.OK;

@@ -20,7 +20,9 @@ namespace Amugram.ViewModels
         {
             var me = await ProtoService.SendAsync(new GetMe()) as User;
             if (me?.IsPremium != true) return new Error(403, "Для создания чек-листов требуется Telegram Premium.");
-            return await SendMessageAsync(Chat, GetReply(false), null, new InputMessageChecklist(checklist), null);
+            var quote = _composerHeader?.ReplyToQuote;
+            var replyChatId = _composerHeader?.ReplyToMessage?.ChatId ?? 0;
+            return await SendMessageAsync(Chat, GetReply(true), quote, new InputMessageChecklist(checklist), null, replyChatId);
         }
     }
 }

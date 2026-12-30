@@ -5,6 +5,7 @@ using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Media;
 
 namespace Amugram.Controls
 {
@@ -37,6 +38,19 @@ namespace Amugram.Controls
         }
 
         private bool _allowCompact = true;
+        private bool _fullWidthDetail;
+        public bool FullWidthDetail
+        {
+            get => _fullWidthDetail;
+            set
+            {
+                if (_fullWidthDetail == value) return;
+                _fullWidthDetail = value;
+                InvalidateMeasure();
+                InvalidateArrange();
+            }
+        }
+
         public bool AllowCompact
         {
             get
@@ -200,7 +214,11 @@ namespace Amugram.Controls
             else
             {
                 var result = 0d;
-                if (dialogsWidthRatio == 0 && _allowCompact)
+                if (FullWidthDetail)
+                {
+                    result = 0;
+                }
+                else if (dialogsWidthRatio == 0 && _allowCompact)
                 {
                     result = columnCompactWidthLeft;
                 }
@@ -217,7 +235,7 @@ namespace Amugram.Controls
                 MeasureChild(master, new Size(result, availableSize.Height - masterHeader.DesiredSize.Height), "MasterDetailPanel.master.Measure");
                 MeasureChild(detail, new Size(availableSize.Width - result, availableSize.Height - banner.DesiredSize.Height - detailHeader.DesiredSize.Height), "MasterDetailPanel.detail.Measure");
 
-                MeasureChild(grip, new Size(8, availableSize.Height), "MasterDetailPanel.grip.Measure");
+                MeasureChild(grip, new Size(FullWidthDetail ? 0 : 8, availableSize.Height), "MasterDetailPanel.grip.Measure");
             }
 
             return availableSize;
@@ -243,7 +261,8 @@ namespace Amugram.Controls
                 ArrangeChild(detailHeader, new Rect(new Point(0, 0), finalSize), "MasterDetailPanel.detailHeader.Arrange");
                 ArrangeChild(banner, new Rect(new Point(0, Math.Max(detailHeader.DesiredSize.Height, masterHeader.DesiredSize.Height)), finalSize), "MasterDetailPanel.banner.Arrange");
 
-                ArrangeChild(master, new Rect(0, banner.DesiredSize.Height + masterHeader.DesiredSize.Height, finalSize.Width, Math.Max(0, finalSize.Height - banner.DesiredSize.Height - masterHeader.DesiredSize.Height)), "MasterDetailPanel.master.Arrange");
+                var masterSlot = new Rect(0, banner.DesiredSize.Height + masterHeader.DesiredSize.Height, finalSize.Width, Math.Max(0, finalSize.Height - banner.DesiredSize.Height - masterHeader.DesiredSize.Height));
+                ArrangeChild(master, masterSlot, "MasterDetailPanel.master.Arrange");
                 ArrangeChild(detail, new Rect(0, banner.DesiredSize.Height + detailHeader.DesiredSize.Height, finalSize.Width, Math.Max(0, finalSize.Height - banner.DesiredSize.Height - detailHeader.DesiredSize.Height)), "MasterDetailPanel.detail.Arrange");
 
                 ArrangeChild(grip, new Rect(0, 0, 0, 0), "MasterDetailPanel.grip.Arrange");
@@ -251,7 +270,12 @@ namespace Amugram.Controls
             else
             {
                 var result = 0d;
-                if (dialogsWidthRatio == 0 && _allowCompact)
+                if (FullWidthDetail)
+                {
+                    result = 0;
+                    CurrentState = MasterDetailState.Expanded;
+                }
+                else if (dialogsWidthRatio == 0 && _allowCompact)
                 {
                     result = columnCompactWidthLeft;
                     CurrentState = MasterDetailState.Compact;
@@ -267,10 +291,11 @@ namespace Amugram.Controls
                 ArrangeChild(detailHeader, new Rect(result, 0, finalSize.Width - result, finalSize.Height), "MasterDetailPanel.detailHeader.Arrange");
                 ArrangeChild(banner, new Rect(result, detailHeader.DesiredSize.Height, finalSize.Width - result, finalSize.Height), "MasterDetailPanel.banner.Arrange");
 
-                ArrangeChild(master, new Rect(0, masterHeader.DesiredSize.Height, result, Math.Max(0, finalSize.Height - masterHeader.DesiredSize.Height)), "MasterDetailPanel.master.Arrange");
+                var masterSlot = new Rect(0, masterHeader.DesiredSize.Height, result, Math.Max(0, finalSize.Height - masterHeader.DesiredSize.Height));
+                ArrangeChild(master, masterSlot, "MasterDetailPanel.master.Arrange");
                 ArrangeChild(detail, new Rect(result, banner.DesiredSize.Height + detailHeader.DesiredSize.Height, finalSize.Width - result, Math.Max(0, finalSize.Height - banner.DesiredSize.Height - detailHeader.DesiredSize.Height)), "MasterDetailPanel.detail.Arrange");
 
-                ArrangeChild(grip, new Rect(result, 0, 8, finalSize.Height), "MasterDetailPanel.grip.Arrange");
+                ArrangeChild(grip, new Rect(result, 0, FullWidthDetail ? 0 : 8, finalSize.Height), "MasterDetailPanel.grip.Arrange");
             }
 
             return finalSize;

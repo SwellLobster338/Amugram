@@ -1,0 +1,10 @@
+{
+  "repo": "https://github.com/UnigramDev/Unigram",
+  "branch": "develop",
+  "sha": "b6eeb455251aa34cda8ba2256679cecf1fec4a03",
+  "commitDate": "2026-09-24T14:16:17Z",
+  "releaseTag": "v12.10.7",
+  "releaseUrl": "https://github.com/UnigramDev/Unigram/releases/tag/v12.10.7",
+  "releaseDate": "2026-09-16T05:11:27Z",
+  "releaseBody": "**Full Changelog**: https://github.com/UnigramDev/Unigram/compare/v12.10.6...v12.10.7"
+}

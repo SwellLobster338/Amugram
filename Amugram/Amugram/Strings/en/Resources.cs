@@ -22726,6 +22726,25 @@ namespace Amugram.Strings
         /// <summary>
         /// Localized resource similar to ""
         /// </summary>
+        /// <summary>
+        /// Localized resource similar to "This Mini App could not be loaded. Check your connection and try again."
+        /// </summary>
+        public static string MiniAppMemoryLimit
+        {
+            get
+            {
+                return resourceLoader.GetString("MiniAppMemoryLimit");
+            }
+        }
+
+        public static string MiniAppLoadFailed
+        {
+            get
+            {
+                return resourceLoader.GetString("MiniAppLoadFailed");
+            }
+        }
+
         public static string MinutesBoldFew
         {
             get
@@ -33914,7 +33933,53 @@ namespace Amugram.Strings
         /// <summary>
         /// Localized resource similar to "Save to gallery"
         /// </summary>
-        public static string SaveToGallery
+        /// <summary>
+        /// Localized resource similar to "Download complete"
+        /// </summary>
+        public static string WebAppDownloadCompleteTitle
+        {
+            get { return resourceLoader.GetString("WebAppDownloadCompleteTitle"); }
+        }
+
+        /// <summary>
+        /// Localized resource similar to "The file was saved to the selected folder."
+        /// </summary>
+        public static string WebAppDownloadCompletePrompt
+        {
+            get { return resourceLoader.GetString("WebAppDownloadCompletePrompt"); }
+        }
+
+        /// <summary>
+        /// Localized resource similar to "Download failed"
+        /// </summary>
+        public static string WebAppDownloadFailedTitle
+        {
+            get { return resourceLoader.GetString("WebAppDownloadFailedTitle"); }
+        }
+
+        /// <summary>
+        /// Localized resource similar to "Check your connection and available storage."
+        /// </summary>
+        public static string WebAppDownloadFailedPrompt
+        {
+            get { return resourceLoader.GetString("WebAppDownloadFailedPrompt"); }
+        }
+
+        /// <summary>
+        /// Localized resource similar to "Download file?"
+        /// </summary>
+        public static string WebAppDownloadTitle
+        {
+            get { return resourceLoader.GetString("WebAppDownloadTitle"); }
+        }
+
+        /// <summary>
+        /// Localized resource similar to "Mini App {1} wants to save {0}."
+        /// </summary>
+        public static string WebAppDownloadPrompt
+        {
+            get { return resourceLoader.GetString("WebAppDownloadPrompt"); }
+        }        public static string SaveToGallery
         {
             get
             {

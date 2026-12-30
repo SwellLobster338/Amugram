@@ -8658,7 +8658,7 @@ Bu özelliği kullanmak için lütfen konum hizmetlerini açın.</value>
     <value>Gizlilik Politikası ve Kullanım Şartları</value>
   </data>
   <data name="PrivacyPolicyUrl" xml:space="preserve">
-    <value>https://github.com/SwellLobster338/Amugram/blob/main/PRIVACY-POLICY.md</value>
+    <value>https://swelllobster338.github.io/Amugram-Privacy/</value>
   </data>
   <data name="PrivacyProfilePhoto" xml:space="preserve">
     <value>Profil Fotoğrafı</value>

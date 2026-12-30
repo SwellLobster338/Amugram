@@ -121,6 +121,8 @@ namespace Amugram.Views
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
+            _openedFromCurrentChat = e.Parameter is string route && route.StartsWith("current-chat:", StringComparison.Ordinal);
+            UpdateSendMessageVisibility(ViewModel.Chat);
             ViewModel.Aggregator.Subscribe(this);
             SharedMedia.OnNavigatedTo(e);
         }
@@ -131,52 +133,75 @@ namespace Amugram.Views
             SharedMedia.OnNavigatedFrom(e);
         }
 
+        private bool _photoOpening;
+        private bool _openedFromCurrentChat;
+
         private async void Photo_Click(object sender, RoutedEventArgs e)
         {
             var chat = ViewModel.Chat;
-            if (chat == null)
+            if (chat == null || _photoOpening)
             {
                 return;
             }
 
-            if (chat.Type is ChatTypePrivate || chat.Type is ChatTypeSecret)
+            _photoOpening = true;
+            try
             {
-                var user = ViewModel.ProtoService.GetUser(chat);
-                if (user == null || user.ProfilePhoto == null)
+                var service = ViewModel.ProtoService;
+                if (chat.Type is ChatTypePrivate || chat.Type is ChatTypeSecret)
                 {
-                    return;
-                }
+                    var user = service.GetUser(chat);
+                    if (user == null || user.ProfilePhoto == null)
+                    {
+                        return;
+                    }
 
-                var userFull = ViewModel.ProtoService.GetUserFull(user.Id);
-                if (userFull?.Photo == null)
+                    var userFull = service.GetUserFull(user.Id)
+                        ?? await service.SendAsync(new GetUserFullInfo(user.Id)) as UserFullInfo;
+                    if (ViewModel.Chat?.Id != chat.Id) return;
+                    if (userFull?.Photo == null)
+                    {
+                        return;
+                    }
+
+                    var viewModel = new UserPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, user, userFull);
+                    await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                }
+                else if (chat.Type is ChatTypeBasicGroup)
                 {
-                    return;
-                }
+                    var basicGroupFull = service.GetBasicGroupFull(chat)
+                        ?? await service.SendAsync(new GetBasicGroupFullInfo(((ChatTypeBasicGroup)chat.Type).BasicGroupId)) as BasicGroupFullInfo;
+                    if (ViewModel.Chat?.Id != chat.Id) return;
+                    if (basicGroupFull?.Photo == null)
+                    {
+                        return;
+                    }
 
-                var viewModel = new UserPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, user, userFull);
-                await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                    var viewModel = new ChatPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, chat, basicGroupFull.Photo);
+                    await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                }
+                else if (chat.Type is ChatTypeSupergroup)
+                {
+                    var supergroupFull = service.GetSupergroupFull(chat)
+                        ?? await service.SendAsync(new GetSupergroupFullInfo(((ChatTypeSupergroup)chat.Type).SupergroupId)) as SupergroupFullInfo;
+                    if (ViewModel.Chat?.Id != chat.Id) return;
+                    if (supergroupFull?.Photo == null)
+                    {
+                        return;
+                    }
+
+                    var viewModel = new ChatPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, chat, supergroupFull.Photo);
+                    await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                }
             }
-            else if (chat.Type is ChatTypeBasicGroup)
+            catch (Exception ex)
             {
-                var basicGroupFull = ViewModel.ProtoService.GetBasicGroupFull(chat);
-                if (basicGroupFull?.Photo == null)
-                {
-                    return;
-                }
-
-                var viewModel = new ChatPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, chat, basicGroupFull.Photo);
-                await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                if (ViewModel.Chat?.Id == chat.Id)
+                    await Amugram.Controls.MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
-            else if (chat.Type is ChatTypeSupergroup)
+            finally
             {
-                var supergroupFull = ViewModel.ProtoService.GetSupergroupFull(chat);
-                if (supergroupFull?.Photo == null)
-                {
-                    return;
-                }
-
-                var viewModel = new ChatPhotosViewModel(ViewModel.ProtoService, ViewModel.Aggregator, chat, supergroupFull.Photo);
-                await GalleryView.GetForCurrentView().ShowAsync(viewModel, () => Photo);
+                _photoOpening = false;
             }
         }
 
@@ -191,9 +216,68 @@ namespace Amugram.Views
 
         #region Delegate
 
+        private int _personalChatLoadVersion;
+        private Chat _personalChat;
+        private bool _openingMainMiniApp;
+
+        private async void MainMiniApp_Click(object sender, RoutedEventArgs e)
+        {
+            var chat = ViewModel.Chat;
+            if (_openingMainMiniApp || !(chat?.Type is ChatTypePrivate peer)) return;
+            var user = ViewModel.ProtoService.GetUser(peer.UserId);
+            if (!(user?.Type is UserTypeBot bot) || !bot.HasMainWebApp) return;
+            var service = ViewModel.ProtoService;
+            var origin = ViewModel.NavigationService.Content;
+            bool IsCurrent() => ViewModel.Chat?.Id == chat.Id &&
+                ReferenceEquals(service, ViewModel.ProtoService) &&
+                ReferenceEquals(origin, ViewModel.NavigationService.Content);
+            _openingMainMiniApp = true;
+            try
+            {
+                var result = await ViewModel.ProtoService.SendAsync(new GetMainWebApp(
+                    chat.Id, user.Id, string.Empty, new WebAppOpenParameters { ApplicationName = "Amugram", Theme = MiniAppTheme.Create() }));
+                if (!IsCurrent()) return;
+                if (result is MainWebApp app && Uri.TryCreate(app.Url?.Url, UriKind.Absolute, out var uri)
+                    && uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo))
+                {
+                    string canonicalLink = null;
+                    var username = user.GetActiveUsername();
+                    if (!string.IsNullOrEmpty(username))
+                    {
+                        try
+                        {
+                            var link = await service.SendAsync(new GetInternalLink(
+                                new InternalLinkTypeMainWebApp(username, string.Empty, new WebAppOpenModeFullSize()), false)) as HttpUrl;
+                            if (Uri.TryCreate(link?.Url, UriKind.Absolute, out var candidate) && MiniAppHomeScreen.IsCanonicalLink(candidate))
+                                canonicalLink = candidate.AbsoluteUri;
+                        }
+                        catch (Exception) { }
+                    }
+                    if (!IsCurrent()) return;
+                    ViewModel.NavigationService.Navigate(typeof(MiniAppPage), new Dictionary<string, object>
+                    {
+                        ["service"] = ViewModel.ProtoService, ["url"] = uri.AbsoluteUri,
+                        ["launchId"] = 0L, ["botId"] = user.Id, ["buttonText"] = string.Empty, ["keyboard"] = false,
+                        ["sourceChatId"] = chat.Id, ["canonicalLink"] = canonicalLink
+                    });
+                }
+                else
+                {
+                    var ru = LocaleService.Current.Language?.StartsWith("ru", StringComparison.OrdinalIgnoreCase) == true;
+                    var dialog = new ContentDialog { Title = "Amugram", Content = ru ? "Не удалось открыть приложение." : "Unable to open the app.", CloseButtonText = "OK" };
+                    await dialog.ShowAsync();
+                }
+            }
+            finally { _openingMainMiniApp = false; }
+        }
+
         public void UpdateChat(Chat chat)
         {
-            SendMessage.Visibility = ViewModel.IsMyProfile ? Visibility.Collapsed : Visibility.Visible;
+            MainMiniAppButton.Visibility = Visibility.Collapsed;
+            ++_personalChatLoadVersion;
+            _personalChat = null;
+            PersonalChatButton.Visibility = Visibility.Collapsed;
+            UpdateSendMessageVisibility(chat);
             UpdateModernProfileFeatures(chat);
             SharedMedia.Tab = null;
             SharedMedia.UpdateSharedCount(chat);
@@ -215,10 +299,11 @@ namespace Amugram.Views
             // Saved Messages is a private chat with the account itself, but a
             // profile page must identify the account as a person. GetTitle(chat)
             // intentionally returns "Saved Messages" for the dialog list.
-            Title.Text = ViewModel.IsMyProfile
+            var title = ViewModel.IsMyProfile
                 ? user?.GetFullName() ?? string.Empty
                 : ViewModel.ProtoService.GetTitle(chat);
-            TitleInfo.Text = Title.Text;
+            EmojiFontFallback.ApplySelectedEmoji(Title, title);
+            EmojiFontFallback.ApplySelectedEmoji(TitleInfo, title);
             UpdateProfileAccentBadges(chat);
             var statusOwner = (object)ViewModel.ProtoService.GetUser(chat) ?? chat;
             CustomEmojiInlineHelper.UpdateEmojiStatus(ViewModel.ProtoService, statusOwner, EmojiStatus, 19);
@@ -312,6 +397,11 @@ namespace Amugram.Views
                 return;
             }
 
+            MainMiniAppButton.Visibility = !secret && user.Type is UserTypeBot bot && bot.HasMainWebApp
+                ? Visibility.Visible : Visibility.Collapsed;
+            MainMiniAppLabel.Text = LocaleService.Current.Language?.StartsWith("ru", StringComparison.OrdinalIgnoreCase) == true
+                ? "Открыть приложение" : "Open App";
+
             UpdateChatTitle(chat);
             if (ViewModel.IsMyProfile)
             {
@@ -379,6 +469,32 @@ namespace Amugram.Views
             //Members.Visibility = Visibility.Collapsed;
         }
 
+        private async void LoadPersonalChat(long profileId, long personalChatId)
+        {
+            var version = ++_personalChatLoadVersion;
+            _personalChat = null;
+            PersonalChatButton.Visibility = Visibility.Collapsed;
+            if (personalChatId == 0) return;
+
+            var service = ViewModel.ProtoService;
+            var personal = service.GetChat(personalChatId);
+            if (personal == null)
+            {
+                try { personal = await service.SendAsync(new GetChat(personalChatId)) as Chat; }
+                catch { return; }
+            }
+            if (version != _personalChatLoadVersion || ViewModel.Chat?.Id != profileId || personal == null) return;
+            _personalChat = personal;
+            PersonalChatTitle.Text = service.GetTitle(personal);
+            PersonalChatPhoto.SetChat(service, personal, 36);
+            PersonalChatButton.Visibility = Visibility.Visible;
+        }
+
+        private void PersonalChat_Click(object sender, RoutedEventArgs e)
+        {
+            if (_personalChat != null) ViewModel.OpenPersonalChat(_personalChat);
+        }
+
         public void UpdateUserFullInfo(Chat chat, User user, UserFullInfo fullInfo, bool secret, bool accessToken)
         {
             if (user == null || fullInfo == null || chat?.Id != ViewModel.Chat?.Id)
@@ -386,6 +502,7 @@ namespace Amugram.Views
                 return;
             }
 
+            LoadPersonalChat(chat.Id, fullInfo.PersonalChatId);
             UpdateProfileAudio(fullInfo.FirstProfileAudio);
 
             if (user.Type is UserTypeBot)
@@ -564,6 +681,7 @@ namespace Amugram.Views
 
         public void UpdateSupergroupFullInfo(Chat chat, Supergroup group, SupergroupFullInfo fullInfo)
         {
+            UpdateSendMessageVisibility(chat, fullInfo);
             GetEntities(fullInfo.Description);
             DescriptionPanel.Visibility = string.IsNullOrEmpty(fullInfo.Description) ? Visibility.Collapsed : Visibility.Visible;
 
@@ -585,6 +703,24 @@ namespace Amugram.Views
 
             Members.Badge = fullInfo.MemberCount;
             //Members.Visibility = fullInfo.CanGetMembers && group.IsChannel ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdateSendMessageVisibility(Chat chat, SupergroupFullInfo knownFullInfo = null)
+        {
+            var visible = !ViewModel.IsMyProfile && chat != null;
+            // Opening the same group from its own profile adds no destination.
+            // Linked channel discussions remain a separate destination.
+            if (visible && _openedFromCurrentChat && !(chat.Type is ChatTypeSupergroup channel && channel.IsChannel))
+            {
+                visible = false;
+            }
+            if (visible && chat.Type is ChatTypeSupergroup super && super.IsChannel)
+            {
+                var fullInfo = knownFullInfo ?? ViewModel.ProtoService.GetSupergroupFull(chat);
+                visible = fullInfo != null && fullInfo.LinkedChatId != 0;
+            }
+
+            SendMessage.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
 
 
@@ -853,7 +989,7 @@ namespace Amugram.Views
             }
             else
             {
-                DescriptionSpan.Inlines.Add(new Run { Text = text });
+                EmojiFontFallback.AppendSelectedEmojiInlines(DescriptionSpan.Inlines, text);
             }
         }
 
@@ -865,7 +1001,7 @@ namespace Amugram.Views
             {
                 if (entity.Offset > previous)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(previous, entity.Offset - previous) });
+                    EmojiFontFallback.AppendSelectedEmojiInlines(span.Inlines, text.Substring(previous, entity.Offset - previous));
                 }
 
                 if (entity.Length + entity.Offset > text.Length)
@@ -876,11 +1012,15 @@ namespace Amugram.Views
 
                 if (entity.Type is TextEntityTypeBold)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontWeight = FontWeights.SemiBold });
+                    var bold = new Span { FontWeight = FontWeights.SemiBold };
+                    EmojiFontFallback.AppendSelectedEmojiInlines(bold.Inlines, text.Substring(entity.Offset, entity.Length));
+                    span.Inlines.Add(bold);
                 }
                 else if (entity.Type is TextEntityTypeItalic)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontStyle = FontStyle.Italic });
+                    var italic = new Span { FontStyle = FontStyle.Italic };
+                    EmojiFontFallback.AppendSelectedEmojiInlines(italic.Inlines, text.Substring(entity.Offset, entity.Length));
+                    span.Inlines.Add(italic);
                 }
                 else if (entity.Type is TextEntityTypeCode)
                 {
@@ -897,7 +1037,7 @@ namespace Amugram.Views
                     var data = text.Substring(entity.Offset, entity.Length);
 
                     hyperlink.Click += (s, args) => Entity_Click(entity.Type, data);
-                    hyperlink.Inlines.Add(new Run { Text = data });
+                    EmojiFontFallback.AppendSelectedEmojiInlines(hyperlink.Inlines, data);
                     //hyperlink.Foreground = foreground;
                     span.Inlines.Add(hyperlink);
 
@@ -922,7 +1062,7 @@ namespace Amugram.Views
                     }
 
                     hyperlink.Click += (s, args) => Entity_Click(entity.Type, null);
-                    hyperlink.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length) });
+                    EmojiFontFallback.AppendSelectedEmojiInlines(hyperlink.Inlines, text.Substring(entity.Offset, entity.Length));
                     //hyperlink.Foreground = foreground;
                     span.Inlines.Add(hyperlink);
                 }
@@ -932,7 +1072,7 @@ namespace Amugram.Views
 
             if (text.Length > previous)
             {
-                span.Inlines.Add(new Run { Text = text.Substring(previous) });
+                EmojiFontFallback.AppendSelectedEmojiInlines(span.Inlines, text.Substring(previous));
             }
         }
 
@@ -983,6 +1123,7 @@ namespace Amugram.Views
         private void ScrollingHost_ViewChanged(object sender, ScrollViewerViewChangedEventArgs args)
         {
             var scrollViewer = sender as ScrollViewer;
+            SharedMedia.UpdateMediaViewport(scrollViewer);
             if (_scrollingHostDisabled)
             {
                 if (!args.IsIntermediate)

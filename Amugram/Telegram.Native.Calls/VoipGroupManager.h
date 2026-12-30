@@ -58,6 +58,10 @@ namespace winrt::Telegram::Native::Calls::implementation
             winrt::Telegram::Native::Calls::VoipGroupManager,
             IVector<winrt::Telegram::Native::Calls::VoipGroupParticipant>> const& value);
         void AudioLevelsUpdated(winrt::event_token const& token);
+        winrt::event_token AudioLevelUpdated(Windows::Foundation::TypedEventHandler<
+            winrt::Telegram::Native::Calls::VoipGroupManager,
+            winrt::Telegram::Native::Calls::GroupAudioLevelUpdatedEventArgs> const& value);
+        void AudioLevelUpdated(winrt::event_token const& token);
 
         winrt::event_token AudioBroadcastPartRequested(Windows::Foundation::TypedEventHandler<
             winrt::Telegram::Native::Calls::VoipGroupManager,
@@ -88,8 +92,15 @@ namespace winrt::Telegram::Native::Calls::implementation
 
         // Ref-counted: the MF work item it queues holds a reference of its own, so it
         // must outlive us if a capture is still draining. Created only for screencast.
+        #if defined(_M_X64)
+        Microsoft::WRL::ComPtr<VoipLoopbackCapture> m_loopback;
+#else
         com_ptr<VoipLoopbackCapture> m_loopback;
+#endif
 
+        winrt::event<Windows::Foundation::TypedEventHandler<
+            winrt::Telegram::Native::Calls::VoipGroupManager,
+            winrt::Telegram::Native::Calls::GroupAudioLevelUpdatedEventArgs>> m_audioLevelUpdated;
         bool m_isMuted = true;
         bool m_isNoiseSuppressionEnabled = true;
 

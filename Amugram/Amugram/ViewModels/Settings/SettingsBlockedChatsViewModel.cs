@@ -50,38 +50,67 @@ namespace Amugram.ViewModels.Settings
 
         public ObservableCollection<MessageSender> Items { get; private set; }
 
+        private bool _changingBlockList;
         public RelayCommand BlockCommand { get; }
         private async void BlockExecute()
         {
-            var selected = await SharePopup.PickChatAsync(Strings.Resources.BlockUser);
-            if (selected == null)
+            if (_changingBlockList) return;
+            _changingBlockList = true;
+            try
             {
-                return;
+                var selected = await SharePopup.PickChatAsync(Strings.Resources.BlockUser);
+                if (selected == null) return;
+                MessageSender sender = selected.Type is ChatTypePrivate privata
+                    ? (MessageSender)new MessageSenderUser(privata.UserId)
+                    : new MessageSenderChat(selected.Id);
+                var result = await ProtoService.SendAsync(new SetMessageSenderBlockList(sender, new BlockListMain()));
+                if (result is Error error)
+                {
+                    await ShowErrorAsync(error.Message);
+                    return;
+                }
+                if (!Items.Any(item => SameSender(item, sender))) Items.Insert(0, sender);
             }
+            catch (System.Exception exception) { await ShowErrorAsync(exception); }
+            finally { _changingBlockList = false; }
+        }
 
-            if (selected.Type is ChatTypePrivate privata)
-            {
-                Items.Insert(0, new MessageSenderUser(privata.UserId));
-                ProtoService.Send(new SetMessageSenderBlockList(new MessageSenderUser(privata.UserId), new BlockListMain()));
-            }
-            else
-            {
-                Items.Insert(0, new MessageSenderChat(selected.Id));
-                ProtoService.Send(new SetMessageSenderBlockList(new MessageSenderChat(selected.Id), new BlockListMain()));
-            }
+        private static async Task ShowErrorAsync(System.Exception exception)
+        {
+            await ShowErrorAsync(exception.Message);
+        }
+
+        private static async Task ShowErrorAsync(string message)
+        {
+            await MessagePopup.ShowAsync(message, Strings.Resources.AppName, Strings.Resources.OK, null);
+        }
+        private static bool SameSender(MessageSender first, MessageSender second)
+        {
+            if (first is MessageSenderUser a && second is MessageSenderUser b) return a.UserId == b.UserId;
+            if (first is MessageSenderChat c && second is MessageSenderChat d) return c.ChatId == d.ChatId;
+            return false;
         }
 
         public RelayCommand<MessageSender> UnblockCommand { get; }
         private async void UnblockExecute(MessageSender sender)
         {
-            var confirm = await MessagePopup.ShowAsync(Strings.Resources.AreYouSureUnblockContact, Strings.Resources.AppName, Strings.Resources.OK, Strings.Resources.Cancel);
-            if (confirm == ContentDialogResult.Primary)
+            if (_changingBlockList || sender == null) return;
+            _changingBlockList = true;
+            try
             {
+                var confirm = await MessagePopup.ShowAsync(Strings.Resources.AreYouSureUnblockContact, Strings.Resources.AppName, Strings.Resources.OK, Strings.Resources.Cancel);
+                if (confirm != ContentDialogResult.Primary) return;
+                var result = await ProtoService.SendAsync(new SetMessageSenderBlockList(sender, null));
+                if (result is Error error)
+                {
+                    await ShowErrorAsync(error.Message);
+                    return;
+                }
                 Items.Remove(sender);
-                ProtoService.Send(new SetMessageSenderBlockList(sender, null));
             }
+            catch (System.Exception exception) { await ShowErrorAsync(exception); }
+            finally { _changingBlockList = false; }
         }
-
         public class ItemsCollection : MvxObservableCollection<MessageSender>, ISupportIncrementalLoading
         {
             private readonly IProtoService _protoService;

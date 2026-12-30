@@ -1,0 +1,66 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
+using Windows.Foundation;
+using Windows.Storage.Streams;
+namespace Windows.Foundation {
+ public class IAsyncOperation<T>{public Task<T> Task;public IAsyncOperation(Task<T> t){Task=t;}public TaskAwaiter<T> GetAwaiter()=>Task.GetAwaiter();}
+ public class IAsyncOperationWithProgress<T,P>{public Task<T> Task;public CancellationTokenSource CancelSource=new CancellationTokenSource();public IAsyncOperationWithProgress(Func<CancellationToken,IProgress<P>,Task<T>> f){Task=f(CancelSource.Token,new Progress<P>());}public TaskAwaiter<T> GetAwaiter()=>Task.GetAwaiter();public void Cancel()=>CancelSource.Cancel();}
+}
+namespace System.Runtime.InteropServices.WindowsRuntime {
+ public static class AsyncInfo {public static IAsyncOperationWithProgress<T,P> Run<T,P>(Func<CancellationToken,IProgress<P>,Task<T>> f)=>new IAsyncOperationWithProgress<T,P>(f);}
+ public static class TaskExtensions {public static Task<T> AsTask<T,P>(this IAsyncOperationWithProgress<T,P> op,CancellationToken t,IProgress<P> p)=>op.Task;}
+}
+namespace Telegram.Td.Api {
+ public class BaseObject{}
+ public class LocalFile {public string Path="";public bool IsDownloadingCompleted;public long DownloadOffset,DownloadedPrefixSize;}
+ public class File:BaseObject{public int Id=7;public long Size=32,ExpectedSize=32;public LocalFile Local=new LocalFile();public void Update(File f){Size=f.Size;ExpectedSize=f.ExpectedSize;Local=f.Local;}}
+ public class Error:BaseObject{public string Message="download failed";}
+ public class DownloadFile{public int Id,Offset;public DownloadFile(int id,int p,int offset,int limit,bool sync){Id=id;Offset=offset;}}
+}
+namespace Amugram.Services {
+ public interface IProtoService {void Send(Telegram.Td.Api.DownloadFile f,Action<Telegram.Td.Api.BaseObject> callback=null);}
+ public class FakeProto:IProtoService{public int Requests;public Action<Telegram.Td.Api.DownloadFile,Action<Telegram.Td.Api.BaseObject>> OnSend;public void Send(Telegram.Td.Api.DownloadFile f,Action<Telegram.Td.Api.BaseObject> callback=null){Requests++;OnSend?.Invoke(f,callback);}}
+}
+namespace Windows.Storage.Streams {
+ public enum InputStreamOptions {None,Partial}
+ public class IBuffer{public byte[] Bytes;public uint Length;public IBuffer(int n){Bytes=new byte[n];}}
+ public interface IInputStream:IDisposable{IAsyncOperationWithProgress<IBuffer,uint> ReadAsync(IBuffer b,uint c,InputStreamOptions o);}
+ public interface IOutputStream:IDisposable{IAsyncOperationWithProgress<uint,uint> WriteAsync(IBuffer b);IAsyncOperation<bool> FlushAsync();}
+ public interface IRandomAccessStream:IInputStream,IOutputStream{bool CanRead{get;}bool CanWrite{get;}ulong Position{get;}ulong Size{get;set;}void Seek(ulong p);IRandomAccessStream CloneStream();IInputStream GetInputStreamAt(ulong p);IOutputStream GetOutputStreamAt(ulong p);}
+ public class MemoryStreamFake:IRandomAccessStream{
+  private ulong pos;public bool CanRead=>true;public bool CanWrite=>false;public ulong Position=>pos;public ulong Size{get=>32;set{}}public void Seek(ulong p){pos=p;}
+  public IAsyncOperationWithProgress<IBuffer,uint> ReadAsync(IBuffer b,uint c,InputStreamOptions o)=>new IAsyncOperationWithProgress<IBuffer,uint>((t,p)=>{int n=(int)Math.Min(c,32-pos);for(int i=0;i<n;i++)b.Bytes[i]=(byte)(pos+(ulong)i);b.Length=(uint)n;pos+=(uint)n;return Task.FromResult(b);});
+  public void Dispose(){}public IRandomAccessStream CloneStream()=>new MemoryStreamFake();public IInputStream GetInputStreamAt(ulong p)=>throw new NotSupportedException();public IOutputStream GetOutputStreamAt(ulong p)=>throw new NotSupportedException();public IAsyncOperationWithProgress<uint,uint> WriteAsync(IBuffer b)=>throw new NotSupportedException();public IAsyncOperation<bool> FlushAsync()=>throw new NotSupportedException();
+ }
+}
+namespace Windows.Storage {
+ public enum FileAccessMode{Read}public enum StorageOpenOptions{AllowReadersAndWriters}
+ public class StorageFile{
+  public static Task<StorageFile> GetFileFromPathAsync(string p)=>Task.FromResult(new StorageFile());
+  public Task<IRandomAccessStream> OpenAsync(FileAccessMode m,StorageOpenOptions o)=>Task.FromResult<IRandomAccessStream>(new MemoryStreamFake());
+ }
+}
+public static class RemoteStreamTests {
+ static void Check(bool b,string s){if(!b)throw new Exception(s);}
+ static Telegram.Td.Api.File Ready(bool completed=true,long prefix=32)=>new Telegram.Td.Api.File{Local=new Telegram.Td.Api.LocalFile{Path="test",IsDownloadingCompleted=completed,DownloadedPrefixSize=prefix}};
+ static async Task<IBuffer> Read(IInputStream s,uint n){var op=s.ReadAsync(new IBuffer((int)n),n,InputStreamOptions.None);Check(await Task.WhenAny(op.Task,Task.Delay(2000))==op.Task,"Read hung");return await op;}
+ public static async Task Run(){
+  var proto=new Amugram.Services.FakeProto();var root=new Amugram.Common.RemoteFileStream(proto,Ready(),TimeSpan.Zero);
+  var a=await Read(root,4);Check(a.Bytes[0]==0&&root.Position==4,"Cursor not advanced");
+  var clone=root.CloneStream();clone.Seek(12);var b=await Read(clone,2);Check(b.Bytes[0]==12&&root.Position==4&&clone.Position==14,"Clone shares cursor");
+  using(var input=root.GetInputStreamAt(2)){var c=await Read(input,3);Check(c.Bytes[0]==2&&root.Position==4,"Input-at changed parent cursor");}
+  clone.Dispose();Check((await Read(root,2)).Bytes[0]==4,"Disposing clone broke parent");root.Seek(32);Check((await Read(root,4)).Length==0,"EOF incorrect");
+  var immediate=new Amugram.Services.FakeProto{OnSend=(f,cb)=>cb(Ready())};using(var s=new Amugram.Common.RemoteFileStream(immediate,new Telegram.Td.Api.File(),TimeSpan.Zero))Check((await Read(s,4)).Bytes[3]==3,"Synchronous update lost");
+  var delayed=new Amugram.Services.FakeProto();using(var s=new Amugram.Common.RemoteFileStream(delayed,new Telegram.Td.Api.File(),TimeSpan.Zero)){
+   s.Seek(8);var pending=Read(s,4);s.UpdateFile(Ready(false,16));Check((await pending).Bytes[0]==8,"Covering range with earlier offset not accepted");
+  }
+  using(var s=new Amugram.Common.RemoteFileStream(delayed,new Telegram.Td.Api.File(),TimeSpan.Zero)){
+   var op=s.ReadAsync(new IBuffer(4),4,InputStreamOptions.None);op.Cancel();try{await op;throw new Exception("Cancellation ignored");}catch(OperationCanceledException){}
+  }
+  var disposed=new Amugram.Common.RemoteFileStream(delayed,new Telegram.Td.Api.File(),TimeSpan.Zero);var wait=disposed.ReadAsync(new IBuffer(4),4,InputStreamOptions.None);disposed.Dispose();try{await wait;throw new Exception("Dispose did not cancel read");}catch(OperationCanceledException){}
+  var failed=new Amugram.Services.FakeProto{OnSend=(f,cb)=>cb(new Telegram.Td.Api.Error())};using(var s=new Amugram.Common.RemoteFileStream(failed,new Telegram.Td.Api.File(),TimeSpan.Zero))try{await Read(s,4);throw new Exception("Download error ignored");}catch(System.IO.IOException){}
+ }
+}

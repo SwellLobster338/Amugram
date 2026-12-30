@@ -87,7 +87,7 @@
             <Setter Property="Radius" Value="0" />
         </Style>
 
-        <Style x:Key="MobilePrivacyReadTimeCheckBoxStyle" TargetType="controls:DesktopSettingsCheckBox">
+        <Style x:Key="MobilePrivacyReadTimeCheckBoxStyle" TargetType="controls:DesktopSettingsCheckBox" BasedOn="{StaticResource AmugramSettingsCheckBoxStyle}">
             <Setter Property="Background" Value="{StaticResource AmugramMobileSurfaceBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AmugramMobileTextPrimaryBrush}" />
             <Setter Property="FontSize" Value="{StaticResource AmugramMobileTypeBody}" />

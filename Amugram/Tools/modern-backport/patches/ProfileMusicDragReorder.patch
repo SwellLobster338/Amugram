@@ -1,0 +1,134 @@
+diff --git a/Amugram/Amugram/Views/ProfilePage.Modern.cs b/Amugram/Amugram/Views/ProfilePage.Modern.cs
+index d4380d8..2d754c0 100644
+--- a/Amugram/Amugram/Views/ProfilePage.Modern.cs
++++ b/Amugram/Amugram/Views/ProfilePage.Modern.cs
+@@ -6,6 +6,7 @@ using Telegram.Td.Api;
+ using Amugram.Common;
+ using Amugram.Controls;
+ using Amugram.Views.Popups;
++using Windows.ApplicationModel.DataTransfer;
+ using Windows.UI.Xaml;
+ using Windows.UI.Xaml.Controls;
+ 
+@@ -119,6 +120,7 @@ namespace Amugram.Views
+ 
+     internal sealed class ProfileAudioList : ModernFeaturePopup
+     {
++        private const string DragFileIdKey = "Amugram.ProfileAudioFileId";
+         private readonly long _userId;
+         private readonly Dictionary<int, int> _positionsByFileId = new Dictionary<int, int>();
+         private readonly Dictionary<int, int> _fileIdsByPosition = new Dictionary<int, int>();
+@@ -167,6 +169,17 @@ namespace Amugram.Views
+                     .EnqueueProfileAudio(_tracks, track);
+                 return Task.CompletedTask;
+             });
++            button.Tag = fileId;
++            if (_userId == Service.Options.MyId)
++            {
++                // Keep the localized movement commands in the context menu as an
++                // accessible alternative; drag-and-drop is an additional touch path.
++                button.CanDrag = true;
++                button.AllowDrop = true;
++                button.DragStarting += Track_DragStarting;
++                button.DragOver += Track_DragOver;
++                button.Drop += Track_Drop;
++            }
+             var menu = new MenuFlyout();
+             var save = new MenuFlyoutItem { Text = Strings.Additional.Resource.GetString("ProfileMusicSave") };
+             save.Click += async (sender, args) =>
+@@ -294,6 +307,95 @@ namespace Amugram.Views
+             await ReloadLoadedAsync(loadedCount);
+         }
+ 
++        private void Track_DragStarting(UIElement sender, DragStartingEventArgs args)
++        {
++            var button = sender as Button;
++            if (_userId != Service.Options.MyId || button?.Tag == null || _mutating || IsClosed)
++            {
++                args.Cancel = true;
++                return;
++            }
++
++            args.Data.Properties[DragFileIdKey] = (int)button.Tag;
++            args.Data.RequestedOperation = DataPackageOperation.Move;
++        }
++
++        private void Track_DragOver(object sender, DragEventArgs args)
++        {
++            int fileId;
++            if (_userId == Service.Options.MyId && !IsClosed && TryGetDraggedFileId(args.DataView, out fileId)
++                && _positionsByFileId.ContainsKey(fileId))
++            {
++                args.AcceptedOperation = DataPackageOperation.Move;
++            }
++            else
++            {
++                args.AcceptedOperation = DataPackageOperation.None;
++            }
++            args.Handled = true;
++        }
++
++        private async void Track_Drop(object sender, DragEventArgs args)
++        {
++            var target = sender as Button;
++            int fileId;
++            if (_userId != Service.Options.MyId || IsClosed || _mutating || target?.Tag == null
++                || !TryGetDraggedFileId(args.DataView, out fileId) || !(target.Tag is int targetFileId)
++                || fileId == targetFileId)
++            {
++                return;
++            }
++
++            int sourcePosition;
++            int targetPosition;
++            if (!_positionsByFileId.TryGetValue(fileId, out sourcePosition)
++                || !_positionsByFileId.TryGetValue(targetFileId, out targetPosition))
++            {
++                return;
++            }
++
++            var afterTarget = args.GetPosition(target).Y >= target.ActualHeight / 2;
++            var dropPosition = targetPosition + (afterTarget ? 1 : 0) - (sourcePosition < targetPosition ? 1 : 0);
++            var afterFileId = GetDropAfterFileId(fileId, targetFileId, sourcePosition, targetPosition, afterTarget);
++            args.Handled = true;
++            if (dropPosition == sourcePosition) return;
++            await SetPositionAsync(fileId, afterFileId);
++        }
++
++        private static bool TryGetDraggedFileId(DataPackageView data, out int fileId)
++        {
++            fileId = 0;
++            object value;
++            return data != null && data.Properties.TryGetValue(DragFileIdKey, out value)
++                && value is int && (fileId = (int)value) > 0;
++        }
++
++        private int GetDropAfterFileId(int movingFileId, int targetFileId, int movingPosition, int targetPosition, bool afterTarget)
++        {
++            // TDLib positions the moving file after a stable file id (or at the
++            // beginning for zero). Resolve the predecessor after conceptually
++            // removing the dragged row so crossing over itself stays correct.
++            var insertionPosition = targetPosition + (afterTarget ? 1 : 0);
++            if (movingPosition < targetPosition)
++            {
++                insertionPosition--;
++            }
++
++            var predecessorPosition = insertionPosition - 1;
++            if (predecessorPosition >= movingPosition)
++            {
++                predecessorPosition++;
++            }
++            int predecessorId;
++            if (predecessorPosition < 0)
++            {
++                return 0;
++            }
++
++            return _fileIdsByPosition.TryGetValue(predecessorPosition, out predecessorId)
++                && predecessorId != movingFileId ? predecessorId : 0;
++        }
++
+         private async Task ReloadLoadedAsync(int loadedCount)
+         {
+             try

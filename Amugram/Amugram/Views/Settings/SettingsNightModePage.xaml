@@ -227,7 +227,6 @@
                                 Grid.Column="1"/>
                     </Grid>
 
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
                 </controls:HeaderedControl>
             </StackPanel>
         </ScrollViewer>

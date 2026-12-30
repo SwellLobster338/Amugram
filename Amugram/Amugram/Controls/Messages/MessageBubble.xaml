@@ -1,4 +1,4 @@
-﻿<StackPanel
+<StackPanel
     x:Class="Amugram.Controls.Messages.MessageBubble"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -133,7 +133,6 @@
                            Foreground="{ThemeResource MessageHeaderForegroundBrush}"
                             FontSize="{StaticResource AmugramMobileTypeSecondary}"
                            IsTextSelectionEnabled="False"
-                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
                            TextTrimming="CharacterEllipsis"
                            TextWrapping="NoWrap"
                            FontWeight="SemiBold"
@@ -181,7 +180,6 @@
                 x:Name="Message"
                 Style="{StaticResource BodyRichTextBlockStyle}"
                 Foreground="{ThemeResource MessageForegroundBrush}"
-                FontFamily="{ThemeResource EmojiThemeFontFamily}"
                 SizeChanged="OnSizeChanged"
                 ContextMenuOpening="Message_ContextMenuOpening"
                 TextAlignment="DetectFromContent"

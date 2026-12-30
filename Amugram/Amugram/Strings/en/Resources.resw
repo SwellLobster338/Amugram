@@ -5396,6 +5396,15 @@ Note that they can still join via the group's invite link as long as they are no
   <data name="InstantView" xml:space="preserve">
     <value>INSTANT VIEW</value>
   </data>
+  <data name="InstantViewUnavailable" xml:space="preserve">
+    <value>Could not load this page. Open the link in a browser or try again later.</value>
+  </data>
+  <data name="MiniAppMemoryLimit" xml:space="preserve">
+    <value>This Mini App needs more memory. Close other apps and try again.</value>
+  </data>
+  <data name="MiniAppLoadFailed" xml:space="preserve">
+    <value>This Mini App could not be loaded. Check your connection and try again.</value>
+  </data>
   <data name="InstantViewNightMode" xml:space="preserve">
     <value>The dark theme will turn automatically during night time</value>
   </data>
@@ -5593,6 +5602,33 @@ All media will stay in the Telegram cloud and can be re-downloaded if you need i
   <data name="KeyboardShortcuts" xml:space="preserve">
     <value>Keyboard shortcuts</value>
   </data>
+  <data name="ShortcutPressCombination" xml:space="preserve">
+    <value>Press the desired key combination</value>
+  </data>
+  <data name="ShortcutCategoryApp" xml:space="preserve"><value>App</value></data>
+  <data name="ShortcutCategoryChats" xml:space="preserve"><value>Chats</value></data>
+  <data name="ShortcutCategoryFolders" xml:space="preserve"><value>Folders</value></data>
+  <data name="ShortcutClose" xml:space="preserve"><value>Close</value></data>
+  <data name="ShortcutLock" xml:space="preserve"><value>Lock</value></data>
+  <data name="ShortcutMinimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="ShortcutQuit" xml:space="preserve"><value>Quit</value></data>
+  <data name="ShortcutSearch" xml:space="preserve"><value>Search</value></data>
+  <data name="ShortcutPreviousChat" xml:space="preserve"><value>Previous chat</value></data>
+  <data name="ShortcutNextChat" xml:space="preserve"><value>Next chat</value></data>
+  <data name="ShortcutFirstChat" xml:space="preserve"><value>First chat</value></data>
+  <data name="ShortcutLastChat" xml:space="preserve"><value>Last chat</value></data>
+  <data name="ShortcutSelfChat" xml:space="preserve"><value>Saved Messages</value></data>
+  <data name="ShortcutPreviousFolder" xml:space="preserve"><value>Previous folder</value></data>
+  <data name="ShortcutNextFolder" xml:space="preserve"><value>Next folder</value></data>
+  <data name="ShortcutAllChats" xml:space="preserve"><value>All chats</value></data>
+  <data name="ShortcutFolder1" xml:space="preserve"><value>Folder 1</value></data>
+  <data name="ShortcutFolder2" xml:space="preserve"><value>Folder 2</value></data>
+  <data name="ShortcutFolder3" xml:space="preserve"><value>Folder 3</value></data>
+  <data name="ShortcutFolder4" xml:space="preserve"><value>Folder 4</value></data>
+  <data name="ShortcutFolder5" xml:space="preserve"><value>Folder 5</value></data>
+  <data name="ShortcutFolder6" xml:space="preserve"><value>Folder 6</value></data>
+  <data name="ShortcutLastFolder" xml:space="preserve"><value>Last folder</value></data>
+  <data name="ShortcutArchive" xml:space="preserve"><value>Archive</value></data>
   <data name="KickFromBroadcast" xml:space="preserve">
     <value>Remove from broadcast list</value>
   </data>
@@ -8797,7 +8833,7 @@ Please turn on location services to enable this feature.</value>
     <value>Privacy Policy and Terms of Service</value>
   </data>
   <data name="PrivacyPolicyUrl" xml:space="preserve">
-    <value>https://github.com/SwellLobster338/Amugram/blob/main/PRIVACY-POLICY.md</value>
+    <value>https://swelllobster338.github.io/Amugram-Privacy/</value>
   </data>
   <data name="PrivacyProfilePhoto" xml:space="preserve">
     <value>Profile Photo</value>
@@ -9383,6 +9419,24 @@ The channel "**{1}**" will become private.</value>
   </data>
   <data name="SaveToDownloads" xml:space="preserve">
     <value>Save to downloads</value>
+  </data>
+  <data name="WebAppDownloadTitle" xml:space="preserve">
+    <value>Download file?</value>
+  </data>
+  <data name="WebAppDownloadPrompt" xml:space="preserve">
+    <value>Mini App “{1}” wants to save “{0}”.</value>
+  </data>
+  <data name="WebAppDownloadCompleteTitle" xml:space="preserve">
+    <value>Download complete</value>
+  </data>
+  <data name="WebAppDownloadCompletePrompt" xml:space="preserve">
+    <value>The file was saved to the selected folder.</value>
+  </data>
+  <data name="WebAppDownloadFailedTitle" xml:space="preserve">
+    <value>Download failed</value>
+  </data>
+  <data name="WebAppDownloadFailedPrompt" xml:space="preserve">
+    <value>Check your connection and available storage.</value>
   </data>
   <data name="SaveToGallery" xml:space="preserve">
     <value>Save to gallery</value>
@@ -12036,4 +12090,11 @@ If you forget your password, you will lose access to your Telegram account. Ther
   <data name="StoryReactionRemove" xml:space="preserve"><value>Remove reaction</value></data>
   <data name="StoryReactionUnavailable" xml:space="preserve"><value>No reactions are available for this story.</value></data>
   <data name="StoryReactionFailed" xml:space="preserve"><value>Couldn't react to story: </value></data>
+  <data name="VideoChatStarted" xml:space="preserve"><value>Video chat started</value></data>
+  <data name="VideoChatStartedByYou" xml:space="preserve"><value>You started a video chat</value></data>
+  <data name="VideoChatStartedBy" xml:space="preserve"><value>{0} started a video chat</value></data>
+  <data name="VideoChatEndedByYou" xml:space="preserve"><value>You ended the video chat · {0}</value></data>
+  <data name="VideoChatEndedBy" xml:space="preserve"><value>{0} ended the video chat · {1}</value></data>
+  <data name="VideoChatScheduled" xml:space="preserve"><value>Video chat scheduled for {0}</value></data>
+  <data name="MiniAppLocationPrompt" xml:space="preserve"><value>Allow {0} to access your location?</value></data>
 </root>

@@ -859,7 +859,11 @@ namespace Amugram.ViewModels
                 return;
             }
 
-            BeginOnUIThread(() => Delegate?.UpdateFile(update.File));
+            BeginOnUIThread(() =>
+            {
+                UpdateBotIntroImage(update.File);
+                Delegate?.UpdateFile(update.File);
+            });
 
             var header = _composerHeader;
             if (header?.EditingMessageMedia != null && header?.EditingMessageFileId == update.File.Id && update.File.Size == update.File.Remote.UploadedSize)

@@ -64,6 +64,47 @@ namespace Amugram.Services
 
         private readonly DisposableMutex _registrationLock;
         private bool _alreadyRegistered;
+        private PushNotificationChannel _pushChannel;
+        private System.Threading.Timer _pushRefreshTimer;
+        private bool _pushRefreshEnabled;
+
+        private void SchedulePushRefresh(bool retry = false)
+        {
+            if (!_pushRefreshEnabled) return;
+            var now = DateTimeOffset.UtcNow;
+            var due = retry ? now.AddHours(1) : DateTimeOffset.FromUnixTimeSeconds(_settings.PushRegisteredUnixTime).AddHours(24);
+            if (!retry && _pushChannel != null && _pushChannel.ExpirationTime.AddMinutes(-5) < due)
+                due = _pushChannel.ExpirationTime.AddMinutes(-5);
+            var delay = due - now;
+            // Some platforms may return the same near-expiry channel after
+            // renewal. Back off instead of repeatedly registering every minute.
+            if (delay < TimeSpan.FromMinutes(1)) delay = TimeSpan.FromHours(1);
+            if (_pushRefreshTimer == null)
+                _pushRefreshTimer = new System.Threading.Timer(state => { _ = RefreshPushRegistrationAsync(); }, null,
+                    System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+            _pushRefreshTimer.Change(delay, System.Threading.Timeout.InfiniteTimeSpan);
+        }
+
+        private async Task RefreshPushRegistrationAsync()
+        {
+            try { await RegisterCoreAsync(true); }
+            catch (Exception) { /* A later foreground registration can retry. */ }
+        }
+
+        private void StopPushRefresh()
+        {
+            _pushRefreshEnabled = false;
+            _pushRefreshTimer?.Dispose();
+            _pushRefreshTimer = null;
+        }
+
+        // A notification can arrive as soon as the account becomes ready. Do
+        // not obtain a collection notifier until its account collection has
+        // been saved; UpdateUser and the first active-notification snapshot
+        // may otherwise race on a cold start.
+        private readonly System.Threading.SemaphoreSlim _toastCollectionGate = new System.Threading.SemaphoreSlim(1, 1);
+        private long _toastCollectionUserId;
+        private string _toastCollectionDisplayName;
 
         private bool _suppress;
 
@@ -329,7 +370,7 @@ namespace Amugram.Services
         {
             if (update.User.Id == _protoService.Options.MyId)
             {
-                CreateToastCollection(update.User);
+                ObserveNotificationWork(EnsureToastCollectionAsync(update.User));
             }
         }
 
@@ -351,7 +392,7 @@ namespace Amugram.Services
         {
             lock (_notificationWork) _notificationWork.Add(work);
             try { await work; }
-            catch (Exception error) { StartupDiagnostics.Failure(error, "Notification delivery"); }
+            catch (Exception error) { TraceNotificationFailure(error, "delivery"); }
             finally { lock (_notificationWork) _notificationWork.Remove(work); }
         }
         public async Task<bool> DrainNotificationWorkAsync()
@@ -371,7 +412,7 @@ namespace Amugram.Services
             ObserveNotificationWork(SynchronizeNotificationsAsync(update));
         }
 
-        private UpdateActiveNotifications _notificationSnapshot;
+        private volatile UpdateActiveNotifications _notificationSnapshot;
         public void Handle(UpdateConnectionState update)
         {
             if (!(update.State is ConnectionStateReady) || _notificationSnapshot == null) return;
@@ -385,6 +426,10 @@ namespace Amugram.Services
             await _snapshotGate.WaitAsync(cancellation);
             try
             {
+                // A newer complete snapshot supersedes queued snapshots. In
+                // particular, do not resurrect notifications removed while
+                // waiting for the OS history query or another reconciliation.
+                if (!ReferenceEquals(update, _notificationSnapshot)) return;
                 var manager = await GetCollectionHistoryAsync();
                 var history = manager.GetHistory();
 
@@ -400,6 +445,7 @@ namespace Amugram.Services
                     foreach (var notification in group.Notifications.OrderBy(x => x.Id))
                     {
                         cancellation.ThrowIfCancellationRequested();
+                        if (!ReferenceEquals(update, _notificationSnapshot)) return;
                         if (hash.Contains($"{notification.Id}_{group.Id}"))
                         {
                             MarkNotificationDelivered(group.Id, notification.Id);
@@ -462,7 +508,7 @@ namespace Amugram.Services
                 foreach (var notification in update.AddedNotifications.OrderBy(x => x.Id))
                     await ProcessNotificationAsync(update.NotificationGroupId, update.ChatId, notification);
             }
-            catch (Exception error) { StartupDiagnostics.Failure(error, "New notification group"); }
+            catch (Exception error) { TraceNotificationFailure(error, "group"); }
         }
 
         public void Handle(UpdateChatNotificationSettings update) => LiveTile.RemoveChat(_sessionService.Id, update.ChatId);
@@ -618,6 +664,11 @@ namespace Amugram.Services
 
         private async Task UpdateToast(string caption, string message, string account, string sound, string launch, string tag, string group, string picture, string date, bool canReply)
         {
+            // Windows Mobile rejects oversized toast payloads, sometimes with
+            // a generic System.Exception. Bound already privacy-filtered text
+            // before constructing any XML, including fallback notifications.
+            caption = BoundToastText(caption, 128);
+            message = BoundToastText(message, 384);
             string actions = "";
             if (!string.IsNullOrEmpty(group) && canReply)
             {
@@ -655,9 +706,9 @@ namespace Amugram.Services
             }
 
             xml += "<text><![CDATA[";
-            xml += caption;
+            xml += caption.Replace("]]>", "]]]]><![CDATA[>");
             xml += "]]></text><text><![CDATA[";
-            xml += message;
+            xml += message.Replace("]]>", "]]]]><![CDATA[>");
             //xml += L"]]></text><text placement='attribution'>Amugram</text></binding></visual>";
             xml += "]]></text>";
 
@@ -669,8 +720,17 @@ namespace Amugram.Services
             xml += audio;
             xml += "</toast>";
 
+            var failureStage = "Get collection notifier";
             try
             {
+                var user = _protoService.GetUser(_protoService.Options.MyId);
+                if (user != null)
+                {
+                    failureStage = "Save toast collection";
+                    await EnsureToastCollectionAsync(user);
+                }
+
+                failureStage = "Get collection notifier";
                 //auto notifier = ToastNotificationManager::CreateToastNotifier(L"App");
                 ToastNotifier notifier = await ToastNotificationManager.GetDefault().GetToastNotifierForToastCollectionIdAsync(account);
 
@@ -679,19 +739,23 @@ namespace Amugram.Services
                     notifier = ToastNotificationManager.CreateToastNotifier("App");
                 }
 
+                failureStage = "Load toast XML";
                 var document = new XmlDocument();
                 document.LoadXml(xml);
 
+                failureStage = "Create toast";
                 var notification = new ToastNotification(document);
 
                 if (!string.IsNullOrEmpty(tag))
                 {
+                    failureStage = "Set toast tag";
                     notification.Tag = tag;
                     notification.RemoteId = tag;
                 }
 
                 if (!string.IsNullOrEmpty(group))
                 {
+                    failureStage = "Set toast group";
                     notification.Group = group;
 
                     if (!string.IsNullOrEmpty(group))
@@ -702,9 +766,123 @@ namespace Amugram.Services
                     notification.RemoteId += group;
                 }
 
-                notifier.Show(notification);
+                failureStage = "Show toast";
+                var toastActionCount = !string.IsNullOrEmpty(group) && canReply ? 2 : 0;
+                var toastRemoteIdLength = notification.RemoteId?.Length ?? 0;
+                StartupDiagnostics.Trace("toast.preflight.setting=" + notifier.Setting +
+                    ":actions=" + toastActionCount.ToString(CultureInfo.InvariantCulture) +
+                    ":image=" + (!string.IsNullOrEmpty(picture) ? "1" : "0") +
+                    ":silent=" + (string.Equals(sound, "silent", StringComparison.OrdinalIgnoreCase) ? "1" : "0") +
+                    ":tagLength=" + (tag?.Length ?? 0).ToString(CultureInfo.InvariantCulture) +
+                    ":groupLength=" + (group?.Length ?? 0).ToString(CultureInfo.InvariantCulture) +
+                    ":remoteIdLength=" + toastRemoteIdLength.ToString(CultureInfo.InvariantCulture) +
+                    ":xmlLength=" + xml.Length.ToString(CultureInfo.InvariantCulture));
+                try
+                {
+                    notifier.Show(notification);
+                }
+                catch (Exception error) when (IsToastPayloadError(error))
+                {
+                    // Some Mobile builds reject a full toast at Show even when
+                    // its XML loads and the notifier is enabled. A failed Show
+                    // has not delivered the toast, so retry without identifiers.
+                    StartupDiagnostics.Trace("toast.show.retry=withoutIdentifiers");
+                    try
+                    {
+                        notifier.Show(new ToastNotification(document));
+                    }
+                    catch (Exception retryError) when (IsToastPayloadError(retryError))
+                    {
+                        StartupDiagnostics.Trace("toast.show.retry=minimal");
+                        var minimal = new XmlDocument();
+                        minimal.LoadXml(CreateMinimalToastXml(caption, message, launch, audio));
+                        try
+                        {
+                            notifier.Show(new ToastNotification(minimal));
+                            StartupDiagnostics.Trace("toast.show.accepted=collectionMinimal");
+                        }
+                        catch (Exception minimalError) when (IsToastPayloadError(minimalError))
+                        {
+                            // Mobile can reject even a minimal toast scoped to a
+                            // collection. The app-bound notifier is the final
+                            // fallback. Launch still includes the account ID.
+                            StartupDiagnostics.Trace("toast.show.retry=appNotifier");
+                            ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(minimal));
+                            StartupDiagnostics.Trace("toast.show.accepted=appMinimal");
+                        }
+                    }
+                }
             }
-            catch (Exception error) { StartupDiagnostics.Failure(error, "Show message notification"); throw; }
+            catch (Exception error) when (IsToastPayloadError(error))
+            {
+                // Construction and XML loading can reject the payload too.
+                // Keep the original privacy-filtered text and launch route.
+                try
+                {
+                    var minimal = new XmlDocument();
+                    minimal.LoadXml(CreateMinimalToastXml(caption, message, launch, audio));
+                    ToastNotificationManager.CreateToastNotifier().Show(new ToastNotification(minimal));
+                }
+                catch (Exception fallbackError)
+                {
+                    TraceNotificationFailure(fallbackError, "minimal");
+                }
+            }
+            catch (Exception error)
+            {
+                // Record only the stage and HRESULT, without notification text
+                // or launch arguments.
+                TraceNotificationFailure(error, failureStage);
+                // Notification delivery is best effort. A platform rejection
+                // must never propagate into the TDLib update dispatcher.
+            }
+        }
+
+        private static void TraceNotificationFailure(Exception error, string stage)
+        {
+            // A contained delivery failure must not overwrite the crash record.
+            StartupDiagnostics.Trace("notification.failure=" + stage + ":hresult=0x" +
+                error.HResult.ToString("X8", CultureInfo.InvariantCulture));
+        }
+
+        private static bool IsToastPayloadError(Exception error)
+        {
+            return error.HResult == unchecked((int)0x80070057) ||
+                string.Equals(error.Message, "The size of the notification content is too large.", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string BoundToastText(string value, int limit)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            var result = new System.Text.StringBuilder(Math.Min(value.Length, limit));
+            for (int i = 0; i < value.Length && result.Length < limit; i++)
+            {
+                char c = value[i];
+                if (char.IsHighSurrogate(c))
+                {
+                    if (i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]) && result.Length + 2 <= limit)
+                    {
+                        result.Append(c);
+                        result.Append(value[++i]);
+                    }
+                }
+                else if (c == '\t' || c == '\n' || c == '\r' ||
+                         (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD))
+                {
+                    result.Append(c);
+                }
+            }
+            return result.ToString();
+        }
+
+        private static string CreateMinimalToastXml(string caption, string message, string launch, string audio)
+        {
+            // Launch is already XML-escaped by GetLaunch. Preserve the same
+            // privacy-filtered text and sound as the original notification.
+            return "<toast launch='" + launch + "'><visual><binding template='ToastGeneric'><text><![CDATA[" +
+                (caption ?? string.Empty).Replace("]]>", "]]]]><![CDATA[>") +
+                "]]></text><text><![CDATA[" + (message ?? string.Empty).Replace("]]>", "]]]]><![CDATA[>") +
+                "]]></text></binding></visual>" + audio + "</toast>";
         }
 
 
@@ -784,20 +962,33 @@ namespace Amugram.Services
             return string.Format(CultureInfo.InvariantCulture, "{0}&amp;session={1}", launch, _protoService.SessionId);
         }
 
-        public async Task RegisterAsync()
+        public Task RegisterAsync() => RegisterCoreAsync(false);
+
+        private async Task RegisterCoreAsync(bool refresh)
         {
             using (await _registrationLock.WaitAsync())
             {
+                if (refresh && !_pushRefreshEnabled) return;
                 var userId = _protoService.Options.MyId;
                 if (userId == 0)
                 {
                     StartupDiagnostics.Trace("push.deviceRegistration.skipped=unauthorized");
                     return;
                 }
+                _pushRefreshEnabled = true;
 
-                if (_alreadyRegistered)
+                var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                var lastRegistration = _settings.PushRegisteredUnixTime;
+                var registrationExpired = lastRegistration <= 0 || now < lastRegistration || now - lastRegistration >= 24 * 60 * 60;
+                // A long-lived session can outlive both the server registration
+                // refresh interval and the Windows channel. Do not let the in-memory
+                // flag bypass the expiry checks on subsequent registration attempts.
+                if (_alreadyRegistered && _pushChannel != null &&
+                    _pushChannel.ExpirationTime > DateTimeOffset.UtcNow.AddMinutes(5) &&
+                    _settings.PushReceiverId != 0 && !string.IsNullOrEmpty(_settings.PushToken) && !registrationExpired)
                 {
                     StartupDiagnostics.Trace("push.deviceRegistration.skipped=alreadyRegistered");
+                    SchedulePushRefresh();
                     return;
                 }
 
@@ -816,7 +1007,17 @@ namespace Amugram.Services
                     RestoreSessionRoutes(sessionSettings);
 
                     var channel = await PushNotificationChannelManager.CreatePushNotificationChannelForApplicationAsync();
-                    if (channel.Uri != _settings.PushToken || _settings.PushReceiverId == 0)
+                    // Keep foreground delivery available even if server registration
+                    // fails. Re-registration must not accumulate event handlers.
+                    if (_pushChannel != null)
+                        _pushChannel.PushNotificationReceived -= OnPushNotificationReceived;
+                    _pushChannel = channel;
+                    _pushChannel.PushNotificationReceived += OnPushNotificationReceived;
+                    StartupDiagnostics.Trace("push.channel.handlerAttached");
+                    StartupDiagnostics.Trace("push.deviceRegistration.decision channelChanged=" + (channel.Uri != _settings.PushToken)
+                        + " missingReceiver=" + (_settings.PushReceiverId == 0) + " expired=" + registrationExpired);
+                    if (channel.Uri != _settings.PushToken || _settings.PushReceiverId == 0 || registrationExpired ||
+                        channel.ExpirationTime <= DateTimeOffset.UtcNow.AddMinutes(5))
                     {
                         var ids = new List<long>();
                         var registeredUsers = new HashSet<long>();
@@ -841,7 +1042,7 @@ namespace Amugram.Services
                             result = await _protoService.SendAsync(new RegisterDevice(new DeviceTokenWindowsPush(channel.Uri), ids));
                             StartupDiagnostics.Trace("push.deviceRegistration.attempt=" + (attempt + 1)
                                 + " result=" + (result is Error registerError
-                                    ? registerError.Code + ":" + registerError.Message
+                                    ? registerError.Code.ToString()
                                     : result?.GetType().Name ?? "null"));
                             if (result is PushReceiverId) break;
                             if (attempt < 2) await Task.Delay(attempt == 0 ? 1000 : 4000);
@@ -851,30 +1052,37 @@ namespace Amugram.Services
                         {
                             _settings.PushReceiverId = receiverId.Id;
                             _settings.PushToken = channel.Uri;
-                            StartupDiagnostics.Trace("push.deviceRegistration.success receiver=" + receiverId.Id);
+                            _settings.PushRegisteredUnixTime = now;
+                            StartupDiagnostics.Trace("push.deviceRegistration.success");
                         }
                         else
                         {
                             var error = result as Error;
-                            Logs.Logger.Error(Logs.Target.Notifications, "WNS RegisterDevice failed: " + (error == null ? result?.GetType().Name ?? "null" : error.Code + ": " + error.Message));
+                            Logs.Logger.Error(Logs.Target.Notifications, "WNS RegisterDevice failed: " + (error == null ? result?.GetType().Name ?? "null" : error.Code.ToString()));
                             _settings.PushReceiverId = 0;
                             _settings.PushToken = null;
+                            _settings.PushRegisteredUnixTime = 0;
                             _alreadyRegistered = false;
+                            SchedulePushRefresh(true);
                             return;
                         }
                     }
+                    else
+                    {
+                        StartupDiagnostics.Trace("push.deviceRegistration.skipped=unchangedRecentChannel");
+                    }
 
-                    channel.PushNotificationReceived += OnPushNotificationReceived;
-                    StartupDiagnostics.Trace("push.channel.handlerAttached");
                 }
                 catch (Exception ex)
                 {
-                    Logs.Logger.Error(Logs.Target.Notifications, "WNS channel registration failed: " + ex);
-                    StartupDiagnostics.Trace("push.deviceRegistration.exception=" + ex.GetType().Name + ":" + ex.Message);
+                    Logs.Logger.Error(Logs.Target.Notifications, "WNS channel registration failed: " + ex.GetType().Name);
+                    StartupDiagnostics.Trace("push.deviceRegistration.exception=" + ex.GetType().Name + " hresult=" + ex.HResult.ToString("X8"));
                     _alreadyRegistered = false;
                     _settings.PushToken = null;
                     _settings.PushReceiverId = 0;
+                    _settings.PushRegisteredUnixTime = 0;
                 }
+                SchedulePushRefresh(!_alreadyRegistered);
             }
         }
 
@@ -901,8 +1109,6 @@ namespace Amugram.Services
             StartupDiagnostics.Trace("push.foreground.received type=" + args.NotificationType);
             if (args.NotificationType == PushNotificationType.Raw)
             {
-                args.Cancel = true;
-                StartupDiagnostics.Trace("push.foreground.raw.cancelled=true");
                 try
                 {
                     var payload = args.RawNotification?.Content;
@@ -910,19 +1116,27 @@ namespace Amugram.Services
                     var receiver = Client.Execute(new GetPushReceiverId(payload)) as PushReceiverId;
                     // Windows can reuse the application channel for several accounts.
                     if (receiver == null || receiver.Id != _settings.PushReceiverId) return;
+                    // Only the owning account may consume the raw notification.
+                    args.Cancel = true;
+                    StartupDiagnostics.Trace("push.foreground.raw.cancelled=true");
                     var result = await _protoService.SendAsync(new ProcessPushNotification(payload));
                     StartupDiagnostics.Trace("push.running.raw.process=" + result?.GetType().Name);
                     await DrainNotificationWorkAsync();
                 }
-                catch (Exception error) { StartupDiagnostics.Failure(error, "Running raw push notification"); }
+                catch (Exception error) { TraceNotificationFailure(error, "rawPush"); }
             }
         }
 
-        private async void CreateToastCollection(User user)
+        private async Task EnsureToastCollectionAsync(User user)
         {
+            if (user == null) return;
+            await _toastCollectionGate.WaitAsync();
             try
             {
                 var displayName = user.GetFullName();
+                if (_toastCollectionUserId == user.Id &&
+                    string.Equals(_toastCollectionDisplayName, displayName, StringComparison.Ordinal)) return;
+
                 var launchArg = $"session={_sessionService.Id}&user_id={user.Id}";
                 var icon = new Uri("ms-appx:///Assets/Logos/Square44x44Logo.png");
 
@@ -932,8 +1146,10 @@ namespace Amugram.Services
 
                 var collection = new ToastCollection($"{_sessionService.Id}", displayName, launchArg, icon);
                 await ToastNotificationManager.GetDefault().GetToastCollectionManager().SaveToastCollectionAsync(collection);
+                _toastCollectionUserId = user.Id;
+                _toastCollectionDisplayName = displayName;
             }
-            catch { }
+            finally { _toastCollectionGate.Release(); }
         }
 
         private async Task<ToastNotificationHistory> GetCollectionHistoryAsync()
@@ -956,30 +1172,33 @@ namespace Amugram.Services
 
         public async Task UnregisterAsync()
         {
-            var channel = _settings.PushToken;
-            //var response = await _protoService.UnregisterDeviceAsync(8, channel);
-            //if (response.IsSucceeded)
-            //{
-            //}
-
-            _settings.PushToken = null;
-            await Task.CompletedTask;
+            using (await _registrationLock.WaitAsync())
+            {
+                StopPushRefresh();
+                if (_pushChannel != null)
+                {
+                    _pushChannel.PushNotificationReceived -= OnPushNotificationReceived;
+                    _pushChannel = null;
+                }
+                _alreadyRegistered = false;
+                _settings.PushToken = null;
+            }
         }
 
         public async Task CloseAsync()
         {
-            try
+            using (await _registrationLock.WaitAsync())
             {
-                var channel = await PushNotificationChannelManager.CreatePushNotificationChannelForApplicationAsync();
-                channel.Close();
-            }
-            catch (Exception ex)
-            {
-                Logs.Logger.Error(Logs.Target.Notifications, $"OnClose, message: {ex.Message}");
-                Debugger.Break();
+                StopPushRefresh();
+                // The channel is shared; detach only this account's handler.
+                if (_pushChannel != null)
+                {
+                    _pushChannel.PushNotificationReceived -= OnPushNotificationReceived;
+                    _pushChannel = null;
+                }
+                _alreadyRegistered = false;
             }
         }
-
         private readonly TaskCompletionSource<AuthorizationState> _authorizationStateTask = new TaskCompletionSource<AuthorizationState>();
 
         public void Handle(UpdateAuthorizationState update)

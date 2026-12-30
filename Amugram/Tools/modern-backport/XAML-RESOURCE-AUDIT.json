@@ -1,0 +1,93 @@
+{
+  "target": "Windows 10 Mobile 15063",
+  "pages": 82,
+  "dictionaries": 84,
+  "limitation": "Stock inventories are from SDK18362 and packaged WinUI2.4; this test does not validate rendering or all platform API availability.",
+  "missing": [
+    {
+      "file": "Controls/DesktopCropToolbar.xaml",
+      "resource": "DesktopAccentTextButtonStyle",
+      "owner": "Controls/DesktopCropToolbar.xaml"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "ControlFastAnimationDuration",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "ControlFastOutSlowInKeySpline",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "ControlFasterAnimationDuration",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "ControlNormalAnimationDuration",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "RadioButtonCheckGlyphSize",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Themes/Generic.xaml",
+      "resource": "RadioButtonCheckGlyphStrokeChecked",
+      "owner": "local:DesktopSettingsRadioButton"
+    },
+    {
+      "file": "Views/Desktop/DesktopBirthdatePopup.xaml",
+      "resource": "DatePickerSpacerThemeWidth",
+      "owner": "Views/Desktop/DesktopBirthdatePopup.xaml"
+    },
+    {
+      "file": "Views/Desktop/DesktopChatTtlPopup.xaml",
+      "resource": "DatePickerSpacerThemeWidth",
+      "owner": "Views/Desktop/DesktopChatTtlPopup.xaml"
+    },
+    {
+      "file": "Views/Desktop/DesktopSessionPopup.xaml",
+      "resource": "PopupTextBlockStyle",
+      "owner": "Views/Desktop/DesktopSessionPopup.xaml"
+    },
+    {
+      "file": "Views/Settings/Password/SettingsPasswordCreatePage.xaml",
+      "resource": "ControlCornerRadius",
+      "owner": "Views/Settings/Password/SettingsPasswordCreatePage.xaml"
+    },
+    {
+      "file": "Views/Settings/Password/SettingsPasswordCreatePage.xaml",
+      "resource": "RevealButtonStyle",
+      "owner": "Views/Settings/Password/SettingsPasswordCreatePage.xaml"
+    },
+    {
+      "file": "Views/Settings/Password/SettingsPasswordCreatePage.xaml",
+      "resource": "RightCornerRadiusFilterConverter",
+      "owner": "Views/Settings/Password/SettingsPasswordCreatePage.xaml"
+    },
+    {
+      "file": "Views/Settings/SettingsShortcutsPage.xaml",
+      "resource": "ThreadStackLayout",
+      "owner": "Views/Settings/SettingsShortcutsPage.xaml"
+    },
+    {
+      "file": "Views/Settings/SettingsStorageOptimizationPage.xaml",
+      "resource": "BottomRightCornerRadiusDoubleValueConverter",
+      "owner": "Views/Settings/SettingsStorageOptimizationPage.xaml"
+    },
+    {
+      "file": "Views/Settings/SettingsStorageOptimizationPage.xaml",
+      "resource": "ControlCornerRadius",
+      "owner": "Views/Settings/SettingsStorageOptimizationPage.xaml"
+    },
+    {
+      "file": "Views/Settings/SettingsStorageOptimizationPage.xaml",
+      "resource": "TopLeftCornerRadiusDoubleValueConverter",
+      "owner": "Views/Settings/SettingsStorageOptimizationPage.xaml"
+    }
+  ]
+}

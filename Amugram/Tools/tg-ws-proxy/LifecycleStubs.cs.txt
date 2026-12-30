@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Telegram.Td.Api {
+ public class BaseObject{} public class Error:BaseObject{public string Message;}
+ public class ProxyType{} public class ProxyTypeMtproto:ProxyType{public string Secret;public ProxyTypeMtproto(string s){Secret=s;}}
+ public class Proxy{public string Server;public int Port;public ProxyType Type;public Proxy(string s,int p,ProxyType t){Server=s;Port=p;Type=t;}}
+ public class AddedProxy:BaseObject{public int Id;public bool IsEnabled;public Proxy Proxy;}
+ public class AddedProxies:BaseObject{public AddedProxy[] Proxies;}
+ public class RemoveProxy:BaseObject{public int Id;public RemoveProxy(int id){Id=id;}} public class GetProxies:BaseObject{} public class AddProxy:BaseObject{public Proxy Proxy;public bool Enable;public AddProxy(Proxy p,bool enable,string source){Proxy=p;Enable=enable;}}
+}
+namespace Amugram.Common {public static class StartupDiagnostics{public static void Stage(string s){} public static void Failure(Exception e,string s){}}}
+namespace Amugram.Services {public interface IProtoService{int SessionId{get;} Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.BaseObject f);}}
+namespace Windows.Networking{public class HostName{public string Value;public HostName(string s){Value=s;}}}
+namespace Windows.Storage{
+ public class SettingsDictionary:Dictionary<string,object>{public new object this[string key]{get=>ContainsKey(key)?base[key]:null;set=>base[key]=value;}}
+ public class ApplicationData {public static ApplicationData Current=new ApplicationData();public Settings LocalSettings=new Settings();public class Settings {public SettingsDictionary Values=new SettingsDictionary();}}
+}
+namespace Windows.Security.Cryptography{
+ public static class CryptographicBuffer{
+  public static byte[] GenerateRandom(uint size){var b=new byte[size];new Random(123).NextBytes(b);return b;}
+  public static string EncodeToHexString(byte[] b)=>string.Concat(b.Select(x=>x.ToString("x2")));
+  public static byte[] DecodeFromHexString(string s)=>Enumerable.Range(0,s.Length/2).Select(i=>Convert.ToByte(s.Substring(i*2,2),16)).ToArray();
+ }
+}
+namespace Windows.Networking.Sockets{
+ public class StreamSocket {public bool Disposed;public void Dispose(){Disposed=true;}}
+ public class StreamSocketListenerConnectionReceivedEventArgs:EventArgs{public StreamSocket Socket;}
+ public class StreamSocketListener{
+  public static int Active,Created;public static TaskCompletionSource<bool> DelayBind;
+  public class Settings{public bool NoDelay;}public Settings Control=new Settings();
+  public class Info{public string LocalPort;}public Info Information=new Info();
+  public event Action<StreamSocketListener,StreamSocketListenerConnectionReceivedEventArgs> ConnectionReceived;
+  bool bound,disposed;
+  public StreamSocketListener(){Created++;}
+  public async Task BindEndpointAsync(Windows.Networking.HostName host,string port){
+   if(host.Value!="127.0.0.1")throw new Exception("Not loopback");
+   if(DelayBind!=null)await DelayBind.Task;
+   Information.LocalPort=port;bound=true;Active++;
+  }
+  public void Dispose(){if(disposed)return;disposed=true;if(bound)Active--;}
+  public StreamSocket Accept(){var s=new StreamSocket();ConnectionReceived?.Invoke(this,new StreamSocketListenerConnectionReceivedEventArgs{Socket=s});return s;}
+ }
+}
+public class WsProto:Amugram.Services.IProtoService{
+ public int SessionId=>1;public List<Telegram.Td.Api.AddedProxy> Entries=new List<Telegram.Td.Api.AddedProxy>();
+ public Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.BaseObject f){
+  if(f is Telegram.Td.Api.GetProxies)return Task.FromResult<Telegram.Td.Api.BaseObject>(new Telegram.Td.Api.AddedProxies{Proxies=Entries.ToArray()});
+  if(f is Telegram.Td.Api.RemoveProxy remove){Entries.RemoveAll(x=>x.Id==remove.Id);return Task.FromResult<Telegram.Td.Api.BaseObject>(new Telegram.Td.Api.BaseObject());}
+  var add=(Telegram.Td.Api.AddProxy)f;if(add.Enable)throw new Exception("Entry enabled without selection");
+  var entry=new Telegram.Td.Api.AddedProxy{Id=Entries.Count+1,Proxy=add.Proxy,IsEnabled=add.Enable};Entries.Add(entry);return Task.FromResult<Telegram.Td.Api.BaseObject>(entry);
+ }
+}
+public static class WsLifecycleTests{
+ static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
+ public static void Run(){RunAsync().GetAwaiter().GetResult();}
+ static async Task RunAsync(){
+  var proto=new WsProto();await Amugram.Services.TgWsProxyService.EnsureEntryAsync(proto);await Amugram.Services.TgWsProxyService.EnsureEntryAsync(proto);
+  Assert(proto.Entries.Count==1,"Duplicate entry");
+  var original=proto.Entries[0];
+  ((Telegram.Td.Api.ProxyTypeMtproto)original.Proxy.Type).Secret=((Telegram.Td.Api.ProxyTypeMtproto)original.Proxy.Type).Secret.ToUpperInvariant();
+  await Amugram.Services.TgWsProxyService.EnsureEntryAsync(proto);Assert(proto.Entries.Count==1,"Normalized uppercase secret duplicated entry");
+  proto.Entries.Add(new Telegram.Td.Api.AddedProxy{Id=2,IsEnabled=true,Proxy=new Telegram.Td.Api.Proxy(original.Proxy.Server,original.Proxy.Port+1,original.Proxy.Type)});
+  await Amugram.Services.TgWsProxyService.EnsureEntryAsync(proto);Assert(proto.Entries.Count==1&&proto.Entries[0].Id==2,"Duplicate cleanup removed enabled entry");
+  proto.Entries[0].IsEnabled=false;
+  var service=new Amugram.Services.TgWsProxyService();
+  var proxies=new Telegram.Td.Api.AddedProxies{Proxies=proto.Entries.ToArray()};
+  var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+  var field=typeof(Amugram.Services.TgWsProxyService).GetField("_listener",flags);
+  var clients=typeof(Amugram.Services.TgWsProxyService).GetField("_connections",flags);
+  await service.SynchronizeAsync(proxies);Assert(field.GetValue(service)==null,"Idle listener started");
+  proxies.Proxies[0].IsEnabled=true;await service.SynchronizeAsync(proxies);
+  var listener=(System.Net.Sockets.TcpListener)field.GetValue(service);
+  Assert(listener!=null&&((System.Net.IPEndPoint)listener.LocalEndpoint).Address.Equals(System.Net.IPAddress.Loopback),"Listener not loopback-only");
+  await service.SynchronizeAsync(proxies);Assert(object.ReferenceEquals(listener,field.GetValue(service)),"Listener restarted on refresh");
+  using(var client=new System.Net.Sockets.TcpClient()){
+   await client.ConnectAsync(System.Net.IPAddress.Loopback,proxies.Proxies[0].Proxy.Port);
+   for(int j=0;j<100;j++){var collection=clients.GetValue(service);int n=(int)collection.GetType().GetProperty("Count").GetValue(collection);if(n==1)break;await Task.Delay(10);}
+   Assert((int)clients.GetValue(service).GetType().GetProperty("Count").GetValue(clients.GetValue(service))==1,"Local client not accepted");
+   await service.SynchronizeAsync(proxies,true);
+   Assert(!ReferenceEquals(listener,field.GetValue(service)),"Foreground recovery did not restart listener");
+   Assert((int)clients.GetValue(service).GetType().GetProperty("Count").GetValue(clients.GetValue(service))==0,"Foreground recovery retained old TCP/WSS clients");
+   proxies.Proxies[0].IsEnabled=false;await service.SynchronizeAsync(proxies);
+   Assert(field.GetValue(service)==null,"Deselect retained listener");
+   var read=client.GetStream().ReadAsync(new byte[1],0,1);
+   Assert(await Task.WhenAny(read,Task.Delay(2000))==read,"Deselect did not close accepted client");
+   try{Assert(await read==0,"Unexpected bytes");}catch(System.IO.IOException){}
+  }
+  // The same saved port must be immediately reusable after stopping.
+  proxies.Proxies[0].IsEnabled=true;await service.SynchronizeAsync(proxies);
+  Assert(field.GetValue(service)!=null,"Retry failed");
+  service.Stop();service.Stop();Assert(field.GetValue(service)==null,"Stop not idempotent");
+  Console.WriteLine("PASS: actual TCP listener/accept, loopback-only bind, idle registration, select/refresh, deselect closes client, same-port retry (bridge stub).");
+ }
+}

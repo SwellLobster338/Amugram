@@ -28,51 +28,67 @@ namespace Amugram.Collections
             _query = query ?? string.Empty;
         }
 
-        public override async Task<IList<Message>> LoadDataAsync()
+        private bool _hasLoadError;
+        public bool HasLoadError
         {
-            try
+            get => _hasLoadError;
+            private set
             {
-                IsLoading = true;
-
-                var response = await _protoService.SendAsync(new SearchChatMessages(_chatId, null, _query, null, _lastMaxId, 0, 50, _filter));
-                if (response is FoundChatMessages found)
-                {
-                    var result = found.Messages ?? new Message[0];
-                    _lastMaxId = found.NextFromMessageId;
-                    _hasMore = found.NextFromMessageId != 0;
-
-                    ProcessFiles(result);
-                    IsLoading = false;
-                    return result;
-                }
-                else if (response is Messages messages)
-                {
-                    // Compatibility with the legacy TDLib result shape.
-                    if (messages.MessagesValue.Count > 0)
-                    {
-                        _lastMaxId = messages.MessagesValue.Min(x => x.Id);
-                        _hasMore = true;
-                    }
-                    else
-                    {
-                        _hasMore = false;
-                    }
-
-                    var result = messages.MessagesValue.ToArray();
-                    ProcessFiles(result);
-
-                    IsLoading = false;
-
-                    return messages.MessagesValue;
-                }
+                if (_hasLoadError == value) return;
+                _hasLoadError = value;
+                RaisePropertyChanged(nameof(HasLoadError));
             }
-            catch { }
-
-            IsLoading = false;
-
-            return new Message[0];
         }
 
+        public async Task RetryAsync()
+        {
+            if (!HasLoadError || IsLoading) return;
+            var result = await LoadDataAsync();
+            Merge(result);
+            HasMoreItems = _hasMore;
+        }
+
+        public override async Task<IList<Message>> LoadDataAsync()
+        {
+            if (IsLoading) return new Message[0];
+            IsLoading = true;
+            try
+            {
+                var response = await _protoService.SendAsync(new SearchChatMessages(_chatId, null, _query, null, _lastMaxId, 0, 50, _filter));
+                IList<Message> result;
+                long next;
+                if (response is FoundChatMessages found)
+                {
+                    result = found.Messages ?? new Message[0];
+                    next = found.NextFromMessageId;
+                }
+                else if (response is Messages messages && messages.MessagesValue != null)
+                {
+                    result = messages.MessagesValue;
+                    next = result.Count > 0 ? result.Min(x => x.Id) : 0;
+                }
+                else
+                {
+                    throw new InvalidOperationException("SearchChatMessages failed");
+                }
+
+                if (next != 0 && next == _lastMaxId)
+                    throw new InvalidOperationException("SearchChatMessages cursor did not advance");
+                ProcessFiles(result);
+                _lastMaxId = next;
+                _hasMore = next != 0;
+                HasLoadError = false;
+                return result;
+            }
+            catch
+            {
+                _hasMore = false;
+                HasMoreItems = false;
+                HasLoadError = true;
+                return new Message[0];
+            }
+            finally { IsLoading = false; }
+        }
         protected override bool GetHasMoreItems()
         {
             return _hasMore;

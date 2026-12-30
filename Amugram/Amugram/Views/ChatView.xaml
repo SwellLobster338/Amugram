@@ -8,6 +8,7 @@
     xmlns:chats="using:Amugram.Controls.Chats"
     xmlns:messages="using:Amugram.Controls.Messages"
     xmlns:selectors="using:Amugram.Selectors"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml"
     xmlns:viewModels="using:Amugram.ViewModels"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -228,7 +229,7 @@
         <DataTemplate x:Key="ServiceMessagePhotoTemplate">
             <StackPanel Margin="0,8,0,8" HorizontalAlignment="Center" MaxWidth="480">
                 <messages:MessageService x:Name="Service" Click="ServiceMessage_Click" HorizontalAlignment="Center" MaxWidth="480" Style="{StaticResource ServiceButtonStyle}">
-                    <TextBlock Foreground="White" TextAlignment="Center" FontFamily="{ThemeResource EmojiThemeFontFamily}" Style="{StaticResource CaptionTextBlockStyle}"/>
+                    <TextBlock Foreground="White" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
                 </messages:MessageService>
 
                 <Border Width="120" Height="120" CornerRadius="12" Background="Black" Margin="0,6,0,0">
@@ -239,7 +240,7 @@
 
         <DataTemplate x:Key="ServiceMessageTemplate">
             <messages:MessageService Click="ServiceMessage_Click" Margin="0,4,0,6" HorizontalAlignment="Center" MaxWidth="480" Style="{StaticResource ServiceButtonStyle}">
-                <TextBlock Foreground="White" TextAlignment="Center" FontFamily="{ThemeResource EmojiThemeFontFamily}" Style="{StaticResource CaptionTextBlockStyle}"/>
+                <TextBlock Foreground="White" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
             </messages:MessageService>
         </DataTemplate>
 
@@ -277,18 +278,19 @@
                 <Border x:Name="Action"
                         Background="{ThemeResource MessageServiceBackgroundBrush}"
                         VerticalAlignment="Bottom"
-                        CornerRadius="15"
+                        CornerRadius="20"
                         Margin="8,0,0,0"
-                        Grid.Column="2">
+                        Grid.Column="1">
                     <controls:GlyphButton
+                        x:Name="ActionButton"
                         Click="Action_Click"
                         AutomationProperties.Name="{CustomResource Forward}"
                         Foreground="{ThemeResource MessageServiceForegroundBrush}"
                         Style="{StaticResource RoundGlyphButtonStyle}"
                         FontSize="14"
-                        Width="30"
-                        Height="30"
-                        Radius="15"/>
+                        Width="40"
+                        Height="40"
+                        Radius="20"/>
                 </Border>
             </Grid>
         </DataTemplate>
@@ -296,7 +298,7 @@
         <DataTemplate x:Key="ChatFriendMessageTemplate">
             <Grid HorizontalAlignment="{ThemeResource MessageHorizontalAlignment}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32"/>
+                    <ColumnDefinition Width="38"/>
                     <ColumnDefinition/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
@@ -306,25 +308,26 @@
                                          HorizontalAlignment="Left"
                                          VerticalAlignment="Bottom"
                                          Margin="0,0,0,0"
-                                         Width="26"
-                                         Height="26"/>
+                                         Width="32"
+                                         Height="32"/>
                 <messages:MessageBubble x:Name="Bubble" Grid.Column="1" MaxWidth="520"/>
 
                 <Border x:Name="Action"
                         Background="{ThemeResource MessageServiceBackgroundBrush}"
                         VerticalAlignment="Bottom"
-                        CornerRadius="15"
+                        CornerRadius="20"
                         Margin="8,0,0,0"
                         Grid.Column="2">
                     <controls:GlyphButton
+                        x:Name="ActionButton"
                         Click="Action_Click"
                         AutomationProperties.Name="{CustomResource Forward}"
                         Foreground="{ThemeResource MessageServiceForegroundBrush}"
                         Style="{StaticResource RoundGlyphButtonStyle}"
                         FontSize="14"
-                        Width="30"
-                        Height="30"
-                        Radius="15"/>
+                        Width="40"
+                        Height="40"
+                        Radius="20"/>
                 </Border>
             </Grid>
         </DataTemplate>
@@ -378,7 +381,6 @@
                                     x:Name="Title"
                                     Foreground="{ThemeResource PageHeaderForegroundBrush}"
                                     IsTextSelectionEnabled="False"
-                                    FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                     TextWrapping="NoWrap"
                                     TextTrimming="CharacterEllipsis"
                                     MaxLines="1"
@@ -405,7 +407,6 @@
                                                     TextWrapping="NoWrap"
                                                     TextTrimming="CharacterEllipsis"
                                                     Foreground="{ThemeResource PageHeaderHighlightBrush}"
-                                                    FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                                     Style="{StaticResource CaptionTextBlockStyle}"
                                                     VerticalAlignment="Top"/>
                                     </StackPanel>
@@ -637,6 +638,7 @@
                     FontFamily="{ThemeResource SymbolThemeFontFamily}"
                     FontSize="20"
                     VerticalAlignment="Center"
+                    Tapped="GroupCallBannerInfo_Tapped"
                     Foreground="{ThemeResource PageHeaderHighlightBrush}"/>
 
                 <StackPanel
@@ -646,6 +648,7 @@
                     Tapped="GroupCallBannerInfo_Tapped">
                     <TextBlock
                         x:Name="GroupCallBannerTitle"
+                        Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
                         Text="{CustomResource Additional.BackportText415}"
                         FontSize="15"
                         FontWeight="SemiBold"
@@ -673,12 +676,15 @@
                     x:Name="GroupCallMuteButton"
                     Grid.Column="3"
                     Click="GroupCallMute_Click"
-                    Content="{CustomResource Additional.BackportText446}"
                     Visibility="Collapsed"
                     Margin="8,0,0,0"
-                    MinWidth="82"
-                    Padding="10,4"
-                    VerticalAlignment="Center"/>
+                    Width="44" Height="44" Padding="0"
+                    VerticalAlignment="Center">
+                    <Grid Width="22" Height="22">
+                        <FontIcon x:Name="GroupCallMicIcon" Glyph="&#xE720;" FontSize="20" Foreground="#FF168BD2"/>
+                        <Line x:Name="GroupCallMicSlash" X1="3" Y1="3" X2="19" Y2="19" Stroke="#FFE34D55" StrokeThickness="2" Visibility="Collapsed"/>
+                    </Grid>
+                </Button>
 
                 <Button
                     x:Name="GroupCallLeaveButton"
@@ -709,6 +715,7 @@
             </Grid.RowDefinitions>
             <messages:MessagePinned
                 x:Name="PinnedMessage"
+                Grid.Row="0"
                 Click="Reply_Click"
                 HideCommand="{x:Bind ViewModel.PinnedHideCommand}"
                 ListCommand="{x:Bind ViewModel.PinnedListCommand}"
@@ -716,6 +723,7 @@
 
             <Grid 
                 x:Name="CallbackQueryAnswerPanel"
+                Grid.Row="0"
                 Visibility="{x:Bind ViewModel.InformativeMessage, Converter={StaticResource NullToVisibilityConverter}, Mode=OneWay}"
                 Background="{ThemeResource PageSubHeaderBackgroundBrush}"
                 MinHeight="{ThemeResource AppBarThemeCompactHeight}">
@@ -753,8 +761,12 @@
                         Visibility="Collapsed"
                         HorizontalAlignment="Center"
                         SizeChanged="DateHeaderPanel_SizeChanged">
-                    <messages:MessageService x:Name="DateHeader" BorderThickness="0,4,0,4" Style="{StaticResource ServiceButtonStyle}">
-                        <TextBlock x:Name="DateHeaderLabel" Text="31 dicembre 2017" Foreground="White" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
+                <messages:MessageService x:Name="DateHeader"
+                                         BorderThickness="0,4,0,4"
+                                         Background="{ThemeResource PageHeaderBackgroundBrush}"
+                                         BorderBrush="{ThemeResource PageHeaderBackgroundBrush}"
+                                         Style="{StaticResource ServiceButtonStyle}">
+                    <TextBlock x:Name="DateHeaderLabel" Text="31 dicembre 2017" Foreground="{ThemeResource PageHeaderForegroundBrush}" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}"/>
                     </messages:MessageService>
                 </Border>
             </StackPanel>
@@ -940,6 +952,41 @@
                 </ListView.Header>
             </chats:ChatListView>
 
+            <!-- Bot descriptions occupy the empty chat viewport without becoming
+                 synthetic messages or obscuring real history. -->
+            <Border Grid.ColumnSpan="2"
+                    Canvas.ZIndex="3"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    x:Name="BotIntroCard" Width="0"
+                    CornerRadius="20"
+                    Background="{ThemeResource PageSubHeaderBackgroundBrush}"
+                    Visibility="{x:Bind ViewModel.BotIntroVisibility, Mode=OneWay}">
+                <ScrollViewer VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <Border Height="{x:Bind ViewModel.BotIntroImageHeight, Mode=OneWay}"
+                                CornerRadius="20,20,0,0"
+                                Visibility="{x:Bind ViewModel.BotIntroImageVisibility, Mode=OneWay}">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{x:Bind ViewModel.BotIntroImage, Mode=OneWay}"
+                                            Stretch="UniformToFill"/>
+                            </Border.Background>
+                        </Border>
+                        <StackPanel Padding="20">
+                            <TextBlock Text="{CustomResource BotInfoTitle}"
+                                       FontSize="20"
+                                       FontWeight="SemiBold"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,18"/>
+                            <TextBlock common:TextBlockHelper.FormattedText="{x:Bind ViewModel.BotIntroDescription, Mode=OneWay}"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
             <Border x:Name="PinnedEmptyState"
                     Grid.ColumnSpan="2"
                     Canvas.ZIndex="4"
@@ -1121,42 +1168,6 @@
                     </Grid>
                 </StackPanel>
 
-                <StackPanel x:Name="Arrow" SizeChanged="Arrow_SizeChanged" Visibility="Collapsed">
-                    <Border Background="{ThemeResource ChatUnreadBadgeBrush}"
-                            Visibility="{x:Bind ViewModel.UnreadCount, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
-                            MinWidth="20"
-                            Height="20"
-                            CornerRadius="10"
-                            HorizontalAlignment="Center"
-                            Margin="0,6,0,-12"
-                            IsHitTestVisible="False"
-                            Canvas.ZIndex="1">
-                        <TextBlock x:Name="UnreadCount"
-                                   Text="{x:Bind ViewModel.UnreadCount, Mode=OneWay}"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{ThemeResource ChatUnreadLabelBrush}"
-                                   TextAlignment="Center"
-                                   Margin="4,2,4,0"/>
-                    </Border>
-                    <Grid Margin="12,6">
-                        <Ellipse x:Name="ArrowShadow" Fill="{ThemeResource ApplicationPageBackgroundThemeBrush}" Width="36" Height="36"/>
-                        <Border Background="{ThemeResource PageSubHeaderBackgroundBrush}"
-                                CornerRadius="18"
-                                Height="36"
-                                Width="36">
-                            <controls:GlyphButton
-                                Command="{x:Bind ViewModel.PreviousSliceCommand}"
-                                FontSize="16"
-                                Width="36"
-                                Height="36"
-                                Glyph="&#xE74B;"
-                                Radius="24"
-                                AutomationProperties.Name="{CustomResource AccDescrPageDown}"
-                                ToolTipService.ToolTip="{CustomResource AccDescrPageDown}"
-                                Style="{StaticResource RoundGlyphButtonStyle}"/>
-                        </Border>
-                    </Grid>
-                </StackPanel>
             </StackPanel>
 
             <Grid x:Name="InlinePanel"
@@ -1219,13 +1230,16 @@
 
         <ContentControl x:Name="TextArea"
                         IsTabStop="False"
+                        Background="Transparent"
+                        BorderBrush="Transparent"
+                        BorderThickness="0"
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"
                         Margin="{StaticResource ModernComposerMargin}"
                         Grid.Row="3">
             <Grid x:Name="TextRoot"
-                  Background="{ThemeResource PageSubHeaderBackgroundBrush}"
-                  MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                  Background="{ThemeResource PageHeaderBackgroundBrush}"
+                  MinHeight="{StaticResource TelegramToolBarHeight}"
                   SizeChanged="TextArea_SizeChanged"
                   CornerRadius="{StaticResource ModernComposerCornerRadius}">
                 <Grid.RowDefinitions>
@@ -1235,7 +1249,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48"/>
+                    <ColumnDefinition x:Name="ComposerAttachmentColumn" Width="48"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -1269,43 +1283,110 @@
                         Visibility="Collapsed"/>
                 </Border>
 
-                <!-- A single inset composer surface keeps the field and trailing
-                     action targets visually grouped in both normal and expanded states. -->
-                <Border x:Name="ComposerInputSurface"
-                        Grid.ColumnSpan="4"
-                        Grid.Row="1"
-                        Margin="4,2,4,2"
-                        Background="{ThemeResource PageBackgroundDarkBrush}"
-                        CornerRadius="{StaticResource AmugramMobileRadiusPill}"
-                        IsHitTestVisible="False" />
+                <!-- A compact wave treatment echoes the top bar with a lower,
+                     less rounded silhouette. Each wave closes along the same
+                     curved bottom edge so it fills the surface without spilling. -->
+                <Viewbox x:Name="ComposerWaveBackdrop"
+                         Grid.ColumnSpan="4"
+                         Grid.Row="1"
+                         Height="{StaticResource TelegramToolBarHeight}"
+                         Margin="0"
+                         VerticalAlignment="Stretch"
+                         Stretch="Fill"
+                         SizeChanged="ComposerWaveBackdrop_SizeChanged"
+                         IsHitTestVisible="False"
+                         Opacity="0.5">
+                    <Canvas Width="720" Height="96">
+                        <Path x:Name="ComposerWaveLight" Data="M0,48 C72,58 122,75 184,66 C248,58 278,38 344,42 C409,46 435,74 496,72 C565,70 616,52 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                              Fill="#FF159BE7" />
+                        <Path x:Name="ComposerWaveMiddle" Data="M0,48 C84,56 130,72 198,68 C258,64 286,48 348,52 C414,56 446,76 506,74 C576,72 622,54 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                              Fill="#FF0874D1" />
+                        <Path x:Name="ComposerWaveFront" Data="M0,48 C90,54 140,68 208,66 C270,64 300,54 360,56 C424,58 460,72 520,72 C590,72 636,52 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                              Fill="#FF00BCE5" />
+                    </Canvas>
+                </Viewbox>
 
-                <Border x:Name="TextFieldPanel" Grid.ColumnSpan="2" Grid.Row="1">
+                <Border x:Name="TextFieldPanel" Grid.ColumnSpan="2" Grid.Row="1" VerticalAlignment="Center"
+                        SizeChanged="TextFieldPanel_SizeChanged">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ComposerAttachmentSpacer" Width="48"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <controls:SimpleButton x:Name="ButtonOpenBotMainApp"
+                                Grid.Column="1"
+                                Visibility="Collapsed"
+                                MinWidth="48"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                MinHeight="48"
+                                Radius="16"
+                                Style="{StaticResource ServiceButtonStyle}"
+                                Background="Transparent"
+                                Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
+                                Padding="0"
+                                AllowFocusOnInteraction="False"
+                                Click="OpenBotMainApp_Click"
+                                ToolTipService.ToolTip="{Binding Text, ElementName=ButtonOpenBotMainAppText}"
+                                AutomationProperties.Name="{CustomResource Open}">
+                            <controls:SimpleButton.RenderTransform>
+                                <TranslateTransform x:Name="BotBadgeOffset"/>
+                            </controls:SimpleButton.RenderTransform>
+                            <Border x:Name="ButtonOpenBotMainAppBadge" Height="32" CornerRadius="16" VerticalAlignment="Center"
+                                    Background="{ThemeResource TelegramBackgroundAccentBrush}"
+                                    Padding="8,0">
+                                    <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="20"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="20" Height="20">
+                                        <Path x:Name="BotMainAppIcon"
+                                              Data="M5,3.5 L15,3.5 Q17,3.5 17,5.5 L17,14.5 Q17,16.5 15,16.5 L5,16.5 Q3,16.5 3,14.5 L3,5.5 Q3,3.5 5,3.5 Z M3,8 L17,8"
+                                              Stroke="White" StrokeThickness="2.4" />
+                                        <Path x:Name="BotMenuWebAppIcon" Visibility="Collapsed"
+                                              Data="M5,3.5 L15,3.5 Q17,3.5 17,5.5 L17,14.5 Q17,16.5 15,16.5 L5,16.5 Q3,16.5 3,14.5 L3,5.5 Q3,3.5 5,3.5 Z M3,8 L17,8"
+                                              Stroke="White"
+                                              StrokeThickness="2.4" />
+                                    </Grid>
+                                    <TextBlock x:Name="ButtonOpenBotMainAppText" Grid.Column="1" Text="{CustomResource Open}" Margin="4,0,0,0" FontSize="14" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </Border>
+                        </controls:SimpleButton>
                     <chats:ChatTextBox
                         x:Name="TextField"
-                        FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                        Grid.Column="2"
                         FontSize="{StaticResource AmugramMobileTypeBody}"
                         Background="Transparent"
+                        BorderBrush="Transparent"
+                        UseSystemFocusVisuals="False"
                         AutomationProperties.Name="{CustomResource TypeMessage}"
                         Formatting="{x:Bind TextFormatting}"
                         Messages="{x:Bind Messages}"
                         Autocomplete="{x:Bind ListAutocomplete}"
                         AcceptsReturn="False"
                         BorderThickness="0"
-                        Padding="48,8,8,8"
+                        Padding="0,8,8,8"
                         TextWrapping="Wrap"
                         InputScope="Chat"
+                        ScrollViewer.VerticalScrollMode="Enabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Auto"
+                        ScrollViewer.HorizontalScrollMode="Disabled"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                         VerticalAlignment="Bottom"
-                        VerticalContentAlignment="Bottom"
+                        VerticalContentAlignment="Center"
                         PreventKeyboardDisplayOnProgrammaticFocus="True"
-                        MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                        MinHeight="{StaticResource TelegramToolBarHeight}"
                         MaxHeight="192"
                         TextChanged="TextField_TextChanged"
                         Capture="TextField_Tapped"
                         Sending="TextField_Sending"
                         ShowFormatting="TextField_Formatting"
                         HideFormatting="TextField_Formatting"/>
+                    </Grid>
                 </Border>
-                <Border x:Name="btnAttach" Grid.Row="1">
+                <Border x:Name="btnAttach" Grid.Row="1" VerticalAlignment="Center">
                     <controls:GlyphButton x:Name="ButtonAttach"
                                           Click="Attach_Click"
                                           Glyph="&#xE917;"
@@ -1313,7 +1394,7 @@
                                           AllowFocusOnInteraction="False"
                                           MinWidth="{StaticResource TelegramToolBarHeight}"
                                           MinHeight="{StaticResource TelegramToolBarHeight}"
-                                          VerticalAlignment="Bottom"
+                                          VerticalAlignment="Center"
                                           AutomationProperties.Name="{CustomResource AccDescrAttachButton}"
                                           ToolTipService.ToolTip="{CustomResource AccDescrAttachButton}"
                                           Grid.Row="1">
@@ -1420,21 +1501,35 @@
                     </StackPanel>
                 </Border>
 
-                <HyperlinkButton x:Name="ButtonCancelRecording"
-                                 Click="ButtonCancelRecording_Click"
-                                 Content="{CustomResource Cancel}"
-                                 HorizontalAlignment="Center"
-                                 Visibility="Collapsed"
-                                 Grid.ColumnSpan="4"
-                                 Grid.Row="1"/>
+                <controls:GlyphButton x:Name="ButtonCancelRecording"
+                                       Click="ButtonCancelRecording_Click"
+                                       Glyph="&#xE10A;"
+                                       Content="{CustomResource Cancel}"
+                                       Width="92"
+                                       Height="36"
+                                       MinWidth="92"
+                                       MinHeight="36"
+                                       Radius="18"
+                                       Padding="8,0"
+                                       FontSize="12"
+                                       Background="#D91A3546"
+                                       Foreground="White"
+                                       BorderBrush="#668FE4F2"
+                                       BorderThickness="1"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="Collapsed"
+                                       Canvas.ZIndex="1004"
+                                       Grid.ColumnSpan="4"
+                                       Grid.Row="1"/>
 
-                <Grid x:Name="ButtonsPanel" Grid.Column="2" Grid.ColumnSpan="2" Grid.Row="1">
+                <Grid x:Name="ButtonsPanel" Grid.Column="2" Grid.ColumnSpan="2" Grid.Row="1" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Grid x:Name="SecondaryButtonsPanel">
+                    <Grid x:Name="SecondaryButtonsPanel" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
@@ -1447,9 +1542,11 @@
                                 x:Name="ButtonScheduled"
                                 Glyph="&#xE81C;"
                                 Command="{x:Bind ViewModel.ScheduledCommand}"
+                                MinWidth="{StaticResource TelegramToolBarHeight}"
+                                MinHeight="{StaticResource TelegramToolBarHeight}"
                                 AutomationProperties.Name="{CustomResource ScheduledMessages}"
                                 ToolTipService.ToolTip="{CustomResource ScheduledMessages}"                  
-                                VerticalAlignment="Bottom"/>
+                                VerticalAlignment="Center"/>
                         </Border>
 
                         <!-- Button to toggle silent mode, channels only -->
@@ -1458,8 +1555,10 @@
                             Glyph="&#xEA8F;"
                             CheckedGlyph="&#xE7ED;"
                             Command="{x:Bind ViewModel.ToggleSilentCommand}"
+                            MinWidth="{StaticResource TelegramToolBarHeight}"
+                            MinHeight="{StaticResource TelegramToolBarHeight}"
                             AutomationProperties.Name="{CustomResource AccDescrChanSilentOn}"
-                            VerticalAlignment="Bottom"
+                            VerticalAlignment="Center"
                             Grid.Column="1"/>
 
                         <!-- Button to change self-destructing timer, secret chats only -->
@@ -1467,8 +1566,10 @@
                             x:Name="ButtonTimer"
                             Glyph="&#xE916;"
                             Command="{x:Bind ViewModel.SetTimerCommand}"
+                            MinWidth="{StaticResource TelegramToolBarHeight}"
+                            MinHeight="{StaticResource TelegramToolBarHeight}"
                             AutomationProperties.Name="{CustomResource SetTimer}"
-                            VerticalAlignment="Bottom"
+                            VerticalAlignment="Center"
                             Grid.Column="1"/>
 
                         <!-- Button to use bot commands, bots/groups only -->
@@ -1479,7 +1580,9 @@
                                 AllowFocusOnInteraction="False"
                                 Glyph="&#xE613;"
                                 FontFamily="{StaticResource TelegramThemeFontFamily}"
-                                VerticalAlignment="Bottom"
+                                MinWidth="{StaticResource TelegramToolBarHeight}"
+                                MinHeight="{StaticResource TelegramToolBarHeight}"
+                                VerticalAlignment="Center"
                                 AutomationProperties.Name="{CustomResource AccDescrBotCommands}"
                                 ToolTipService.ToolTip="{CustomResource AccDescrBotCommands}"
                                 />
@@ -1493,58 +1596,92 @@
                                 AllowFocusOnInteraction="False"
                                 Glyph="&#xE90F;"
                                 FontFamily="{StaticResource TelegramThemeFontFamily}"
-                                VerticalAlignment="Bottom"
+                                MinWidth="{StaticResource TelegramToolBarHeight}"
+                                MinHeight="{StaticResource TelegramToolBarHeight}"
+                                VerticalAlignment="Center"
                                 AutomationProperties.Name="{CustomResource AccDescrBotKeyboard}"
                                 ToolTipService.ToolTip="{CustomResource AccDescrBotKeyboard}"
                                 />
                         </Border>
                     </Grid>
 
-                    <StackPanel Orientation="Horizontal" Grid.Column="1">
+                    <StackPanel Orientation="Horizontal" Grid.Column="1" VerticalAlignment="Center">
                     <controls:GlyphButton x:Name="ContextMenu"
                                           Glyph="&#xE10C;"
                                           Tapped="ContextMenu_Tapped"
-                                          MinWidth="{StaticResource TelegramToolBarHeight}"
+                                          Margin="0,0,-4,0"
+                                          MinWidth="44"
                                           MinHeight="{StaticResource TelegramToolBarHeight}"
-                                          AutomationProperties.Name="{CustomResource AccDescrOpenMenu}" />
+                                          AutomationProperties.Name="{CustomResource AccDescrOpenMenu}"
+                                          VerticalAlignment="Center" />
                     <!-- Button to use stickers keyboard, all -->
                     <chats:ChatStickerButton
                         x:Name="ButtonStickers"
                         Click="Stickers_Click"
                         AllowFocusOnInteraction="False"
                         Glyph="&#xE76E;"
-                        MinWidth="{StaticResource TelegramToolBarHeight}"
+                        Margin="-4,0,0,0"
+                        MinWidth="44"
                         MinHeight="{StaticResource TelegramToolBarHeight}"
-                        VerticalAlignment="Bottom"
+                        VerticalAlignment="Center"
                         AutomationProperties.Name="{CustomResource AccDescrEmojiButton}"/>
                         <!--ToolTipService.ToolTip="{CustomResource AccDescrEmojiButton}"-->
                     </StackPanel>
 
-                    <Grid x:Name="ButtonRecord" VerticalAlignment="Bottom" Grid.Column="2" Canvas.ZIndex="1000">
-                        <Ellipse x:Name="Ellipse" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Width="96" Height="96" Margin="-24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        <chats:ChatRecordButton
-                            x:Name="btnVoiceMessage"
-                            AllowFocusOnInteraction="False"
-                            MinWidth="{StaticResource TelegramToolBarHeight}"
-                            MinHeight="{StaticResource TelegramToolBarHeight}"
-                            AutomationProperties.Name="{CustomResource AccDescrVoiceMessage}"
-                            RecordingStarted="VoiceButton_RecordingStarted"
-                            RecordingStopped="VoiceButton_RecordingStopped"
-                            RecordingLocked="VoiceButton_RecordingLocked"
-                            ManipulationDelta="VoiceButton_ManipulationDelta"
-                            ManipulationMode="TranslateX,TranslateY"/>
+                    <Grid x:Name="RecordControls" Grid.Column="2" Margin="0,0,6,0" VerticalAlignment="Center" HorizontalAlignment="Right" Canvas.ZIndex="1000">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="ButtonRecord" Grid.Column="1" Width="{StaticResource TelegramToolBarHeight}" Height="{StaticResource TelegramToolBarHeight}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse x:Name="Ellipse" Fill="{ThemeResource SystemControlBackgroundAccentBrush}" Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <chats:ChatRecordButton
+                                x:Name="btnVoiceMessage"
+                                Width="{StaticResource TelegramToolBarHeight}"
+                                Height="{StaticResource TelegramToolBarHeight}"
+                                AllowFocusOnInteraction="False"
+                                IsHitTestVisible="True"
+                                HorizontalAlignment="Center"
+                                MinWidth="{StaticResource TelegramToolBarHeight}"
+                                MinHeight="{StaticResource TelegramToolBarHeight}"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{CustomResource AccDescrVoiceMessage}"
+                                RecordingStarted="VoiceButton_RecordingStarted"
+                                RecordingStopped="VoiceButton_RecordingStopped"
+                                RecordingSendCompleted="VoiceButton_RecordingSendCompleted"
+                                RecordingReadyForReview="VoiceButton_RecordingReadyForReview"
+                                VideoPreviewStarting="VoiceButton_VideoPreviewStarting"
+                                VideoPreviewStopping="VoiceButton_VideoPreviewStopping"
+                                RecordingLocked="VoiceButton_RecordingLocked"
+                                ManipulationDelta="VoiceButton_ManipulationDelta"
+                                ManipulationMode="TranslateX,TranslateY"/>
+                        </Grid>
+                        <controls:GlyphButton x:Name="ButtonCameraSwitch"
+                                              Grid.Column="0"
+                                              Width="40" Height="40" MinWidth="40" MinHeight="40"
+                                              Margin="6,0,0,0"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Glyph="&#xE8AB;" FontSize="18"
+                                              Background="{ThemeResource SystemControlBackgroundAccentBrush}"
+                                              Foreground="White"
+                                              BorderThickness="0" Radius="20"
+                                              Visibility="Collapsed"
+                                              Click="CameraSwitch_Click"
+                                              ToolTipService.ToolTip="{CustomResource Additional.SwitchCamera}"
+                                              AutomationProperties.Name="{CustomResource Additional.SwitchCamera}"/>
                     </Grid>
 
                     <chats:ChatSendButton
                         x:Name="btnSendMessage"
                         ContextRequested="Send_ContextRequested"
-                        VerticalAlignment="Bottom"
+                        VerticalAlignment="Center"
                         Click="btnSendMessage_Click"
                         Glyph="&#xE919;"
                         AllowFocusOnInteraction="False"
                         MinWidth="{StaticResource TelegramToolBarHeight}"
                         MinHeight="{StaticResource TelegramToolBarHeight}"
                         Grid.Column="2"
+                        Margin="0,0,6,0"
                         Canvas.ZIndex="1001"
                         AutomationProperties.Name="{CustomResource Send}"
                         ToolTipService.ToolTip="{CustomResource Send}"
@@ -1552,16 +1689,88 @@
 
                     <controls:GlyphButton
                         x:Name="btnEdit"
-                        VerticalAlignment="Bottom"
+                        VerticalAlignment="Center"
                         Click="btnSendMessage_Click"
                         Glyph="&#xEC61;"
                         AllowFocusOnInteraction="False"
+                        MinWidth="{StaticResource TelegramToolBarHeight}"
+                        MinHeight="{StaticResource TelegramToolBarHeight}"
                         Foreground="{ThemeResource TelegramBackgroundAccentBrush}"
                         FontSize="24"
                         Grid.Column="2"
+                        Margin="0,0,6,0"
                         AutomationProperties.Name="{CustomResource Done}"
                         ToolTipService.ToolTip="{CustomResource Done}"
                         Visibility="Collapsed"/>
+
+                    <Grid x:Name="VideoReviewPanel"
+                          x:DeferLoadStrategy="Lazy"
+                          Grid.ColumnSpan="4"
+                          Grid.Row="1"
+                          Height="56"
+                          VerticalAlignment="Center"
+                          Visibility="Collapsed"
+                          Canvas.ZIndex="2000">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="48"/>
+                            <ColumnDefinition Width="48"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="4"
+                                Margin="4,0"
+                                Background="{ThemeResource PageBackgroundDarkBrush}"
+                                Opacity="0.92"
+                                CornerRadius="14"
+                                IsHitTestVisible="False"/>
+                        <Border Grid.Column="0"
+                                Width="52"
+                                Height="48"
+                                Margin="6,0"
+                                CornerRadius="10"
+                                Background="{ThemeResource MessageBackgroundBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center">
+                            <Grid>
+                                <Image x:Name="VideoReviewPoster" Stretch="UniformToFill"/>
+                                <MediaElement x:Name="VideoReviewPlayer"
+                                              Width="52"
+                                              Height="48"
+                                              Opacity="0"
+                                              AutoPlay="True"
+                                              IsMuted="True"
+                                              AreTransportControlsEnabled="False"
+                                              Stretch="UniformToFill"
+                                              MediaOpened="VideoReviewPlayer_MediaOpened"
+                                              MediaEnded="VideoReviewPlayer_MediaEnded"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0">
+                            <TextBlock Text="{CustomResource AccDescrVideoMessage}"
+                                       FontSize="14"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}"/>
+                            <TextBlock x:Name="VideoReviewDuration"
+                                       Text="0:00"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"/>
+                        </StackPanel>
+                        <controls:GlyphButton x:Name="VideoReviewCancel"
+                                              Grid.Column="2"
+                                              Click="VideoReviewCancel_Click"
+                                              Glyph="&#xE10A;"
+                                              MinWidth="48"
+                                              MinHeight="48"
+                                              AutomationProperties.Name="{CustomResource Cancel}"/>
+                        <controls:GlyphButton x:Name="VideoReviewSend"
+                                              Grid.Column="3"
+                                              Click="VideoReviewSend_Click"
+                                              Glyph="&#xE919;"
+                                              Foreground="{ThemeResource TelegramBackgroundAccentBrush}"
+                                              MinWidth="48"
+                                              MinHeight="48"
+                                              AutomationProperties.Name="{CustomResource Send}"/>
+                    </Grid>
                 </Grid>
 
                 <Border Grid.Column="1" Grid.Row="2">
@@ -1580,6 +1789,50 @@
             </Grid>
         </ContentControl>
 
+        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,6" Grid.Row="2" Canvas.ZIndex="3">
+            <StackPanel x:Name="Arrow"
+                            SizeChanged="Arrow_SizeChanged"
+                            Visibility="Collapsed"
+                            Canvas.ZIndex="6"
+                            IsHitTestVisible="True">
+                    <Border Background="{ThemeResource ChatUnreadBadgeBrush}"
+                            Visibility="{x:Bind ViewModel.UnreadCount, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
+                            MinWidth="20"
+                            Height="20"
+                            CornerRadius="10"
+                            HorizontalAlignment="Center"
+                            Margin="0,6,0,-12"
+                            IsHitTestVisible="False"
+                            Canvas.ZIndex="1">
+                        <TextBlock x:Name="UnreadCount"
+                                   Text="{x:Bind ViewModel.UnreadCount, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource ChatUnreadLabelBrush}"
+                                   TextAlignment="Center"
+                                   Margin="4,2,4,0"/>
+                    </Border>
+                    <Grid Margin="12,6">
+                        <Ellipse x:Name="ArrowShadow" Fill="{ThemeResource ApplicationPageBackgroundThemeBrush}" Width="36" Height="36"/>
+                        <Border Background="{ThemeResource PageSubHeaderBackgroundBrush}"
+                                CornerRadius="18"
+                                Height="36"
+                                Width="36">
+                            <controls:GlyphButton
+                                Command="{x:Bind ViewModel.PreviousSliceCommand}"
+                                FontSize="16"
+                                Width="36"
+                                Height="36"
+                                Glyph="&#xE74B;"
+                                Radius="24"
+                                IsHitTestVisible="True"
+                                AutomationProperties.Name="{CustomResource AccDescrPageDown}"
+                                ToolTipService.ToolTip="{CustomResource AccDescrPageDown}"
+                                Style="{StaticResource RoundGlyphButtonStyle}"/>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+        </StackPanel>
+
         <Grid x:Name="ChatFooter" Margin="{StaticResource ModernComposerMargin}" CornerRadius="{StaticResource ModernComposerCornerRadius}" Grid.Row="3">
             <chats:ChatBottomButton
                 x:Name="ButtonAction"
@@ -1596,6 +1849,7 @@
              Windows 11 composition effects. -->
         <Grid
             x:Name="GroupCallPanel"
+            x:DeferLoadStrategy="Lazy"
             Grid.RowSpan="5"
             Canvas.ZIndex="10000"
             Visibility="Collapsed"
@@ -1792,9 +2046,39 @@
 
         <chats:ChatSearchBar
             x:Name="SearchMask"
+            x:DeferLoadStrategy="Lazy"
             Visibility="Collapsed"
             Grid.RowSpan="4"
             Canvas.ZIndex="3"/>
+
+        <Grid x:Name="VideoRecordingPreviewPanel"
+              x:DeferLoadStrategy="Lazy"
+              Grid.RowSpan="5"
+              Width="208"
+              Height="208"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Bottom"
+              Margin="0,0,0,82"
+              Visibility="Collapsed"
+              Canvas.ZIndex="20"
+              IsHitTestVisible="False">
+            <Border Width="208" Height="208" CornerRadius="104" Background="Transparent">
+                <Grid Width="208" Height="208">
+                    <CaptureElement x:Name="VideoPreviewSink" Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False"/>
+                    <canvas:CanvasControl x:Name="VideoRecordingCanvas" Width="208" Height="208" Draw="VideoRecordingCanvas_Draw"/>
+                    <Border Background="#CC20252B" CornerRadius="8" Padding="12,8"
+                            VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Margin="28,0" Visibility="Collapsed" x:Name="VideoRecordingPreviewFallbackBorder">
+                        <TextBlock x:Name="VideoRecordingPreviewFallback"
+                                   Text="Камера недоступна"
+                                   Foreground="White"
+                                   FontSize="16"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
 
         <!--<controls:UndoView x:Name="Undo" VerticalAlignment="Bottom" Margin="0,0,0,-48" Grid.RowSpan="4"/>-->
     </Grid>

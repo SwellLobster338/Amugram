@@ -135,7 +135,7 @@
                     <TextBlock Text="{x:Bind Value}" VerticalAlignment="Center" Grid.Column="1"/>
                 </Grid>-->
                 <Border Width="48" Height="48">
-                    <TextBlock Text="{x:Bind Value}" FontFamily="{ThemeResource EmojiThemeFontFamily}" FontSize="20" TextAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="{x:Bind Value}" FontFamily="{ThemeResource SelectedEmojiFontFamily}" FontSize="20" TextAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
             </DataTemplate>
         </selectors:AutocompleteTemplateSelector.EmojiTemplate>

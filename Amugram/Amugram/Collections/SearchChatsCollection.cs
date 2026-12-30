@@ -22,6 +22,8 @@ namespace Amugram.Collections
         private readonly string _query;
         private readonly ChatList _chatList;
         private readonly SearchChatsType _type;
+        private readonly IList<string> _inlineSwitchChatTypes;
+        private readonly Func<Chat, bool> _chatPredicate;
 
         private readonly HashSet<long> _chats = new HashSet<long>();
         private readonly HashSet<long> _remoteChats = new HashSet<long>();
@@ -46,16 +48,19 @@ namespace Amugram.Collections
         public KeyedList<string, object> Remote => _remote;
         public KeyedList<string, object> Messages => _messages;
 
-        public SearchChatsCollection(IProtoService protoService, string query, IList<ISearchChatsFilter> filters/*, ChatList chatList = null*/, SearchChatsType type = SearchChatsType.All, SearchMessagesChatType messagesChatType = SearchMessagesChatType.All)
+        public SearchChatsCollection(IProtoService protoService, string query, IList<ISearchChatsFilter> filters/*, ChatList chatList = null*/, SearchChatsType type = SearchChatsType.All, SearchMessagesChatType messagesChatType = SearchMessagesChatType.All, IList<string> inlineSwitchChatTypes = null, Func<Chat, bool> chatPredicate = null)
         {
             _protoService = protoService;
             _query = query;
             //_chatList = chatList;
             _chatList = null;
             _type = type;
+            _inlineSwitchChatTypes = inlineSwitchChatTypes;
+            _chatPredicate = chatPredicate;
             _messagesChatType = messagesChatType;
 
-            _internal = filters;
+            // Each search owns its filters while asynchronous phases are running.
+            _internal = filters?.ToList();
             _filters = new MvxObservableCollection<ISearchChatsFilter>();
 
             _local = new KeyedList<string, object>(null as string);
@@ -69,6 +74,33 @@ namespace Amugram.Collections
         }
 
         public string Query => _query;
+
+        private bool IsAllowedInlineSwitchChat(Chat chat)
+        {
+            if (_inlineSwitchChatTypes == null || _inlineSwitchChatTypes.Count == 0) return true;
+            if (chat == null) return false;
+
+            if (chat.Type is ChatTypePrivate peer)
+            {
+                if (peer.UserId == _protoService.Options.MyId) return false;
+                var user = _protoService.GetUser(peer.UserId);
+                if (user?.Type is UserTypeBot) return _inlineSwitchChatTypes.Contains("bots");
+                if (user?.Type is UserTypeRegular) return _inlineSwitchChatTypes.Contains("users");
+                return false;
+            }
+            if (chat.Type is ChatTypeBasicGroup) return _inlineSwitchChatTypes.Contains("groups");
+            if (chat.Type is ChatTypeSupergroup supergroup)
+                return _inlineSwitchChatTypes.Contains(supergroup.IsChannel ? "channels" : "groups");
+            return false;
+        }
+
+        private bool IsAllowedInlineSwitchUser(User user)
+        {
+            if (_inlineSwitchChatTypes == null || _inlineSwitchChatTypes.Count == 0) return true;
+            if (user.Id == _protoService.Options.MyId) return false;
+            if (user.Type is UserTypeBot) return _inlineSwitchChatTypes.Contains("bots");
+            return _inlineSwitchChatTypes.Contains("users");
+        }
 
         public async Task ReloadMessagesAsync(SearchMessagesChatType chatType)
         {
@@ -99,6 +131,9 @@ namespace Amugram.Collections
                     _filters.ReplaceWith(new[]
                     {
                         new SearchChatsFilterContent(new SearchMessagesFilterPhotoAndVideo()),
+                        new SearchChatsFilterContent(new SearchMessagesFilterAnimation()),
+                        new SearchChatsFilterContent(new SearchMessagesFilterVideoNote()),
+                        new SearchChatsFilterContent(new SearchMessagesFilterVoiceAndVideoNote()),
                         new SearchChatsFilterContent(new SearchMessagesFilterDocument()),
                         new SearchChatsFilterContent(new SearchMessagesFilterUrl()),
                         new SearchChatsFilterContent(new SearchMessagesFilterAudio()),
@@ -110,13 +145,19 @@ namespace Amugram.Collections
 
                 bool IsFiltered(Chat chat)
                 {
+                    if (!IsAllowedInlineSwitchChat(chat)) return true;
+                    if (_chatPredicate != null && !_chatPredicate(chat)) return true;
                     if (_type == SearchChatsType.Post && !_protoService.CanPostMessages(chat))
                     {
                         return true;
                     }
-                    else if (_type == SearchChatsType.BasicAndSupergroups && !(chat.Type is ChatTypeBasicGroup) && !(chat.Type is ChatTypeSupergroup))
+                    else if (_type == SearchChatsType.BasicAndSupergroups)
                     {
-                        return !_protoService.CanPostMessages(chat);
+                        if (chat.Type is ChatTypeBasicGroup basic)
+                            return _protoService.GetBasicGroup(basic.BasicGroupId)?.CanInviteUsers() != true;
+                        if (chat.Type is ChatTypeSupergroup super)
+                            return _protoService.GetSupergroup(super.SupergroupId)?.CanInviteUsers() != true;
+                        return true;
                     }
                     else if (_type == SearchChatsType.PrivateAndGroups)
                     {
@@ -125,6 +166,18 @@ namespace Amugram.Collections
                     else if (_type == SearchChatsType.Private)
                     {
                         return !(chat.Type is ChatTypePrivate);
+                    }
+                    else if (_type == SearchChatsType.GroupParticipants)
+                    {
+                        if (!(chat.Type is ChatTypePrivate privateChat) ||
+                            privateChat.UserId == _protoService.Options.MyId ||
+                            privateChat.UserId == 777000)
+                        {
+                            return true;
+                        }
+
+                        var user = _protoService.GetUser(privateChat.UserId);
+                        return !(user?.Type is UserTypeRegular) || user.IsSupport;
                     }
 
                     return false;
@@ -136,10 +189,13 @@ namespace Amugram.Collections
 
                 if (phase == 0 && (!hasChat || (hasContent && !hasChat && !empty)))
                 {
-                    if (_type != SearchChatsType.BasicAndSupergroups && _query.Length > 0 && Strings.Resources.SavedMessages.StartsWith(_query, StringComparison.OrdinalIgnoreCase))
+                    if (_type != SearchChatsType.BasicAndSupergroups &&
+                        _type != SearchChatsType.GroupParticipants &&
+                        _query.Length > 0 &&
+                        Strings.Resources.SavedMessages.StartsWith(_query, StringComparison.OrdinalIgnoreCase))
                     {
                         var savedMessages = await _protoService.SendAsync(new CreatePrivateChat(_protoService.Options.MyId, false));
-                        if (savedMessages is Chat chat && _chats.Add(chat.Id))
+                        if (savedMessages is Chat chat && !IsFiltered(chat) && _chats.Add(chat.Id))
                         {
                             if (!hasContent)
                             {
@@ -203,6 +259,20 @@ namespace Amugram.Collections
                             var user = _protoService.GetUser(id);
                             if (user != null)
                             {
+                                if (!IsAllowedInlineSwitchUser(user))
+                                {
+                                    continue;
+                                }
+
+                                if (_type == SearchChatsType.GroupParticipants &&
+                                    (id == _protoService.Options.MyId ||
+                                     id == 777000 ||
+                                     !(user.Type is UserTypeRegular) ||
+                                     user.IsSupport))
+                                {
+                                    continue;
+                                }
+
                                 _users.Add(id);
                                 _local.Add(new SearchResult(user, _query, false));
                             }
@@ -245,7 +315,10 @@ namespace Amugram.Collections
                         }
                     }
                 }
-                else if (phase == 3 && !hasChat && !hasContent)
+                else if (phase == 3 &&
+                    !hasChat &&
+                    !hasContent &&
+                    _type != SearchChatsType.GroupParticipants)
                 {
                     var response = await _protoService.SendAsync(new SearchPublicChats(_query, null));
                     if (response is Chats chats)
@@ -282,6 +355,9 @@ namespace Amugram.Collections
                         _filters.ReplaceWith(new[]
                         {
                             new SearchChatsFilterContent(new SearchMessagesFilterPhotoAndVideo()),
+                            new SearchChatsFilterContent(new SearchMessagesFilterAnimation()),
+                            new SearchChatsFilterContent(new SearchMessagesFilterVideoNote()),
+                            new SearchChatsFilterContent(new SearchMessagesFilterVoiceAndVideoNote()),
                             new SearchChatsFilterContent(new SearchMessagesFilterDocument()),
                             new SearchChatsFilterContent(new SearchMessagesFilterUrl()),
                             new SearchChatsFilterContent(new SearchMessagesFilterAudio()),
@@ -415,6 +491,12 @@ namespace Amugram.Collections
                 {
                     case SearchMessagesFilterPhotoAndVideo photoAndVideo:
                         return Strings.Resources.SharedMediaTab2;
+                    case SearchMessagesFilterAnimation animation:
+                        return Strings.Resources.SharedGIFsTab2;
+                    case SearchMessagesFilterVideoNote videoNote:
+                        return Strings.Resources.AccDescrVideoMessage;
+                    case SearchMessagesFilterVoiceAndVideoNote voiceAndVideoNote:
+                        return LocaleService.Current.GetString("SearchFilterVoiceAndVideoNotes");
                     case SearchMessagesFilterDocument document:
                         return Strings.Resources.SharedFilesTab2;
                     case SearchMessagesFilterUrl url:
@@ -437,6 +519,11 @@ namespace Amugram.Collections
                 {
                     case SearchMessagesFilterPhotoAndVideo photoAndVideo:
                         return Icons.Photo;
+                    case SearchMessagesFilterAnimation animation:
+                        return Icons.Animation;
+                    case SearchMessagesFilterVideoNote videoNote:
+                    case SearchMessagesFilterVoiceAndVideoNote voiceAndVideoNote:
+                        return "\uE612";
                     case SearchMessagesFilterDocument document:
                         return Icons.Document;
                     case SearchMessagesFilterUrl url:
@@ -478,7 +565,7 @@ namespace Amugram.Collections
                     case ChatTypeBasicGroup basicGroup:
                         return Icons.BasicGroup;
                     case ChatTypeSupergroup supergroup:
-                        return supergroup.IsChannel ? Icons.Group : Icons.Channel;
+                        return supergroup.IsChannel ? Icons.Channel : Icons.Group;
                     default:
                         return null;
                 }
@@ -527,6 +614,7 @@ namespace Amugram.Collections
         Post,
         Private,
         PrivateAndGroups,
-        BasicAndSupergroups
+        BasicAndSupergroups,
+        GroupParticipants
     }
 }

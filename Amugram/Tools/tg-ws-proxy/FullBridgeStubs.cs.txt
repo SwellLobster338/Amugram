@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Telegram.Td.Api {
+ public class BaseObject{} public class Error:BaseObject{public string Message;}
+ public class ProxyType{} public class ProxyTypeMtproto:ProxyType{public string Secret;public ProxyTypeMtproto(string s){Secret=s;}}
+ public class Proxy{public string Server;public int Port;public ProxyType Type;public Proxy(string s,int p,ProxyType t){Server=s;Port=p;Type=t;}}
+ public class AddedProxy:BaseObject{public int Id;public bool IsEnabled;public Proxy Proxy;}
+ public class AddedProxies:BaseObject{public AddedProxy[] Proxies;}
+ public class RemoveProxy:BaseObject{public int Id;public RemoveProxy(int id){Id=id;}} public class GetProxies:BaseObject{} public class AddProxy:BaseObject{public Proxy Proxy;public bool Enable;public AddProxy(Proxy p,bool enable,string source){Proxy=p;Enable=enable;}}
+}
+namespace Amugram.Common {public static class StartupDiagnostics{public static void Stage(string s){Console.WriteLine(s);} public static void Failure(Exception e,string s){throw new Exception(s,e);}}}
+namespace Amugram.Services {public interface IProtoService{int SessionId{get;} Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.BaseObject f);}}
+namespace Windows.Networking{public class HostName{public string Value;public HostName(string s){Value=s;}}}
+namespace Windows.Storage{
+ public class SettingsDictionary:Dictionary<string,object>{public new object this[string key]{get=>ContainsKey(key)?base[key]:null;set=>base[key]=value;}}
+ public class ApplicationData {public static ApplicationData Current=new ApplicationData();public Settings LocalSettings=new Settings();public class Settings {public SettingsDictionary Values=new SettingsDictionary();}}
+}
+namespace Windows.Security.Cryptography{
+ public static class CryptographicBuffer{
+  public static byte[] GenerateRandom(uint size){var b=new byte[size];new Random(123).NextBytes(b);return b;}
+  public static string EncodeToHexString(byte[] b)=>string.Concat(b.Select(x=>x.ToString("x2")));
+  public static byte[] DecodeFromHexString(string s)=>Enumerable.Range(0,s.Length/2).Select(i=>Convert.ToByte(s.Substring(i*2,2),16)).ToArray();
+ }
+}
+namespace Windows.Networking.Sockets{
+ public class StreamSocket {public bool Disposed;public void Dispose(){Disposed=true;}}
+ public class StreamSocketListenerConnectionReceivedEventArgs:EventArgs{public StreamSocket Socket;}
+ public class StreamSocketListener{
+  public static int Active,Created;public static TaskCompletionSource<bool> DelayBind;
+  public class Settings{public bool NoDelay;}public Settings Control=new Settings();
+  public class Info{public string LocalPort;}public Info Information=new Info();
+  public event Action<StreamSocketListener,StreamSocketListenerConnectionReceivedEventArgs> ConnectionReceived;
+  bool bound,disposed;
+  public StreamSocketListener(){Created++;}
+  public async Task BindEndpointAsync(Windows.Networking.HostName host,string port){
+   if(host.Value!="127.0.0.1")throw new Exception("Not loopback");
+   if(DelayBind!=null)await DelayBind.Task;
+   Information.LocalPort=port;bound=true;Active++;
+  }
+  public void Dispose(){if(disposed)return;disposed=true;if(bound)Active--;}
+  public StreamSocket Accept(){var s=new StreamSocket();ConnectionReceived?.Invoke(this,new StreamSocketListenerConnectionReceivedEventArgs{Socket=s});return s;}
+ }
+}
+public class WsProto:Amugram.Services.IProtoService{
+ public int SessionId=>1;public List<Telegram.Td.Api.AddedProxy> Entries=new List<Telegram.Td.Api.AddedProxy>();
+ public Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.BaseObject f){
+  if(f is Telegram.Td.Api.GetProxies)return Task.FromResult<Telegram.Td.Api.BaseObject>(new Telegram.Td.Api.AddedProxies{Proxies=Entries.ToArray()});
+  if(f is Telegram.Td.Api.RemoveProxy remove){Entries.RemoveAll(x=>x.Id==remove.Id);return Task.FromResult<Telegram.Td.Api.BaseObject>(new Telegram.Td.Api.BaseObject());}
+  var add=(Telegram.Td.Api.AddProxy)f;if(add.Enable)throw new Exception("Entry enabled without selection");
+  var entry=new Telegram.Td.Api.AddedProxy{Id=Entries.Count+1,Proxy=add.Proxy,IsEnabled=add.Enable};Entries.Add(entry);return Task.FromResult<Telegram.Td.Api.BaseObject>(entry);
+ }
+}
+
+namespace System.Runtime.InteropServices.WindowsRuntime {}
+namespace Windows.Storage.Streams {}
+namespace Windows.Security.Cryptography.Core {
+ public static class SymmetricAlgorithmNames {public const string AesEcb="ECB";}
+ public static class HashAlgorithmNames {public const string Sha256="SHA256";}
+ public class SymmetricKeyAlgorithmProvider {
+  public static SymmetricKeyAlgorithmProvider OpenAlgorithm(string s)=>new SymmetricKeyAlgorithmProvider();
+  public byte[] CreateSymmetricKey(byte[] key)=>key;
+ }
+ public class HashAlgorithmProvider {
+  public static HashAlgorithmProvider OpenAlgorithm(string s)=>new HashAlgorithmProvider();
+  public byte[] HashData(byte[] input){using(var h=System.Security.Cryptography.SHA256.Create())return h.ComputeHash(input);}
+ }
+ public static class CryptographicEngine {
+  public static byte[] Encrypt(byte[] key,byte[] input,object iv){
+   using(var a=System.Security.Cryptography.Aes.Create()){a.Key=key;a.Mode=System.Security.Cryptography.CipherMode.ECB;a.Padding=System.Security.Cryptography.PaddingMode.None;
+    using(var e=a.CreateEncryptor())return e.TransformFinalBlock(input,0,input.Length);}
+  }
+ }
+}
+public static class BufferExtensions {public static byte[] AsBuffer(this byte[] b)=>b;}
+public static class FullBridgeTests {
+ sealed class UiContext:System.Threading.SynchronizationContext {
+  public int Posts;
+  public override void Post(System.Threading.SendOrPostCallback action,object state){System.Threading.Interlocked.Increment(ref Posts);System.Threading.ThreadPool.QueueUserWorkItem(_=>action(state));}
+ }
+ static byte[] Slice(byte[] b,int start,int length)=>Amugram.Services.TgWsProtocol.Slice(b,start,length);
+ static byte[] Hash(byte[] b){using(var h=System.Security.Cryptography.SHA256.Create())return h.ComputeHash(b);}
+ static Func<byte[],byte[]> Aes(byte[] key)=>b=>Windows.Security.Cryptography.Core.CryptographicEngine.Encrypt(key,b,null);
+ static byte[] Random(int n){var b=new byte[n];System.Security.Cryptography.RandomNumberGenerator.Fill(b);return b;}
+ static void Assert(bool ok,string s){if(!ok)throw new Exception(s);}
+ public static void Run(){RunAsync().GetAwaiter().GetResult();}
+ static async Task RunAsync(){
+  var proto=new WsProto();await Amugram.Services.TgWsProxyService.EnsureEntryAsync(proto);
+  var service=new Amugram.Services.TgWsProxyService();var proxies=new Telegram.Td.Api.AddedProxies{Proxies=proto.Entries.ToArray()};
+  var ui=new UiContext();var previousContext=System.Threading.SynchronizationContext.Current;
+  System.Threading.SynchronizationContext.SetSynchronizationContext(ui);
+  try {proxies.Proxies[0].IsEnabled=true;service.SynchronizeAsync(proxies).GetAwaiter().GetResult();}
+  finally {System.Threading.SynchronizationContext.SetSynchronizationContext(previousContext);}
+  using(var client=new System.Net.Sockets.TcpClient())
+  using(var cancel=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20))){
+   await client.ConnectAsync(System.Net.IPAddress.Loopback,proxies.Proxies[0].Proxy.Port);
+   var stream=client.GetStream();var init=Random(64);
+   var secret=Windows.Security.Cryptography.CryptographicBuffer.DecodeFromHexString((string)Windows.Storage.ApplicationData.Current.LocalSettings.Values["TgWsProxy.Secret"]);
+   var key=Slice(init,8,48);var reverse=key.Reverse().ToArray();
+   var outgoing=new Amugram.Services.TgWsCtr(Slice(key,32,16),Aes(Hash(Slice(key,0,32).Concat(secret).ToArray())));
+   var incoming=new Amugram.Services.TgWsCtr(Slice(reverse,32,16),Aes(Hash(Slice(reverse,0,32).Concat(secret).ToArray())));
+   Buffer.BlockCopy(BitConverter.GetBytes(0xeeeeeeeeu),0,init,56,4);var dc=int.TryParse(Environment.GetEnvironmentVariable("TG_WS_TEST_DC"),out var value)?value:2;init[60]=(byte)dc;init[61]=(byte)(dc>>8);
+   var encoded=outgoing.Transform(init);Buffer.BlockCopy(encoded,56,init,56,8);
+   await stream.WriteAsync(init,0,9,cancel.Token);
+   await stream.WriteAsync(init,9,55,cancel.Token);
+   var packet=new byte[44];Buffer.BlockCopy(BitConverter.GetBytes(40),0,packet,0,4);
+   Buffer.BlockCopy(BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeSeconds()<<32),0,packet,12,8);
+   Buffer.BlockCopy(BitConverter.GetBytes(20),0,packet,20,4);
+   Buffer.BlockCopy(BitConverter.GetBytes(0xbe7e8ef1u),0,packet,24,4);
+   var nonce=Random(16);Buffer.BlockCopy(nonce,0,packet,28,16);
+   var encrypted=outgoing.Transform(packet);
+   await stream.WriteAsync(encrypted,0,2,cancel.Token);await stream.WriteAsync(encrypted,2,encrypted.Length-2,cancel.Token);
+   var result=new List<byte>();var buffer=new byte[32768];
+   while(result.Count<44){var n=await stream.ReadAsync(buffer,0,buffer.Length,cancel.Token);Assert(n>0,"Bridge closed before resPQ");result.AddRange(incoming.Transform(Slice(buffer,0,n)));}
+   var reply=result.ToArray();Assert(BitConverter.ToUInt32(reply,24)==0x05162463u&&Slice(reply,28,16).SequenceEqual(nonce),"Bridge reply not matching resPQ");
+   Assert(ui.Posts==0,"Socket/crypto continuations captured the UI synchronization context");
+   var protocolForRoutes=new Amugram.Services.TgWsProtocol(init,secret,Hash,Aes,Random);
+   var preferred=Amugram.Services.TgWsRoutes.For(protocolForRoutes).First();
+   if(Environment.GetEnvironmentVariable("TG_WS_TEST_CF")=="1")Assert(preferred.Fallback,"CF successful route not preferred");
+   Assert(Amugram.Services.TgWsRoutes.For(protocolForRoutes).Count(x=>x.Domain==preferred.Domain&&x.Host==preferred.Host)==1,"Duplicate preferred route");
+   Amugram.Services.TgWsRoutes.Failed(protocolForRoutes,preferred);
+   Assert(!ReferenceEquals(Amugram.Services.TgWsRoutes.For(protocolForRoutes).First(),preferred),"Failed preferred route not removed");
+   proxies.Proxies[0].IsEnabled=false;await service.SynchronizeAsync(proxies);
+   var closed=stream.ReadAsync(buffer,0,1,cancel.Token);try{Assert(await closed==0,"Bridge TCP not closed");}catch(System.IO.IOException){}
+  }
+  proxies.Proxies[0].IsEnabled=true;await service.SynchronizeAsync(proxies);
+  using(var pending=new System.Net.Sockets.TcpClient()){
+   await pending.ConnectAsync(System.Net.IPAddress.Loopback,proxies.Proxies[0].Proxy.Port);
+   await Task.Delay(50);service.Stop();service.Stop();
+  }
+  Console.WriteLine("PASS: actual embedded service TCP -> TLS/WebSocket -> Telegram resPQ -> TCP; preferred route/cache eviction, fragmented init/packet, disable and stalled-handshake stop (host; WinRT TLS/crypto/settings adapters).");
+ }
+}

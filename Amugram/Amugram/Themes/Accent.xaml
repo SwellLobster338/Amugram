@@ -386,7 +386,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:FileButton">
-                    <Grid Background="{ThemeResource MessageOverlayBackgroundBrush}" CornerRadius="{TemplateBinding Radius}">
+                    <Grid Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding Radius}">
                         <Grid.Resources>
                             <Style x:Key="SmallProgressBarRingStyle" TargetType="controls:ProgressBarRing">
                                 <Setter Property="Background" Value="{ThemeResource MessageOverlayBackgroundBrush}"/>

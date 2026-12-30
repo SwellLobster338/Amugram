@@ -1,4 +1,4 @@
-﻿using Amugram.Controls;
+using Amugram.Controls;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -153,6 +153,7 @@ namespace Amugram.Services
             new Lazy<ModernFeaturesStore>(() => new ModernFeaturesStore());
         public ModernFeaturesStore ModernFeatures => _modernFeatures.Value;
         private readonly Dictionary<long, Chat> _chats = new Dictionary<long, Chat>();
+        private readonly ConcurrentDictionary<long, long> _privateChatByUser = new ConcurrentDictionary<long, long>();
         private readonly ConcurrentDictionary<long, ConcurrentDictionary<MessageSender, ChatAction>> _chatActions = new ConcurrentDictionary<long, ConcurrentDictionary<MessageSender, ChatAction>>();
 
         private readonly Dictionary<int, SecretChat> _secretChats = new Dictionary<int, SecretChat>();
@@ -186,6 +187,19 @@ namespace Amugram.Services
         private readonly FlatFileContext<long> _chatsMap = new FlatFileContext<long>();
         private readonly FlatFileContext<long> _usersMap = new FlatFileContext<long>();
 
+        private static void ForgetReplacedPhotoFiles(FlatFileContext<long> map, long owner,
+            File oldSmall, File oldBig, File newSmall, File newBig)
+        {
+            void Forget(File file)
+            {
+                if (file == null || file.Id == newSmall?.Id || file.Id == newBig?.Id) return;
+                // Remove only this owner's entry. A newer mapping may already exist.
+                ((ICollection<KeyValuePair<int, long>>)map).Remove(new KeyValuePair<int, long>(file.Id, owner));
+            }
+            Forget(oldSmall);
+            Forget(oldBig);
+        }
+
         private StickerSet[] _animatedSet = new StickerSet[2] { null, null };
         private TaskCompletionSource<StickerSet>[] _animatedSetTask = new TaskCompletionSource<StickerSet>[2] { null, null };
 
@@ -214,6 +228,10 @@ namespace Amugram.Services
         private string _databaseDirectory;
         private string _filesDirectory;
         private int _tdlibParametersGeneration;
+        private readonly object _tdlibParametersSync = new object();
+        private bool _tdlibParametersClientReady;
+        private bool _tdlibParametersPending;
+        private bool _tdlibParametersStarted;
 
         // Temporary on-device runtime diagnostics for the TDLib 1.8.67 port.
         // Keep these as simple counters/strings so the old UWP UI can inspect them
@@ -301,16 +319,26 @@ namespace Amugram.Services
         private void InitializeCore(bool online)
         {
             StartupDiagnostics.Stage("TDLib.initialize.begin:" + _session);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             StartupDiagnostics.RuntimeState = () => GetRuntimeDiagnosticsLine1() + " " + GetRuntimeDiagnosticsLine2()
                 + " processingMs=" + (Interlocked.Read(ref _diagProcessingTicks) * 1000 / System.Diagnostics.Stopwatch.Frequency)
                 + " current=" + _diagProcessingType + ":" + (Interlocked.Read(ref _diagProcessingStarted) == 0 ? 0
                     : (System.Diagnostics.Stopwatch.GetTimestamp() - Interlocked.Read(ref _diagProcessingStarted)) * 1000 / System.Diagnostics.Stopwatch.Frequency)
+                + " " + StartupDiagnostics.GetChatRowRuntimeState()
+                + " " + StartupDiagnostics.GetTdlibUpdateRuntimeState()
                 + " inlineEmojiEntries=" + InlineEmojiPlayback.EntryCount
                 + " inlineEmojiPlaying=" + InlineEmojiPlayback.PlayingCount;
+#endif
             // TDLib's official UWP example starts the global receive loop before
             // creating a client. Old Amugram did this in the opposite order, which
             // can leave a newly-created client parked in WaitTdlibParameters.
             EnsureClientRunStarted();
+            lock (_tdlibParametersSync)
+            {
+                _tdlibParametersClientReady = false;
+                _tdlibParametersPending = false;
+                _tdlibParametersStarted = false;
+            }
             StartupDiagnostics.Stage("TDLib.client.create.begin:" + _session);
             _client = Client.Create(this);
             StartupDiagnostics.Stage("TDLib.client.create.done:" + _session);
@@ -335,9 +363,25 @@ namespace Amugram.Services
             _filesDirectory = _settings.FilesDirectory ?? _databaseDirectory;
             Interlocked.Increment(ref _tdlibParametersGeneration);
 
-            // Match the official UWP lifecycle: SetTdlibParameters is sent
-            // immediately after Client.Create while Client.Run is already active.
-            InitializeTdlibParameters();
+            // Follow TDLib's Android Java example: answer the explicit
+            // WaitTdlibParameters authorization state. The state can arrive while
+            // Client.Create is still returning, so release any pending state here.
+            bool initializeParameters;
+            lock (_tdlibParametersSync)
+            {
+                _tdlibParametersClientReady = true;
+                initializeParameters = _tdlibParametersPending && !_tdlibParametersStarted;
+                if (initializeParameters)
+                {
+                    _tdlibParametersPending = false;
+                    _tdlibParametersStarted = true;
+                }
+            }
+            if (initializeParameters)
+            {
+                StartupDiagnostics.Stage("TDLib.parameters.state-ready:" + _session);
+                InitializeTdlibParameters();
+            }
 
 #if MOCKUP
             ProfilePhoto ProfilePhoto(string name)
@@ -430,18 +474,6 @@ namespace Amugram.Services
             _chats[10] = new Chat(10, new ChatTypeSecret(1, 7), "Eileen Lockhard \uD83D\uDC99", ChatPhoto("a5.png"),    permissions, null,             new [] { new ChatPosition(new ChatListMain(), 0, false, null) },                    false, false, false, false, false, false, 0, 0, long.MaxValue, 0, new ChatNotificationSettings(false, 0, false, string.Empty, false, true, true, true, true, true), null, 0, 0, null, string.Empty);
 #endif
 
-            Task.Run(() =>
-            {
-
-                _client.Send(new SetOption("language_pack_database_path", new OptionValueString(System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "langpack"))));
-                _client.Send(new SetOption("localization_target", new OptionValueString("android")));
-                _client.Send(new SetOption("language_pack_id", new OptionValueString(SettingsService.Current.LanguagePackId)));
-                // A selected account is not necessarily a foreground account:
-                // cold push/timer activations must retain TDLib's offline default.
-                // App activation/visibility events own the online option.
-                _client.Send(new SetOption("notification_group_count_max", new OptionValueInteger(25)));
-                _client.Send(new GetApplicationConfig(), result => UpdateConfig(result));
-            });
         }
 
         private static void EnsureClientRunStarted()
@@ -527,21 +559,56 @@ namespace Amugram.Services
                 {
                     var message = $"{error.Code}: {error.Message}";
                     ApplicationData.Current.LocalSettings.Values[$"TDLibStartupError_{_session}"] = message;
+                    StartupDiagnostics.Stage("TDLib.parameters.response:" + _session + ":Error:" + error.Code);
                     System.Diagnostics.Debug.WriteLine($"TDLib SetTdlibParameters failed: {message}");
                 }
                 else
                 {
                     ApplicationData.Current.LocalSettings.Values.Remove($"TDLibStartupError_{_session}");
+                    StartupDiagnostics.Stage("TDLib.parameters.response:" + _session + ":" + (result?.GetType().Name ?? "null"));
+                    InitializeClientOptions();
                     RestoreEmbeddedProxy();
                 }
             });
         }
 
+        private void InitializeClientOptions()
+        {
+            // TDLib rejects regular functions until SetTdlibParameters succeeds.
+            // Keep startup options and the application-config query behind that
+            // acknowledgement, including for newly-created account sessions.
+            StartupDiagnostics.Stage("TDLib.client.options.begin:" + _session);
+            _client.Send(new SetOption("language_pack_database_path", new OptionValueString(System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "langpack"))));
+            _client.Send(new SetOption("localization_target", new OptionValueString("android")));
+            _client.Send(new SetOption("language_pack_id", new OptionValueString(SettingsService.Current.LanguagePackId)));
+            // A selected account is not necessarily a foreground account:
+            // cold push/timer activations must retain TDLib's offline default.
+            // App activation/visibility events own the online option.
+            _client.Send(new SetOption("notification_group_count_max", new OptionValueInteger(25)));
+            _client.Send(new GetApplicationConfig(), result => UpdateConfig(result));
+            StartupDiagnostics.Stage("TDLib.client.options.sent:" + _session);
+        }
+
         private async void InitializeReady()
         {
             StartupDiagnostics.Stage("TDLib.Ready:" + _session);
-            // Local cached chats must not wait for an independent GetMe reply.
-            _ = GetChatListAsync(new ChatListMain(), 0, 20);
+            // Only warm the visible account's main list during startup. Every
+            // account still initializes TDLib and receives updates, while an
+            // inactive account loads its chat list when its UI is selected.
+            // Starting LoadChats for all accounts here competes with the first
+            // page on ARM32 and duplicates work the inactive account does not
+            // need before the user switches to it.
+            var activeSessionId = SettingsService.Current.ActiveSession;
+            if (activeSessionId == _session)
+            {
+                // Local cached chats must not wait for an independent GetMe reply.
+                _ = GetChatListAsync(new ChatListMain(), 0, 20);
+            }
+            else
+            {
+                StartupDiagnostics.Stage("TDLib.Ready.chatList.prefetch.skippedInactive:" + _session
+                    + ":active=" + activeSessionId);
+            }
             // TDLib already feeds the canonical cache through normal updates. Replaying
             // GetCurrentState here duplicates hundreds of updates into the legacy UI
             // pipeline and makes startup progressively slower. Modern Amugram bootstraps
@@ -621,6 +688,29 @@ namespace Amugram.Services
             }
         }
 
+        private static string BuildStartupGreeting(string fullVersion)
+        {
+            var russian = SettingsService.Current.LanguagePackId?.StartsWith("ru", StringComparison.OrdinalIgnoreCase) == true;
+            return string.Join("\n", new[]
+            {
+                $"Amugam Version {fullVersion}",
+                "",
+                "'Cause I've been feeling up, down, put out",
+                new string(' ', 6) + "Lost count of every sin",
+                new string(' ', 12) + "Just tryna find a new way, true say",
+                new string(' ', 18) + "Real change, it's not too late",
+                "Fight away the darkness",
+                new string(' ', 6) + "New dawn, new day will break",
+                new string(' ', 12) + "I'm just holding onto happiness",
+                new string(' ', 18) + "From all the pain comes",
+                new string(' ', 24) + "Something beautiful",
+                "",
+                russian ? "Это тестовый публичный билд." : "This is a public test build.",
+                russian ? "По всем багам и предложениям обращайтесь к @SwellLobster338" : "For bugs and suggestions, contact @SwellLobster338",
+                "https://swlbst.ru"
+            });
+        }
+
         private async void UpdateVersion()
         {
             Windows.ApplicationModel.PackageVersion version = SettingsService.GetAppVersion();
@@ -638,8 +728,7 @@ namespace Amugram.Services
                 var response = await SendAsync(new CreatePrivateChat(777000, false));
                 if (response is Chat chat)
                 {
-                    var title = $"**Amugram Version {fullVersion}**";
-                    var message = title + Environment.NewLine + Environment.NewLine + SettingsService.CurrentChangelog;
+                    var message = BuildStartupGreeting(fullVersion);
 
                     var entities = Client.Execute(new GetTextEntities(message)) as TextEntities;
                     var formattedText = new FormattedText(message, entities?.Entities ?? new TextEntity[0]);
@@ -688,9 +777,10 @@ namespace Amugram.Services
 
             _avatarRequests.Clear();
             _chats.Clear();
+            _privateChatByUser.Clear();
             PlaceholderHelper.ClearAvatarCache();
             CustomEmojiInlineHelper.ClearCache();
-            _chatActions.Clear();
+            lock (_chatActions) _chatActions.Clear();
 
             _secretChats.Clear();
 
@@ -872,7 +962,7 @@ namespace Amugram.Services
 
 
 
-        private readonly ConcurrentBag<int> _canceledDownloads = new ConcurrentBag<int>();
+        private readonly ConcurrentDictionary<int, byte> _canceledDownloads = new ConcurrentDictionary<int, byte>();
 
         public async Task<StorageFile> GetFileAsync(File file)
         {
@@ -895,6 +985,7 @@ namespace Amugram.Services
         }
 
         private readonly ConcurrentDictionary<int, long> _avatarRequests = new ConcurrentDictionary<int, long>();
+        private int _avatarRequestInsertions;
         private int _avatarErrors;
         private readonly ConcurrentDictionary<int, File> _avatarFiles = new ConcurrentDictionary<int, File>();
 
@@ -939,6 +1030,15 @@ namespace Amugram.Services
                 if (now - previous < TimeSpan.FromSeconds(5).Ticks || !_avatarRequests.TryUpdate(fileId, now, previous)) return;
             }
             else if (!_avatarRequests.TryAdd(fileId, now)) return;
+            else if ((Interlocked.Increment(ref _avatarRequestInsertions) & 127) == 0)
+            {
+                // This table only throttles avatar refreshes. Expire old entries so
+                // scrolling through large chat lists cannot retain them for the session.
+                var cutoff = now - TimeSpan.FromMinutes(1).Ticks;
+                foreach (var entry in _avatarRequests)
+                    if (entry.Value < cutoff)
+                        ((ICollection<KeyValuePair<int, long>>)_avatarRequests).Remove(entry);
+            }
             _client.Send(new DownloadFile(fileId, priority, offset, limit, synchronous), result =>
             {
                 if (result is File file) OnResult(new UpdateFile(file));
@@ -949,13 +1049,13 @@ namespace Amugram.Services
 
         public void CancelDownloadFile(int fileId, bool onlyIfPending = false)
         {
-            _canceledDownloads.Add(fileId);
+            _canceledDownloads.TryAdd(fileId, 0);
             _client.Send(new CancelDownloadFile(fileId, onlyIfPending));
         }
 
         public bool IsDownloadFileCanceled(int fileId)
         {
-            return _canceledDownloads.Contains(fileId);
+            return _canceledDownloads.ContainsKey(fileId);
         }
 
 
@@ -1274,8 +1374,18 @@ namespace Amugram.Services
 
         public bool TryGetChatFromUser(long userId, out Chat chat)
         {
+            if (_privateChatByUser.TryGetValue(userId, out var chatId))
+            {
+                chat = GetChat(chatId);
+                if (chat?.Type is ChatTypePrivate peer && peer.UserId == userId) return true;
+            }
+#if MOCKUP
             chat = _chats.Values.FirstOrDefault(x => x.Type is ChatTypePrivate privata && privata.UserId == userId);
             return chat != null;
+#else
+            chat = null;
+            return false;
+#endif
         }
 
         public bool TryGetChatFromSecret(int secretId, out Chat chat)
@@ -1818,9 +1928,33 @@ namespace Amugram.Services
             }
             finally
             {
-                Interlocked.Add(ref _diagProcessingTicks, System.Diagnostics.Stopwatch.GetTimestamp() - began);
+                var elapsedTicks = System.Diagnostics.Stopwatch.GetTimestamp() - began;
+                Interlocked.Add(ref _diagProcessingTicks, elapsedTicks);
+                if (StartupDiagnostics.IsMetricsWindowActive)
+                {
+                    StartupDiagnostics.RecordTdlibUpdateProcessing(GetRuntimeUpdateCategory(update), elapsedTicks);
+                }
                 Interlocked.Exchange(ref _diagProcessingStarted, 0);
             }
+        }
+
+        private static int GetRuntimeUpdateCategory(BaseObject update)
+        {
+            if (update is UpdateChatPosition || update is UpdateChatLastMessage || update is UpdateChatTitle
+                || update is UpdateChatPhoto || update is UpdateChatIsMarkedAsUnread || update is UpdateChatNotificationSettings
+                || update is UpdateChatUnreadMentionCount || update is UpdateUnreadChatCount)
+                return 1;
+
+            if (update is UpdateNewMessage || update is UpdateMessageContent || update is UpdateMessageEdited)
+                return 2;
+
+            if (update is UpdateFile)
+                return 3;
+
+            if (update is UpdateChatAction || update is UpdateUserStatus || update is UpdateChatActionBar)
+                return 4;
+
+            return 0;
         }
 
         private void ProcessResult(BaseObject update)
@@ -1846,8 +1980,26 @@ namespace Amugram.Services
                 switch (updateAuthorizationState.AuthorizationState)
                 {
                     case AuthorizationStateWaitTdlibParameters waitTdlibParameters:
-                        // SetTdlibParameters is already queued immediately after Client.Create,
-                        // matching TDLib's official UWP example. Do not enqueue a duplicate here.
+                        // TDLib clients initialize from this authorization state. Save
+                        // an early event until Client.Create and storage paths are ready.
+                        bool initializeParameters = false;
+                        lock (_tdlibParametersSync)
+                        {
+                            if (!_tdlibParametersClientReady)
+                            {
+                                _tdlibParametersPending = true;
+                            }
+                            else if (!_tdlibParametersStarted)
+                            {
+                                _tdlibParametersStarted = true;
+                                initializeParameters = true;
+                            }
+                        }
+                        if (initializeParameters)
+                        {
+                            StartupDiagnostics.Stage("TDLib.parameters.state-ready:" + _session);
+                            InitializeTdlibParameters();
+                        }
                         break;
                     case AuthorizationStateLoggingOut loggingOut:
                         _settings.Clear();
@@ -1971,6 +2123,8 @@ namespace Amugram.Services
             {
                 if (_chats.TryGetValue(updateChatPhoto.ChatId, out Chat value))
                 {
+                    ForgetReplacedPhotoFiles(_chatsMap, value.Id, value.Photo?.Small, value.Photo?.Big,
+                        updateChatPhoto.Photo?.Small, updateChatPhoto.Photo?.Big);
                     value.Photo = updateChatPhoto.Photo;
                 }
 
@@ -2163,7 +2317,14 @@ namespace Amugram.Services
             else if (update is UpdateNewChat updateNewChat)
             {
                 Interlocked.Increment(ref _diagNewChatCount);
+                if (_chats.TryGetValue(updateNewChat.Chat.Id, out var oldChat) &&
+                    oldChat.Type is ChatTypePrivate oldPeer &&
+                    (!(updateNewChat.Chat.Type is ChatTypePrivate newPeer) || newPeer.UserId != oldPeer.UserId))
+                    ((ICollection<KeyValuePair<long, long>>)_privateChatByUser).Remove(
+                        new KeyValuePair<long, long>(oldPeer.UserId, oldChat.Id));
                 _chats[updateNewChat.Chat.Id] = updateNewChat.Chat;
+                if (updateNewChat.Chat.Type is ChatTypePrivate privatePeer)
+                    _privateChatByUser[privatePeer.UserId] = updateNewChat.Chat.Id;
                 Interlocked.Exchange(ref _diagCachedChatCount, _chats.Count);
 
                 Monitor.Enter(updateNewChat.Chat);
@@ -2272,6 +2433,10 @@ namespace Amugram.Services
             }
             else if (update is UpdateUser updateUser)
             {
+                if (_users.TryGetValue(updateUser.User.Id, out var previousUser))
+                    ForgetReplacedPhotoFiles(_usersMap, updateUser.User.Id,
+                        previousUser.ProfilePhoto?.Small, previousUser.ProfilePhoto?.Big,
+                        updateUser.User.ProfilePhoto?.Small, updateUser.User.ProfilePhoto?.Big);
                 _users[updateUser.User.Id] = updateUser.User;
 
                 if (updateUser.User.ProfilePhoto != null)
@@ -2289,14 +2454,23 @@ namespace Amugram.Services
             }
             else if (update is UpdateChatAction updateUserChatAction)
             {
-                var actions = _chatActions.GetOrAdd(updateUserChatAction.ChatId, x => new ConcurrentDictionary<MessageSender, ChatAction>(new MessageSenderEqualityComparer()));
-                if (updateUserChatAction.Action is ChatActionCancel)
+                // Serialize removal with insertion so an action cannot be added
+                // to a dictionary just after it has been removed from the index.
+                lock (_chatActions)
                 {
-                    actions.TryRemove(updateUserChatAction.SenderId, out _);
-                }
-                else
-                {
-                    actions[updateUserChatAction.SenderId] = updateUserChatAction.Action;
+                    if (updateUserChatAction.Action is ChatActionCancel)
+                    {
+                        if (_chatActions.TryGetValue(updateUserChatAction.ChatId, out var actions))
+                        {
+                            actions.TryRemove(updateUserChatAction.SenderId, out _);
+                            if (actions.IsEmpty) _chatActions.TryRemove(updateUserChatAction.ChatId, out _);
+                        }
+                    }
+                    else
+                    {
+                        var actions = _chatActions.GetOrAdd(updateUserChatAction.ChatId, x => new ConcurrentDictionary<MessageSender, ChatAction>(new MessageSenderEqualityComparer()));
+                        actions[updateUserChatAction.SenderId] = updateUserChatAction.Action;
+                    }
                 }
             }
             else if (update is UpdateUserFullInfo updateUserFullInfo)

@@ -25,6 +25,6 @@
     </local:HostedPage.Header>
     
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-        <WebView x:Name="View" NavigationStarting="View_NavigationStarting"/>
+        <Grid x:Name="GameContent"/>
     </Grid>
 </local:HostedPage>

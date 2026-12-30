@@ -45,6 +45,8 @@ namespace Amugram.ViewModels
             set => Set(ref _topChats, value);
         }
 
+        public Func<Chat, bool> ChatPredicate { get; set; }
+
         public override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, IDictionary<string, object> state)
         {
             //if (mode == NavigationMode.New)
@@ -77,6 +79,8 @@ namespace Amugram.ViewModels
 
                 foreach (var chat in list)
                 {
+                    if (!IsAllowedInlineSwitchChat(chat)) continue;
+                    if (ChatPredicate != null && !ChatPredicate(chat)) continue;
                     if (_searchType == SearchChatsType.BasicAndSupergroups)
                     {
                         if (chat.Type is ChatTypeBasicGroup basic)
@@ -116,6 +120,13 @@ namespace Amugram.ViewModels
                     else if (_searchType == SearchChatsType.Private)
                     {
                         if (chat.Type is ChatTypePrivate)
+                        {
+                            Items.Add(chat);
+                        }
+                    }
+                    else if (_searchType == SearchChatsType.GroupParticipants)
+                    {
+                        if (IsGroupParticipantChat(chat))
                         {
                             Items.Add(chat);
                         }
@@ -177,6 +188,19 @@ namespace Amugram.ViewModels
                     RaisePropertyChanged(nameof(PreSelectedItems));
                 }
             }
+        }
+
+        private bool IsGroupParticipantChat(Chat chat)
+        {
+            if (!(chat?.Type is ChatTypePrivate privateChat) ||
+                privateChat.UserId == CacheService.Options.MyId ||
+                privateChat.UserId == 777000)
+            {
+                return false;
+            }
+
+            var user = ProtoService.GetUser(privateChat.UserId);
+            return user?.Type is UserTypeRegular && !user.IsSupport;
         }
 
         private MvxObservableCollection<Chat> _selectedItems = new MvxObservableCollection<Chat>();
@@ -326,6 +350,39 @@ namespace Amugram.ViewModels
             set => _switchInlineBot = value;
         }
 
+        private string _switchInlineQuery;
+        public string SwitchInlineQuery
+        {
+            get => _switchInlineQuery;
+            set => _switchInlineQuery = value;
+        }
+
+        private IList<string> _switchInlineChatTypes;
+        public IList<string> SwitchInlineChatTypes
+        {
+            get => _switchInlineChatTypes;
+            set => _switchInlineChatTypes = value;
+        }
+
+        public Func<bool> SwitchInlineNavigationGuard { get; set; }
+
+        private bool IsAllowedInlineSwitchChat(Chat chat)
+        {
+            if (_switchInlineBot == null || _switchInlineChatTypes == null || _switchInlineChatTypes.Count == 0) return true;
+            if (chat?.Type is ChatTypePrivate peer)
+            {
+                if (peer.UserId == CacheService.Options.MyId) return false;
+                var user = CacheService.GetUser(peer.UserId);
+                if (user?.Type is UserTypeBot) return _switchInlineChatTypes.Contains("bots");
+                if (user?.Type is UserTypeRegular) return _switchInlineChatTypes.Contains("users");
+                return false;
+            }
+            if (chat?.Type is ChatTypeBasicGroup) return _switchInlineChatTypes.Contains("groups");
+            if (chat?.Type is ChatTypeSupergroup supergroup)
+                return _switchInlineChatTypes.Contains(supergroup.IsChannel ? "channels" : "groups");
+            return false;
+        }
+
         private DataPackageView _package;
         public DataPackageView Package
         {
@@ -345,6 +402,9 @@ namespace Amugram.ViewModels
             Package = null;
             SwitchInline = null;
             SwitchInlineBot = null;
+            SwitchInlineQuery = null;
+            SwitchInlineChatTypes = null;
+            SwitchInlineNavigationGuard = null;
             SendMessage = null;
             SendMessageUrl = false;
             Comment = null;
@@ -473,16 +533,17 @@ namespace Amugram.ViewModels
                     }
                 }
             }
-            else if (_switchInline != null && _switchInlineBot != null)
+            else if ((_switchInline != null || _switchInlineQuery != null) && _switchInlineBot != null)
             {
                 var chat = chats.FirstOrDefault();
-                if (chat == null)
+                if (chat == null || !IsAllowedInlineSwitchChat(chat) ||
+                    (SwitchInlineNavigationGuard != null && !SwitchInlineNavigationGuard()))
                 {
                     return;
                 }
 
                 var state = new Dictionary<string, object>();
-                state["switch_query"] = _switchInline.Query;
+                state["switch_query"] = _switchInlineQuery ?? _switchInline.Query;
                 state["switch_bot"] = _switchInlineBot.Id;
 
                 //NavigationService.GoBack();

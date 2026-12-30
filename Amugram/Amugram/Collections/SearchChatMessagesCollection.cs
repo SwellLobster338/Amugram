@@ -45,13 +45,16 @@ namespace Amugram.Collections
         {
             return AsyncInfo.Run(async token =>
             {
-                if (_disposed || !_hasMoreItems)
+                var limit = (int)Math.Min(count, 100u);
+                if (_disposed || !_hasMoreItems || limit == 0)
                 {
                     return new LoadMoreItemsResult { Count = 0 };
                 }
 
                 var fromMessageId = _fromMessageId;
-                var offset = -49;
+                // TDLib requires limit > -offset. Keep an anchored first page
+                // centered even when the caller requests a smaller page.
+                var offset = fromMessageId == 0 ? 0 : -((limit - 1) / 2);
 
                 if (_nextFromMessageId != 0)
                 {
@@ -68,7 +71,7 @@ namespace Amugram.Collections
                     }
                 }
 
-                var response = await _protoService.SendAsync(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(_chatId, _query, _sender, fromMessageId, offset, (int)count, _filter, _threadId, _isForumTopic));
+                var response = await _protoService.SendAsync(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(_chatId, _query, _sender, fromMessageId, offset, limit, _filter, _threadId, _isForumTopic));
                 token.ThrowIfCancellationRequested();
                 if (_disposed)
                 {

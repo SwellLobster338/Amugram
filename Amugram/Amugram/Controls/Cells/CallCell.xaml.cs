@@ -21,13 +21,14 @@ namespace Amugram.Controls.Cells
         {
             _call = call;
 
-            DisplayLabel.Text = ConvertCount(call);
+            var displayName = ConvertCount(call);
+            EmojiFontFallback.ApplySelectedEmoji(DisplayLabel, displayName);
             DateLabel.Text = BindConvert.Current.DateExtended(call.Message.Date);
             TypeLabel.Text = call.DisplayType;
 
             AutomationProperties.SetName(CallRowRoot, string.Join(", ", new[]
             {
-                DisplayLabel.Text,
+                displayName,
                 TypeLabel.Text,
                 DateLabel.Text
             }));

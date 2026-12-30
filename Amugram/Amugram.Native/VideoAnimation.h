@@ -58,8 +58,10 @@ namespace Unigram
         public:
             virtual ~VideoAnimation() {
                 if (video_dec_ctx) {
-                    avcodec_close(video_dec_ctx);
-                    video_dec_ctx = nullptr;
+                    // This context was allocated with avcodec_alloc_context3.
+                    // Closing the codec alone leaves the context allocation
+                    // behind on every recycled video sticker.
+                    avcodec_free_context(&video_dec_ctx);
                 }
                 if (fmt_ctx) {
                     avformat_close_input(&fmt_ctx);
@@ -79,6 +81,11 @@ namespace Unigram
                     }
                     avio_context_free(&ioContext);
                     ioContext = nullptr;
+                    ioBuffer = nullptr; // The context's current buffer was freed above.
+                }
+                else if (ioBuffer != nullptr) {
+                    // avio_alloc_context can fail after the buffer allocation.
+                    av_freep(&ioBuffer);
                 }
                 if (sws_ctx != nullptr) {
                     sws_freeContext(sws_ctx);
@@ -169,6 +176,11 @@ namespace Unigram
             size_t renderPixelsCapacity = 0;
 
             struct SwsContext* sws_ctx = nullptr;
+            int swsSourceWidth = 0;
+            int swsSourceHeight = 0;
+            int swsSourceFormat = -1;
+            int swsOutputWidth = 0;
+            int swsOutputHeight = 0;
 
             AVIOContext* ioContext = nullptr;
             unsigned char* ioBuffer = nullptr;

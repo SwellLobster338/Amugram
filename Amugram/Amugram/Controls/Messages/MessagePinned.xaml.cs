@@ -11,6 +11,7 @@ using Windows.UI;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Media;
 
@@ -309,31 +310,37 @@ namespace Amugram.Controls.Messages
 
         protected override void SetTitle(string value)
         {
-            TitleLabel.Text = value;
+            EmojiFontFallback.ApplySelectedEmoji(TitleLabel, value);
+        }
+
+        private static void SetInlineText(Span target, string value)
+        {
+            target.Inlines.Clear();
+            EmojiFontFallback.AppendSelectedEmojiInlines(target.Inlines, value);
         }
 
         protected override void SetService(string value)
         {
             var referenceShow = _textVisual == _textVisual1 ? ServiceLabel2 : ServiceLabel1;
-            referenceShow.Text = value;
+            SetInlineText(referenceShow, value);
         }
 
         protected override void SetMessage(string value)
         {
             var referenceShow = _textVisual == _textVisual1 ? MessageLabel2 : MessageLabel1;
-            referenceShow.Text = value;
+            SetInlineText(referenceShow, value);
         }
 
         protected override void AppendService(string value)
         {
             var referenceShow = _textVisual == _textVisual1 ? ServiceLabel2 : ServiceLabel1;
-            referenceShow.Text += value;
+            EmojiFontFallback.AppendSelectedEmojiInlines(referenceShow.Inlines, value);
         }
 
         protected override void AppendMessage(string value)
         {
             var referenceShow = _textVisual == _textVisual1 ? MessageLabel2 : MessageLabel1;
-            referenceShow.Text += value;
+            EmojiFontFallback.AppendSelectedEmojiInlines(referenceShow.Inlines, value);
         }
 
         #endregion

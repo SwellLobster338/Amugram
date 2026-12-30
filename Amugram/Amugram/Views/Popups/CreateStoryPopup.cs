@@ -66,7 +66,7 @@ namespace Amugram.Views.Popups
         private TimeSpan _videoDuration;
         private int _mediaSelectionVersion;
         private double _preparedCoverFrameTimestamp;
-        public CreateStoryPopup(IProtoService service) : base(service, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText123"))
+        public CreateStoryPopup(IProtoService service, string initialCaption = "", string initialLink = "") : base(service, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText123"))
         {
             var section = Panel.Children.Count;
             var fileLabel = new TextBlock { Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText124"), TextWrapping = Windows.UI.Xaml.TextWrapping.Wrap };
@@ -89,11 +89,11 @@ namespace Amugram.Views.Popups
             Action(Symbol.Clear, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText138"), () => { _music = null; musicLabel.Text = ""; return Task.CompletedTask; });
             var mute = new CheckBox { Content = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText141") }; Panel.Children.Add(mute);
             Section(section, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText142")); section = Panel.Children.Count;
-            var caption = Field(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText143"), "", true);
+            var caption = Field(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText143"), initialCaption ?? "", true);
             var privacy = new ComboBox { Items = { Amugram.Services.LocaleService.Current.GetString("Additional.BackportText144"), Amugram.Services.LocaleService.Current.GetString("Additional.BackportText145"), Amugram.Services.LocaleService.Current.GetString("Additional.BackportText146") }, SelectedIndex = 0, Style = Application.Current.Resources["PlainComboBoxStyle"] as Style };
             Panel.Children.Add(new TextBlock { Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText147") }); Panel.Children.Add(privacy);
             var profile = new CheckBox { Content = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText148") }; Panel.Children.Add(profile);
-            var link = Field(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText149"));
+            var link = Field(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText149"), initialLink ?? "");
             var reaction = new CheckBox { Content = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText150") }; Panel.Children.Add(reaction);
             Section(section, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText151"), Amugram.Services.LocaleService.Current.GetString("Additional.BackportText152"));
             var publish = Action(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText153"), async () =>
@@ -137,6 +137,19 @@ namespace Amugram.Views.Popups
             }, Symbol.Send);
             Primary(publish, Symbol.Send);
             ConfigureEditor(publish, caption, fileLabel);
+        }
+
+        internal async Task<bool> PrepareDraftAsync(StorageFile file)
+        {
+            if (file == null || _file != null || IsClosed) return false;
+            await SetMediaAsync(file);
+            return _file != null;
+        }
+
+        internal Task DiscardDraftAsync()
+        {
+            CloseEditor();
+            return CleanupTemporaryMediaAsync();
         }
 
         public new async Task ShowQueuedAsync(Amugram.Navigation.Services.INavigationService navigation = null)
@@ -831,6 +844,11 @@ namespace Amugram.Views.Popups
                     }
                     await target.SaveAsync(stream, CanvasBitmapFileFormat.Jpeg);
                 }
+                // Photo+music continues into a potentially long video transcode.
+                // Drop the full-frame render buffer and bitmap before that await
+                // chain so the async state machine does not retain them needlessly.
+                pixels = null;
+                bitmap = null;
             }
             if (IsClosed) return file;
             if (!IsVideo && _music == null) return file;

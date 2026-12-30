@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Telegram.Td.Api;
 using Amugram.Common;
 using Amugram.Controls;
@@ -16,9 +16,14 @@ namespace Amugram.Views.Settings
     {
         public SettingsBlockedChatsViewModel ViewModel => DataContext as SettingsBlockedChatsViewModel;
 
+        private bool _openingProfile;
+        private bool _pageActive;
+
         public SettingsBlockedChatsPage()
         {
             InitializeComponent();
+            Loaded += (sender, args) => _pageActive = true;
+            Unloaded += (sender, args) => _pageActive = false;
             DataContext = TLContainer.Current.Resolve<SettingsBlockedChatsViewModel, IFileDelegate>(this);
         }
 
@@ -28,10 +33,23 @@ namespace Amugram.Views.Settings
             {
                 if (ViewModel.CacheService.TryGetUser(messageSender, out User user))
                 {
-                    var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
-                    if (response is Chat chat)
+                    if (_openingProfile) return;
+                    _openingProfile = true;
+                    try
                     {
-                        ViewModel.NavigationService.Navigate(typeof(ProfilePage), chat.Id);
+                        var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
+                        if (_pageActive && response is Chat chat)
+                        {
+                            ViewModel.NavigationService.Navigate(typeof(ProfilePage), chat.Id);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(ex);
+                    }
+                    finally
+                    {
+                        _openingProfile = false;
                     }
                 }
                 else if (ViewModel.CacheService.TryGetChat(messageSender, out Chat chat))

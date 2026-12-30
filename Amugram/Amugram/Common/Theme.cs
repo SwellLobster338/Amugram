@@ -41,20 +41,30 @@ namespace Amugram.Common
                 this.Add("MessageFontSize", GetValueOrDefault("MessageFontSize", ApiInfo.IsUniversalApiContract7Present ? 14d : 15d));
 
                 var emojiSet = SettingsService.Current.Appearance.EmojiSet;
-                switch (emojiSet.Id)
-                {
-                    case "microsoft":
-                        this.Add("EmojiThemeFontFamily", new FontFamily($"XamlAutoFontFamily"));
-                        break;
-                    case "apple":
-                        this.Add("EmojiThemeFontFamily", new FontFamily($"ms-appx:///Assets/Emoji/{emojiSet.Id}.ttf#Segoe UI Emoji"));
-                        break;
-                    default:
-                        this.Add("EmojiThemeFontFamily", new FontFamily($"ms-appdata:///local/emoji/{emojiSet.Id}.{emojiSet.Version}.ttf#Segoe UI Emoji"));
-                        break;
-                }
+                // Legacy templates use EmojiThemeFontFamily for ordinary UI text as
+                // well as emoji. Keep its original XAML text metrics independent of
+                // the selected emoji pack. Apply the selected face only to glyphs.
+                this.Add("EmojiThemeFontFamily", new FontFamily("XamlAutoFontFamily"));
+                this.Add("SelectedEmojiFontFamily", CreateEmojiFontFamily(emojiSet.Id, emojiSet.Version));
             }
             catch { }
+        }
+
+        public static FontFamily CreateEmojiFontFamily(string id, int version)
+        {
+            switch (id)
+            {
+                case "microsoft":
+                    return new FontFamily("XamlAutoFontFamily");
+                case "apple":
+                    return new FontFamily("ms-appx:///Assets/Emoji/apple.ttf#Segoe UI Emoji, Segoe UI");
+                case "noto":
+                    return new FontFamily("ms-appx:///Assets/Emoji/noto.ttf#Amugram Noto Emoji, Segoe UI");
+                case "fluent":
+                    return new FontFamily("ms-appx:///Assets/Emoji/fluent.ttf#Amugram Fluent Emoji, Segoe UI");
+                default:
+                    return new FontFamily($"ms-appdata:///local/emoji/{id}.{version}.ttf#Segoe UI Emoji, Segoe UI");
+            }
         }
 
         public void Initialize()
@@ -217,13 +227,26 @@ namespace Amugram.Common
         private void ApplyResolvedPalette(bool dark, IDictionary<string, Color> overrides,
             Dictionary<string, ThemePalette.Value> palette, System.Diagnostics.Stopwatch startupTimer)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var measurePhases = StartupDiagnostics.IsMetricsWindowActive;
+#endif
             if (overrides != null)
             {
                 if (overrides.ContainsKey("PageBackgroundDarkBrush")) palette["AppBackgroundBrush"] = palette["PageBackgroundDarkBrush"];
                 if (overrides.ContainsKey("ApplicationPageBackgroundThemeBrush")) palette["AppContentBackgroundBrush"] = palette["ApplicationPageBackgroundThemeBrush"];
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var dictionaryStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+            var loadDictionary = MergedDictionaries.Count == 0;
+#endif
             if (MergedDictionaries.Count == 0)
                 MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///Themes/ThemeGreen.xaml") });
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var ownedStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+            var dictionaryTicks = measurePhases ? ownedStarted - dictionaryStarted : 0L;
+            long externalTicks = 0;
+            var externalKeys = 0;
+#endif
             foreach (var item in palette)
             {
                 object resource;
@@ -255,18 +278,52 @@ namespace Amugram.Common
                 // brushes by alias: the last key would change every other user.
                 // Only these explicitly declared application brushes are owned.
                 if (IsApplicationBrush(item.Key))
+                {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    var externalStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
                     foreach (var dictionary in Application.Current.Resources.ThemeDictionaries.Values.OfType<ResourceDictionary>())
                         UpdateExistingResource(dictionary, item.Key, resource);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    if (measurePhases)
+                    {
+                        externalTicks += System.Diagnostics.Stopwatch.GetTimestamp() - externalStarted;
+                        externalKeys++;
+                    }
+#endif
+                }
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var ownedDone = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
             StartupDiagnostics.Trace("theme.palette.resources ms=" + startupTimer.ElapsedMilliseconds + " resources=" + palette.Count);
             AppliedMode = dark ? ElementTheme.Dark : ElementTheme.Light;
             StartupDiagnostics.Trace("theme.palette.applied mode=" + (dark ? "Dark" : "Light") + " resources=" + palette.Count);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var outgoingStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
             for (int i = _outgoing.Count - 1; i >= 0; i--)
             {
                 if (_outgoing[i].TryGetTarget(out var dictionary)) UpdateOutgoingResources(dictionary);
                 else _outgoing.RemoveAt(i);
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            if (measurePhases)
+            {
+                var outgoingTicks = System.Diagnostics.Stopwatch.GetTimestamp() - outgoingStarted;
+                StartupDiagnostics.Trace("theme.palette.apply.phases dictionaryMs=" + PalettePhaseMilliseconds(dictionaryTicks)
+                    + " dictionaryLoaded=" + loadDictionary
+                    + " ownedMs=" + PalettePhaseMilliseconds(ownedDone - ownedStarted - externalTicks)
+                    + " externalMs=" + PalettePhaseMilliseconds(externalTicks) + " externalKeys=" + externalKeys
+                    + " outgoingMs=" + PalettePhaseMilliseconds(outgoingTicks) + " resources=" + palette.Count);
+            }
+#endif
         }
+
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        private static long PalettePhaseMilliseconds(long ticks) =>
+            (long)(ticks * (1000.0 / System.Diagnostics.Stopwatch.Frequency));
+#endif
 
         private static bool IsApplicationBrush(string key) => key == "AppBackgroundBrush"
             || key == "AppContentBackgroundBrush" || key == "ContentSpacerBrush"

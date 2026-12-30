@@ -61,6 +61,8 @@
 
             <TextBox
                 x:Name="SearchField"
+                Style="{StaticResource QueryTextBoxStyle}"
+                Foreground="{ThemeResource PageHeaderForegroundBrush}"
                 PlaceholderText="{x:Bind ViewModel.Title, Mode=OneWay}"
                 Background="{ThemeResource PageBackgroundDarkBrush}"
                 BorderBrush="{ThemeResource PageBackgroundDarkBrush}"

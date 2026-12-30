@@ -145,7 +145,7 @@
             </ListView.ItemTemplate>
 
             <ListView.Footer>
-                <StackPanel Margin="0,12,0,24" MaxWidth="640" HorizontalAlignment="Center">
+                <StackPanel Margin="0,12,0,24" MaxWidth="640" HorizontalAlignment="Stretch">
                     <TextBlock Text="{CustomResource Desktop.SessionsListInfo}"
                                Style="{StaticResource AmugramMobileSecondaryTextStyle}"
                                TextTrimming="None"

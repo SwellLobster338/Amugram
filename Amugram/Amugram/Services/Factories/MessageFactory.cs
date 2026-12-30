@@ -54,7 +54,7 @@ namespace Amugram.Services.Factories
         public async Task<InputMessageFactory> CreatePhotoAsync(StorageFile file, bool asFile, int ttl = 0, BitmapEditState editState = null)
         {
             // Original files do not require a supported image decoder or scaling.
-            if (asFile) return await CreateDocumentAsync(file, true);
+            if (asFile) return await CreatePhotoDocumentAsync(file, editState);
             try
             {
                 using (var stream = await file.OpenReadAsync())
@@ -71,21 +71,13 @@ namespace Amugram.Services.Factories
                 asFile = true;
             }
 
-            if (asFile) return await CreateDocumentAsync(file, true);
+            if (asFile) return await CreatePhotoDocumentAsync(file, editState);
             var size = await ImageHelper.GetScaleAsync(file, editState: editState);
 
-            var generated = await file.ToGeneratedAsync(asFile ? ConversionType.Copy : ConversionType.Compress, editState != null ? JsonConvert.SerializeObject(editState) : null);
+            var generated = await file.ToGeneratedAsync(ConversionType.Compress, editState != null ? JsonConvert.SerializeObject(editState) : null);
             var thumbnail = default(InputThumbnail);
 
-            if (asFile)
-            {
-                return new InputMessageFactory
-                {
-                    InputFile = generated,
-                    Type = new FileTypeDocument(),
-                    Delegate = (inputFile, caption) => new InputMessageDocument(new InputDocument(inputFile, thumbnail, false), caption)
-                };
-            }
+
 
             return new InputMessageFactory
             {
@@ -95,8 +87,23 @@ namespace Amugram.Services.Factories
             };
         }
 
+        private async Task<InputMessageFactory> CreatePhotoDocumentAsync(StorageFile file, BitmapEditState editState)
+        {
+            if (editState == null) return await CreateDocumentAsync(file, true);
+
+            // Apply the image edits before uploading as a document.
+            var edited = await file.ToGeneratedAsync(ConversionType.Compress, JsonConvert.SerializeObject(editState));
+            return new InputMessageFactory
+            {
+                InputFile = edited,
+                Type = new FileTypeDocument(),
+                Delegate = (inputFile, caption) => new InputMessageDocument(new InputDocument(inputFile, null, true), caption)
+            };
+        }
         public async Task<InputMessageFactory> CreateVideoAsync(StorageFile file, bool animated, bool asFile, int ttl = 0, MediaEncodingProfile profile = null, VideoTransformEffectDefinition transform = null)
         {
+            if (asFile && ttl == 0 && !animated && profile == null && transform == null)
+                return await CreateDocumentAsync(file, true);
             //var basicProps = await file.GetBasicPropertiesAsync();
             var videoProps = await file.Properties.GetVideoPropertiesAsync();
 
@@ -123,17 +130,23 @@ namespace Amugram.Services.Factories
                 conversion.Height = videoHeight;
                 conversion.Bitrate = profile.Video.Bitrate;
 
-                if (transform != null)
-                {
-                    //conversion.Transcode = true;
-                    conversion.Transform = true;
-                    conversion.Rotation = transform.Rotation;
-                    conversion.OutputSize = transform.OutputSize;
-                    conversion.Mirror = transform.Mirror;
-                    conversion.CropRectangle = transform.CropRectangle;
-                }
+
             }
 
+            if (transform != null)
+            {
+                conversion.Transcode = true;
+                conversion.Transform = true;
+                conversion.Rotation = transform.Rotation;
+                conversion.OutputSize = transform.OutputSize;
+                conversion.Mirror = transform.Mirror;
+                conversion.CropRectangle = transform.CropRectangle;
+            }
+            if (animated)
+            {
+                conversion.Transcode = true;
+                conversion.Mute = true;
+            }
             var generated = await file.ToGeneratedAsync(ConversionType.Transcode, JsonConvert.SerializeObject(conversion));
             var thumbnail = await file.ToThumbnailAsync(conversion, ConversionType.TranscodeThumbnail, JsonConvert.SerializeObject(conversion));
 

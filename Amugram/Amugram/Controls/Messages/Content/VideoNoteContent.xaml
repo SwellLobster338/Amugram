@@ -7,15 +7,20 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    xmlns:contract7NotPresent="http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract, 7)"
     d:DesignHeight="200"
     d:DesignWidth="200"
-    MinWidth="{ThemeResource TelegramMediaMinWidth}"
-    MinHeight="{ThemeResource TelegramMediaMinHeight}"
-    MaxWidth="{ThemeResource TelegramMediaMaxWidth}"
-    MaxHeight="{ThemeResource TelegramMediaMaxHeight}">
-
-    <Grid Name="OldSDK" Background="{ThemeResource MessageBackgroundBrush}">
+    HorizontalAlignment="Center">
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <controls:AspectView x:Name="VideoSurface"
+        HorizontalAlignment="Center"
+        MinWidth="{ThemeResource TelegramMediaMinWidth}"
+        MinHeight="{ThemeResource TelegramMediaMinHeight}"
+        MaxWidth="{ThemeResource TelegramMediaMaxWidth}"
+        MaxHeight="{ThemeResource TelegramMediaMaxHeight}">
+    <Grid Name="OldSDK" Background="{x:Null}">
         <Ellipse x:Name="Holder" MaxWidth="200">
             <Ellipse.Fill>
                 <ImageBrush x:Name="Texture" Stretch="UniformToFill"/>
@@ -24,20 +29,7 @@
 
         <controls:FileButton x:Name="Button" Click="Button_Click" Style="{StaticResource ImmersiveFileButtonStyle}"/>
 
-        <!-- Used to host the MediaPlayer -->
-        <!-- TODO: future, remove this and use CompositionGeometricClip
-         when most more desktop users will be on RS5 -->
         <Grid x:Name="Presenter" CornerRadius="100" MaxWidth="200" />
-        <contract7NotPresent:Canvas MaxWidth="200">
-            <Path Fill="{ThemeResource MessageBackgroundBrush}">
-                <Path.Data>
-                    <GeometryGroup FillRule="EvenOdd">
-                        <RectangleGeometry Rect="0,0,200,200" />
-                        <EllipseGeometry Center="100,100" RadiusX="100" RadiusY="100" />
-                    </GeometryGroup>
-                </Path.Data>
-            </Path>
-        </contract7NotPresent:Canvas>
         <controls:RadialProgressBar x:Name="Progress" Minimum="0" Thickness="3" Outline="Transparent" Foreground="WhiteSmoke" Tapped="Progress_Tapped" MaxWidth="200"/>
     </Grid>
     
@@ -48,4 +40,9 @@
     <Border x:Name="Overlay" IsHitTestVisible="False" Background="{ThemeResource MessageServiceBackgroundBrush}" CornerRadius="{ThemeResource MessageOverlayCornerRadius}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="8,4,8,4" Margin="4">
         <TextBlock x:Name="Subtitle" Style="{StaticResource CaptionTextBlockStyle}" Foreground="White" TextAlignment="Right"/>
     </Border>
+    </controls:AspectView>
+    <StackPanel Grid.Row="1" x:Name="RecognitionPanel" Visibility="Collapsed" Margin="0,6,0,0" MaxWidth="260">
+        <Button x:Name="RecognitionToggle" Click="RecognitionToggle_Click" HorizontalAlignment="Left" MinHeight="36"/>
+        <TextBlock x:Name="RecognitionText" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource MessageForegroundBrush}"/>
+    </StackPanel>
 </controls:AspectView>

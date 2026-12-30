@@ -1,0 +1,48 @@
+﻿import "Telegram.Native.Calls.idl";
+import "VoipGroupDescriptorAudio.idl";
+import "GroupNetworkStateChangedEventArgs.idl";
+import "GroupAudioLevelUpdatedEventArgs.idl";
+import "VoipVideoCaptureArm.idl";
+import "VoipVideoChannelInfo.idl";
+import "VoipVideoOutputSinkArm.idl";
+
+namespace Telegram.Native.Calls
+{
+    delegate void EmitJsonPayloadDelegate(Int32 ssrc, String payload);
+
+    [default_interface]
+    runtimeclass VoipGroupManager
+    {
+        VoipGroupManager(VoipGroupDescriptor descriptor);
+
+        void Stop();
+
+        void SetConnectionMode(
+            VoipGroupConnectionMode connectionMode,
+            Boolean keepBroadcastIfWasEnabled,
+            Boolean isUnifiedBroadcast);
+
+        void EmitJoinPayload(EmitJsonPayloadDelegate completion);
+        void SetJoinResponsePayload(String payload);
+        void RemoveSsrcs(Windows.Foundation.Collections.IVector<Int32> ssrcs);
+
+        Boolean IsMuted;
+        Boolean IsNoiseSuppressionEnabled;
+
+        void SetAudioOutputDevice(String id);
+        void SetAudioInputDevice(String id);
+        void SetVideoCapture(VoipCaptureBase videoCapture);
+        void AddIncomingVideoOutput(String endpointId, VoipVideoOutputSink sink);
+        void SetRequestedVideoChannels(Windows.Foundation.Collections.IVector<VoipVideoChannelInfo> descriptions);
+        void SetVolume(Int32 ssrc, Double volume);
+
+        event Windows.Foundation.TypedEventHandler<
+            VoipGroupManager,
+            GroupNetworkStateChangedEventArgs> NetworkStateUpdated;
+
+        event Windows.Foundation.TypedEventHandler<
+            VoipGroupManager,
+            GroupAudioLevelUpdatedEventArgs> AudioLevelUpdated;
+
+    }
+}

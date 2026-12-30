@@ -35,8 +35,8 @@
                 <controls:SearchTextBox
                     x:Name="SearchField"
                     Padding="12,4,6,4"
-                    Background="{x:Null}"
-                    BorderBrush="{x:Null}"
+                    Background="{ThemeResource PageBackgroundDarkBrush}"
+                    BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}"
                     Style="{StaticResource QueryTextBoxStyle}"
                     PlaceholderText="{CustomResource Search}"
                     PreventKeyboardDisplayOnProgrammaticFocus="True"

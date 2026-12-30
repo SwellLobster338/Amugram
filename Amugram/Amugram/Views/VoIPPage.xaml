@@ -178,14 +178,26 @@
         </Style>
     </Page.Resources>
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RequestedTheme="Dark">
+    <Grid Background="#FF123B52">
+        <Image x:Name="CallArtwork"
+               Source="ms-appx:///Assets/CallBackground/AmugramCallBackground.png"
+               Stretch="UniformToFill"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Stretch"
+               IsHitTestVisible="False"/>
         <!--<Image x:Name="Image" Source="http://i.imgur.com/kx2hM3N.jpg" Opacity="0.6" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>-->
-        <Image x:Name="Image" Opacity="0.6" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        <Border x:Name="BackgroundPanel" Background="Transparent"/>
+        <!-- Keep the Android-style call surface calm and readable. The hidden
+             image remains a source for the caller avatar loaded by code-behind. -->
+        <Image x:Name="Image" Opacity="0" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
         <!-- Phase22.7b: 1:1 video. Remote video fills the call page; local camera
              is a small tappable PiP using the same frames sent to tgcalls. -->
         <Grid x:Name="PrivateVideoLayer" Visibility="Collapsed">
+            <!-- Keeps the Amugram wave wallpaper behind a local-camera PiP;
+                 the opaque remote host naturally covers it for full-screen video. -->
+            <Image Source="ms-appx:///Assets/CallBackground/AmugramCallBackground.png"
+                   Stretch="UniformToFill"
+                   IsHitTestVisible="False"/>
             <Border x:Name="RemoteVideoHost" Background="#FF000000"/>
             <!-- Phase22.7d: mirror the proven group-call preview structure exactly:
                  one container owns input, a child host owns the composition visual,
@@ -193,49 +205,67 @@
 
         </Grid>
 
-        <Grid x:Name="CallInfoOverlay" Padding="12,0">
+        <Grid x:Name="CallInfoOverlay" Padding="16,0">
             <Grid.RowDefinitions>
                 <RowDefinition/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition MinHeight="72"/>
             </Grid.RowDefinitions>
-            <!--<TextBlock x:Name="FromLabel" Tapped="DebugString_Tapped" Text="Fela Ameghino" TextAlignment="Center" Style="{StaticResource SubheaderTextBlockStyle}" VerticalAlignment="Bottom"/>-->
-            <TextBlock x:Name="FromLabel" Tapped="DebugString_Tapped" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Style="{StaticResource SubheaderTextBlockStyle}" VerticalAlignment="Bottom"/>
-            <TextBlock x:Name="DurationLabel"
-                       Opacity="0"
-                       Text="00:00"
-                       TextAlignment="Center"
-                       Style="{StaticResource BodyTextBlockStyle}"
-                       HorizontalAlignment="Stretch"
-                       VerticalAlignment="Center"
-                       Grid.Row="1"/>
+            <StackPanel x:Name="CallIdentityPanel" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Width="160" Height="160" CornerRadius="80" Background="#FF173F55" BorderBrush="#FF22B9E6" BorderThickness="1" HorizontalAlignment="Center" Margin="0,0,0,16">
+                    <Grid>
+                        <Ellipse x:Name="CallAvatarFallback" Fill="#FF31566E"/>
+                        <TextBlock x:Name="CallAvatarFallbackLabel" Foreground="White" FontSize="40" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                        <Ellipse x:Name="CallAvatar" Width="160" Height="160" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Ellipse.Fill>
+                                <ImageBrush x:Name="CallAvatarBrush" Stretch="UniformToFill"/>
+                            </Ellipse.Fill>
+                        </Ellipse>
+                        <Border x:Name="RemoteMutedBadge" Visibility="Collapsed" Width="30" Height="30" CornerRadius="15"
+                                Background="#E6113550" BorderBrush="#FF22B9E6" BorderThickness="1"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2"
+                                AutomationProperties.Name="Remote microphone muted">
+                            <Grid>
+                                <FontIcon x:Name="RemoteMutedIcon" Glyph="&#xE720;" FontSize="15" Foreground="White"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Rectangle Width="19" Height="2" Fill="White" RadiusX="1" RadiusY="1"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Rectangle.RenderTransform><RotateTransform Angle="-45"/></Rectangle.RenderTransform>
+                                </Rectangle>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="FromLabel" Tapped="DebugString_Tapped" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="26" FontWeight="SemiBold" Foreground="#FF102F42" MaxWidth="320" HorizontalAlignment="Center"/>
+            </StackPanel>
+            <Border x:Name="CallStatusShell" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,4,0" Visibility="Collapsed"
+                    Padding="10,6" CornerRadius="18" Background="#E6113550" BorderBrush="#6625B7DF" BorderThickness="1">
+              <StackPanel x:Name="CallStatusCluster" Orientation="Horizontal">
+                <Grid x:Name="SignalBarsLabel" Visibility="Collapsed" Width="16" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Rectangle x:Name="Signal1" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="0" Grid.Row="3"/>
+                    <Rectangle x:Name="Signal2" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="1" Grid.Row="2" Grid.RowSpan="2"/>
+                    <Rectangle x:Name="Signal3" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="2" Grid.Row="1" Grid.RowSpan="3"/>
+                    <Rectangle x:Name="Signal4" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="3" Grid.Row="0" Grid.RowSpan="4"/>
+                </Grid>
+                <Border x:Name="DurationPill" Opacity="0" Padding="2,0" CornerRadius="14" Background="Transparent">
+                    <TextBlock x:Name="DurationLabel" Text="00:00" TextAlignment="Center" FontSize="17" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+              </StackPanel>
+            </Border>
 
-            <Grid Grid.Row="1">
+            <Grid Grid.Row="1" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
-                <Grid x:Name="SignalBarsLabel" Visibility="Collapsed" Width="16" Height="12" HorizontalAlignment="Right" Margin="0,1,12,0">
-                    <Grid.RowDefinitions>
-                        <RowDefinition/>
-                        <RowDefinition/>
-                        <RowDefinition/>
-                        <RowDefinition/>
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition/>
-                        <ColumnDefinition/>
-                        <ColumnDefinition/>
-                        <ColumnDefinition/>
-                    </Grid.ColumnDefinitions>
-                    <Rectangle x:Name="Signal1" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="0" Grid.Row="3" Grid.RowSpan="1"/>
-                    <Rectangle x:Name="Signal2" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="1" Grid.Row="2" Grid.RowSpan="2"/>
-                    <Rectangle x:Name="Signal3" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="2" Grid.Row="1" Grid.RowSpan="3"/>
-                    <Rectangle x:Name="Signal4" Fill="{StaticResource SignalBarForegroundBrush}" RadiusX="1" RadiusY="1" Margin="0,0,1,0" Grid.Column="3" Grid.Row="0" Grid.RowSpan="4"/>
-                </Grid>
-
-                <ContentControl x:Name="StateLabel" HorizontalContentAlignment="Center" Grid.Column="1">
+                <ContentControl x:Name="StateLabel" HorizontalContentAlignment="Center" Foreground="#FF294A5C" FontSize="16" Grid.Column="1">
                     <ContentControl.ContentTransitions>
                         <TransitionCollection>
                             <EntranceThemeTransition/>
@@ -275,46 +305,51 @@
             </Grid>
         </Grid>
 
-        <Grid x:Name="CallControlsPanel" VerticalAlignment="Bottom" Margin="0,12">
+        <Grid x:Name="CallControlsPanel" Height="72" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
             <Grid.ChildrenTransitions>
                 <TransitionCollection>
                     <RepositionThemeTransition/>
                     <AddDeleteThemeTransition/>
                 </TransitionCollection>
             </Grid.ChildrenTransitions>
-            <!-- Phase23.1: keep hangup physically centered. Side areas have equal
-                 width, so showing video/switch controls can no longer move it. -->
             <Grid.ColumnDefinitions>
-                <ColumnDefinition/>
-                <ColumnDefinition Width="104"/>
-                <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="48"/>
-                <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="104"/>
-                <ColumnDefinition/>
+                <ColumnDefinition Width="56"/>
+                <ColumnDefinition Width="56"/>
+                <ColumnDefinition Width="56"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <!-- The wave artwork carries the Amugram identity. Keep the controls
+                 quiet and evenly spaced so the call actions read as one set. -->
+            <Border Grid.ColumnSpan="4" Background="#F012344A" CornerRadius="25" IsHitTestVisible="False"/>
+            <controls:GlyphToggleButton x:Name="Routing" Click="Routing_Click" Holding="Routing_Holding" RightTapped="Routing_RightTapped" Glyph="&#xE717;" CheckedGlyph="&#xE767;" Width="48" Height="48" Padding="0" Foreground="White" Background="#FF1689B8" BorderThickness="0" HorizontalAlignment="Center" VerticalAlignment="Center" Grid.Column="0" ToolTipService.ToolTip="{CustomResource Additional.CallAudioOutput}" AutomationProperties.Name="{CustomResource Additional.CallAudioOutput}"/>
             <controls:GlyphToggleButton
                 x:Name="Mute"
                 IsChecked="{x:Bind IsMuted, Mode=TwoWay}"
                 IsOneWay="False"
                 CheckedGlyph="&#xE610;"
                 FontFamily="{StaticResource TelegramThemeFontFamily}"
+                Width="48" Height="48"
+                Padding="0"
+                Foreground="White"
+                Background="#FF176181"
+                BorderThickness="0"
                 HorizontalAlignment="Center"
+                VerticalAlignment="Center"
                 Grid.Column="1"
                 AutomationProperties.Name="{CustomResource AccDescrMuteMic}"
                 ToolTipService.ToolTip="{CustomResource AccDescrMuteMic}"/>
 
-            <Border x:Name="Close" Visibility="Collapsed" Background="#FFFFFF" CornerRadius="24" Grid.Column="1" HorizontalAlignment="Center">
+            <Border x:Name="Close" Visibility="Collapsed" Background="#FF1689B8" CornerRadius="24" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48">
                 <controls:GlyphButton
                     Click="Close_Click"
                     Glyph="&#xE10A;"
-                    Foreground="#777777"
+                    Foreground="White"
                     RequestedTheme="Light"
                     Radius="24"
                     AutomationProperties.Name="{CustomResource Close}"
                     ToolTipService.ToolTip="{CustomResource Close}"/>
             </Border>
-            <Border x:Name="Accept" Visibility="Collapsed" Background="#64BA57" CornerRadius="24" Grid.Column="1" HorizontalAlignment="Center">
+            <Border x:Name="Accept" Visibility="Collapsed" Background="#FF20A86B" CornerRadius="24" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48">
                 <controls:GlyphButton
                     Click="Accept_Click"
                     Glyph="&#xE13A;"
@@ -322,7 +357,7 @@
                     AutomationProperties.Name="{CustomResource VoipAnswerCall}"
                     ToolTipService.ToolTip="{CustomResource VoipAnswerCall}"/>
             </Border>
-            <Border x:Name="Discard" Background="#E33A32" CornerRadius="24" Grid.Column="3" HorizontalAlignment="Center">
+            <Border x:Name="Discard" Background="#FFE2535C" CornerRadius="24" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48">
                 <controls:GlyphButton
                     Click="Hangup_Click"
                     Glyph="&#xE60F;"
@@ -337,27 +372,31 @@
             <!-- Phase22.7d: video lives immediately to the right of hangup,
                  matching the modern-call control row instead of floating above it. -->
             <StackPanel x:Name="PrivateVideoControls"
-                        Grid.Column="5"
+                        Grid.Column="3"
                         Visibility="Collapsed"
                         Orientation="Horizontal"
-                        HorizontalAlignment="Center">
-                <Border x:Name="PrivateVideoToggleBackground" Background="#99000000" CornerRadius="24">
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="4,0">
+                <Border x:Name="PrivateVideoToggleBackground" Background="#FF1689B8" CornerRadius="24" Width="48" Height="48" VerticalAlignment="Center">
                     <Button x:Name="PrivateVideoToggle"
                             Width="48" Height="48"
                             Padding="0"
                             Background="Transparent"
                             BorderThickness="0"
+                            VerticalAlignment="Center"
                             Click="PrivateVideoToggle_Click"
                             ToolTipService.ToolTip="{CustomResource Additional.BackportText425}">
                         <FontIcon x:Name="PrivateVideoIcon" FontFamily="Segoe MDL2 Assets" Glyph="&#xE714;" FontSize="20"/>
                     </Button>
                 </Border>
-                <Border x:Name="PrivateCameraSwitchBackground" Background="#99000000" CornerRadius="24" Margin="8,0,0,0" Visibility="Collapsed">
+                <Border x:Name="PrivateCameraSwitchBackground" Background="#FF176181" CornerRadius="24" Width="48" Height="48" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
                     <Button x:Name="PrivateCameraSwitch"
                             Width="48" Height="48"
                             Padding="0"
                             Background="Transparent"
                             BorderThickness="0"
+                            VerticalAlignment="Center"
                             Click="PrivateCameraSwitch_Click"
                             ToolTipService.ToolTip="{CustomResource Additional.SwitchCamera}">
                         <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE8AB;" FontSize="20"/>
@@ -366,6 +405,37 @@
             </StackPanel>
 
             
+        </Grid>
+
+        <!-- Prominent answer/decline actions are shown only for an incoming
+             call. Once answered, the compact active-call control strip above
+             returns with routing, mute, hangup and video controls. -->
+        <Grid x:Name="IncomingCallActionsPanel" Visibility="Collapsed" Width="276" Height="118"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Width="60" Height="60" CornerRadius="30" Background="#FF20A86B">
+                    <Button x:Name="IncomingAcceptButton" Click="Accept_Click" Width="60" Height="60" Padding="0"
+                            Background="Transparent" BorderThickness="0" AutomationProperties.Name="{CustomResource VoipAnswerCall}">
+                        <FontIcon Glyph="&#xE13A;" FontSize="30" Foreground="White"/>
+                    </Button>
+                </Border>
+                <TextBlock Text="{CustomResource VoipAnswerCall}" Foreground="White" FontSize="13" Margin="0,5,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border Width="60" Height="60" CornerRadius="30" Background="#FFE2535C">
+                    <Button x:Name="IncomingDeclineButton" Click="Hangup_Click" Width="60" Height="60" Padding="0"
+                            Background="Transparent" BorderThickness="0" AutomationProperties.Name="{CustomResource VoipDeclineCall}">
+                        <FontIcon FontFamily="{StaticResource TelegramThemeFontFamily}" Glyph="&#xE60F;" FontSize="24" Foreground="White"/>
+                    </Button>
+                </Border>
+                <TextBlock Text="{CustomResource VoipDeclineCall}" Foreground="White" FontSize="13" Margin="0,5,0,0"
+                           HorizontalAlignment="Center" TextAlignment="Center"/>
+            </StackPanel>
         </Grid>
             <Border x:Name="LocalVideoContainer" Visibility="Collapsed" Canvas.ZIndex="5"
                     Width="112" Height="150"
@@ -388,6 +458,5 @@
                     </Canvas>
                 </Grid>
             </Border>
-        <controls:GlyphToggleButton x:Name="Routing" Click="Routing_Click" Holding="Routing_Holding" RightTapped="Routing_RightTapped" Glyph="&#xE717;" CheckedGlyph="&#xE767;" Width="48" Height="48" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,80" Canvas.ZIndex="6" ToolTipService.ToolTip="{CustomResource Additional.CallAudioOutput}" AutomationProperties.Name="{CustomResource Additional.CallAudioOutput}"/>
     </Grid>
 </Page>

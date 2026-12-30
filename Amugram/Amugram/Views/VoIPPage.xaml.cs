@@ -61,6 +61,7 @@ namespace Amugram.Views
 
         private DispatcherTimer _debugTimer;
         private DispatcherTimer _durationTimer;
+        private readonly Stopwatch _callDuration = new Stopwatch();
 
         private int _privateFocusSequence;
 
@@ -316,12 +317,10 @@ namespace Amugram.Views
                     if (file.Local.IsDownloadingCompleted)
                     {
                         Image.Source = new BitmapImage(new Uri("file:///" + file.Local.Path));
-                        BackgroundPanel.Background = new SolidColorBrush(Colors.Transparent);
                     }
                     else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
                     {
                         Image.Source = null;
-                        BackgroundPanel.Background = PlaceholderHelper.GetBrush(user.Id);
 
                         _protoService?.DownloadFile(file.Id, 1, 0);
                     }
@@ -329,10 +328,15 @@ namespace Amugram.Views
                 else
                 {
                     Image.Source = null;
-                    BackgroundPanel.Background = PlaceholderHelper.GetBrush(user.Id);
                 }
 
-                FromLabel.Text = user.GetFullName();
+                var callName = user.GetFullName();
+                FromLabel.Text = callName;
+                CallAvatarFallback.Fill = PlaceholderHelper.GetBrush(user.Id);
+                var fallbackName = string.IsNullOrWhiteSpace(callName) ? string.Empty : callName.Trim();
+                CallAvatarFallbackLabel.Text = fallbackName.Length == 0 ? "?" : fallbackName.Substring(0, 1).ToUpperInvariant();
+                CallAvatarBrush.ImageSource = Image.Source;
+                CallAvatarFallbackLabel.Visibility = CallAvatarBrush.ImageSource == null ? Visibility.Visible : Visibility.Collapsed;
                 DescriptionLabel.Text = string.Format(Strings.Resources.CallEmojiKeyTooltip, user.FirstName);
             }
 
@@ -358,18 +362,8 @@ namespace Amugram.Views
                     }
                     else
                     {
-                        Mute.Visibility = Visibility.Collapsed;
-
-                        Close.Visibility = Visibility.Collapsed;
-                        Close.Margin = new Thickness();
-
-                        Accept.Margin = new Thickness();
-                        Grid.SetColumn(Accept, 1);
-                        Accept.Visibility = Visibility.Visible;
-
-                        Discard.Margin = new Thickness();
-                        Grid.SetColumn(Discard, 5);
-                        Discard.Visibility = Visibility.Visible;
+                        CallControlsPanel.Visibility = Visibility.Collapsed;
+                        IncomingCallActionsPanel.Visibility = Visibility.Visible;
                     }
                     break;
                 case CallStateDiscarded discarded:
@@ -382,7 +376,7 @@ namespace Amugram.Views
                         Close.Visibility = Visibility.Visible;
 
                         Accept.Margin = new Thickness();
-                        Grid.SetColumn(Accept, 5);
+                        Grid.SetColumn(Accept, 3);
                         Accept.Visibility = Visibility.Visible;
 
                         Discard.Visibility = Visibility.Collapsed;
@@ -421,6 +415,9 @@ namespace Amugram.Views
 
         private void ResetUI()
         {
+            IncomingCallActionsPanel.Visibility = Visibility.Collapsed;
+            CallControlsPanel.Visibility = Visibility.Visible;
+
             Mute.Visibility = Visibility.Visible;
 
             Close.Visibility = Visibility.Collapsed;
@@ -431,7 +428,7 @@ namespace Amugram.Views
             Grid.SetColumn(Accept, 1);
 
             Discard.Margin = new Thickness();
-            Grid.SetColumn(Discard, 3);
+            Grid.SetColumn(Discard, 2);
             Discard.Visibility = Visibility.Visible;
         }
 
@@ -443,13 +440,33 @@ namespace Amugram.Views
                 {
                     case VoipReadyState.WaitInit:
                     case VoipReadyState.WaitInitAck:
+                        _state = newState;
+                        CallStatusShell.Visibility = Visibility.Collapsed;
+                        StopUpdatingCallDuration();
+                        StateLabel.Content = Strings.Resources.VoipConnecting;
+                        break;
                     case VoipReadyState.Reconnecting:
                         _state = newState;
+                        CallStatusShell.Visibility = Visibility.Collapsed;
+                        _durationTimer.Stop();
+                        _callDuration.Stop();
                         StateLabel.Content = Strings.Resources.VoipConnecting;
                         break;
                     case VoipReadyState.Established:
                         _state = newState;
-                        StateLabel.Content = "00:00";
+                        CallStatusShell.Visibility = Visibility.Visible;
+                        // Keep the original connected timestamp across a transport
+                        // reconnect. The Stopwatch is paused/resumed for the UI, but
+                        // DiscardCall also uses this timestamp for the call history;
+                        // resetting it here would under-report calls that reconnect.
+                        if (_started == DateTime.MinValue)
+                        {
+                            _started = DateTime.Now;
+                        }
+                        DurationLabel.Text = "00:00";
+                        DurationLabel.Opacity = 1;
+                        DurationPill.Opacity = 1;
+                        StateLabel.Opacity = 0;
 
                         SignalBarsLabel.Visibility = Visibility.Visible;
                         PrivateVideoControls.Visibility = _controller != null && _controller.SupportsVideo
@@ -459,6 +476,8 @@ namespace Amugram.Views
                         break;
                     case VoipReadyState.Failed:
                         _state = newState;
+                        CallStatusShell.Visibility = Visibility.Collapsed;
+                        StopUpdatingCallDuration();
                         StateLabel.Content = Strings.Resources.VoipFailed;
                         break;
                 }
@@ -483,28 +502,56 @@ namespace Amugram.Views
 
         private void StartUpdatingCallDuration()
         {
-            _started = _started == DateTime.MinValue ? DateTime.Now : _started;
+            if (_callDuration.Elapsed == TimeSpan.Zero)
+            {
+                _callDuration.Reset();
+            }
+            _callDuration.Start();
             _durationTimer.Start();
+            UpdateCallDurationText();
+        }
+
+        private void StopUpdatingCallDuration()
+        {
+            _durationTimer.Stop();
+            _callDuration.Reset();
+            DurationLabel.Text = "00:00";
+            DurationLabel.Opacity = 0;
+            DurationPill.Opacity = 0;
+            StateLabel.Opacity = 1;
         }
 
         private void DurationTimer_Tick(object sender, object e)
         {
             RefreshPrivateVideoState();
-            if (DurationLabel.Opacity == 0)
+            if (_state == VoipReadyState.Established && _callDuration.IsRunning)
             {
-                DurationLabel.Opacity = 1;
-                StateLabel.Opacity = 0;
-            }
-
-            if (_state == VoipReadyState.Established)
-            {
-                var duration = DateTime.Now - _started;
-                DurationLabel.Text = duration.ToString(duration.TotalHours >= 1 ? "hh\\:mm\\:ss" : "mm\\:ss");
+                UpdateCallDurationText();
             }
             else
             {
-                _durationTimer.Stop();
+                StopUpdatingCallDuration();
             }
+        }
+
+        private void UpdateCallDurationText()
+        {
+            var duration = _callDuration.Elapsed;
+            DurationLabel.Text = FormatCallDuration(duration);
+            DurationLabel.Opacity = 1;
+            DurationPill.Opacity = 1;
+            StateLabel.Opacity = 0;
+        }
+
+        internal static string FormatCallDuration(TimeSpan duration)
+        {
+            var totalSeconds = Math.Max(0, (long)duration.TotalSeconds);
+            var hours = totalSeconds / 3600;
+            var minutes = (totalSeconds / 60) % 60;
+            var seconds = totalSeconds % 60;
+            return hours > 0
+                ? string.Format("{0:00}:{1:00}:{2:00}", hours, minutes, seconds)
+                : string.Format("{0:00}:{1:00}", totalSeconds / 60, seconds);
         }
 
         private string BuildMicrophoneDebugStatus()
@@ -831,7 +878,7 @@ namespace Amugram.Views
 
         private async void PrivateCameraSwitch_Click(object sender, RoutedEventArgs e)
         {
-            if (_voipService == null)
+            if (_disposed || _voipService == null || PrivateCameraSwitch == null)
             {
                 return;
             }
@@ -840,14 +887,25 @@ namespace Amugram.Views
             PrivateCameraSwitch.IsEnabled = false;
             try
             {
-                if (await _voipService.SwitchPrivateCallCameraAsync() && _privateLocalVideoSink != null)
+                var switched = await _voipService.SwitchPrivateCallCameraAsync();
+                if (!_disposed && switched && _privateLocalVideoSink != null)
                 {
                     _privateLocalVideoSink.IsMirrored = _voipService.IsPrivateCallUsingFrontCamera;
                 }
             }
+            catch (Exception error)
+            {
+                // This is an async-void UI event. Letting a device/interop error
+                // escape here would become an unhandled app exception and close
+                // the whole client while the call is still active.
+                StartupDiagnostics.Trace("call.camera.switch.uiError=" + error.GetType().Name + ":HRESULT=" + error.HResult.ToString("X8") + ":" + error.Message);
+            }
             finally
             {
-                PrivateCameraSwitch.IsEnabled = true;
+                if (!_disposed && PrivateCameraSwitch != null)
+                {
+                    PrivateCameraSwitch.IsEnabled = true;
+                }
             }
         }
 
@@ -991,6 +1049,9 @@ namespace Amugram.Views
 
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
+                RemoteMutedBadge.Visibility = args != null && args.Audio == VoipAudioState.Muted
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
                 _privateRemoteVideoActive = args != null && args.Video != VoipVideoState.Inactive;
                 UpdatePrivateVideoVisibility();
                 if (_privateRemoteVideoActive)
@@ -1013,6 +1074,12 @@ namespace Amugram.Views
 
             var anyVideo = _privateRemoteVideoActive || _privateLocalVideoEnabled;
             PrivateVideoLayer.Visibility = anyVideo ? Visibility.Visible : Visibility.Collapsed;
+            // The camera is the complete call background while video is active.
+            // Hide the Amugram wallpaper whenever camera video is active. The
+            // local preview remains a PiP over the caller identity; only a live
+            // remote stream takes over the full call canvas.
+            CallArtwork.Visibility = anyVideo ? Visibility.Collapsed : Visibility.Visible;
+            CallIdentityPanel.Visibility = _privateRemoteVideoActive ? Visibility.Collapsed : Visibility.Visible;
             RemoteVideoHost.Visibility = _privateRemoteVideoActive ? Visibility.Visible : Visibility.Collapsed;
             EnsureRemoteVideoOutput();
             LocalVideoContainer.Visibility = _privateLocalVideoEnabled ? Visibility.Visible : Visibility.Collapsed;

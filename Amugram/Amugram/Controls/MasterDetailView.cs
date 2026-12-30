@@ -20,6 +20,8 @@ namespace Amugram.Controls
         private ContentPresenter MasterPresenter;
         private Grid DetailPresenter;
         private bool IsMasterHidden;
+        private object _miniAppSuspendedMasterContent;
+        private bool _miniAppMasterSuspendRequested;
 
         public NavigationService NavigationService { get; private set; }
         public Frame ParentFrame { get; private set; }
@@ -31,6 +33,7 @@ namespace Amugram.Controls
             DefaultStyleKey = typeof(MasterDetailView);
 
             Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
             SizeChanged += OnSizeChanged;
         }
 
@@ -54,7 +57,9 @@ namespace Amugram.Controls
         public void Dispose()
         {
             Loaded -= OnLoaded;
+            Unloaded -= OnUnloaded;
             SizeChanged -= OnSizeChanged;
+            RestoreMasterAfterMiniApp();
 
             var service = NavigationService;
             if (service != null)
@@ -162,9 +167,16 @@ namespace Amugram.Controls
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            if (CurrentState != MasterDetailState.Minimal ||
+                DetailFrame?.CurrentSourcePageType != typeof(MiniAppPage))
+                RestoreMasterAfterMiniApp();
             UpdateVisualState();
 
-            if (CurrentState == MasterDetailState.Minimal && DetailFrame.CurrentSourcePageType == BlankPageType)
+            if (AdaptivePanel?.FullWidthDetail == true)
+            {
+                MasterPresenter.Visibility = Visibility.Collapsed;
+            }
+            else if (CurrentState == MasterDetailState.Minimal && DetailFrame.CurrentSourcePageType == BlankPageType)
             {
                 MasterPresenter.Visibility = Visibility.Visible;
             }
@@ -176,11 +188,50 @@ namespace Amugram.Controls
             {
                 MasterPresenter.Visibility = Visibility.Collapsed;
             }
+            TrySuspendMasterForMiniApp();
 
             if (CurrentState != MasterDetailState.Minimal && ViewStateChanged != null)
             {
                 ViewStateChanged(this, EventArgs.Empty);
             }
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e) => RestoreMasterAfterMiniApp();
+
+        // The master Content is independent of the detail Frame in the control
+        // template. Disconnect its hidden visual tree, but retain the same Grid
+        // and bindings for restoration when the Mini App is left.
+        public void SuspendMasterForMiniApp()
+        {
+            _miniAppMasterSuspendRequested = true;
+            TrySuspendMasterForMiniApp();
+        }
+
+        private void TrySuspendMasterForMiniApp()
+        {
+            if (!_miniAppMasterSuspendRequested) return;
+            if (_miniAppSuspendedMasterContent != null || Content == null ||
+                MasterPresenter?.Visibility != Visibility.Collapsed ||
+                CurrentState != MasterDetailState.Minimal ||
+                DetailFrame?.CurrentSourcePageType != typeof(MiniAppPage)) return;
+            var content = Content;
+            _miniAppSuspendedMasterContent = content;
+            try { Content = null; Amugram.Common.StartupDiagnostics.TraceImmediate("miniapp.master.suspended"); }
+            catch
+            {
+                _miniAppSuspendedMasterContent = null;
+                Content = content;
+            }
+        }
+
+        public void RestoreMasterAfterMiniApp()
+        {
+            _miniAppMasterSuspendRequested = false;
+            var content = _miniAppSuspendedMasterContent;
+            if (content == null) return;
+            _miniAppSuspendedMasterContent = null;
+            if (Content == null) Content = content;
+            Amugram.Common.StartupDiagnostics.TraceImmediate("miniapp.master.restored");
         }
 
         private void UpdateVisualState()
@@ -221,6 +272,7 @@ namespace Amugram.Controls
             MasterPresenter = (ContentPresenter)GetTemplateChild("MasterFrame");
             DetailPresenter = (Grid)GetTemplateChild("DetailPresenter");
             AdaptivePanel = (MasterDetailPanel)GetTemplateChild("AdaptivePanel");
+            UpdateDetailPresenterVisibility();
             AdaptivePanel.ViewStateChanged += OnViewStateChanged;
 
             MasterPresenter.RegisterPropertyChangedCallback(VisibilityProperty, OnVisibilityChanged);
@@ -240,6 +292,7 @@ namespace Amugram.Controls
                 try
                 {
                     DetailFrame.Navigated += OnNavigated;
+                    AdaptivePanel.FullWidthDetail = DetailFrame.CurrentSourcePageType == typeof(MiniAppPage);
                     DetailPresenter.Children.Add(DetailFrame);
 
                     if (DetailFrame.CurrentSourcePageType == null)
@@ -275,6 +328,13 @@ namespace Amugram.Controls
 
         private void OnNavigated(object sender, NavigationEventArgs e)
         {
+            if (e.SourcePageType != typeof(MiniAppPage)) RestoreMasterAfterMiniApp();
+            UpdateDetailPresenterVisibility();
+            if (AdaptivePanel != null)
+            {
+                AdaptivePanel.FullWidthDetail = e.SourcePageType == typeof(MiniAppPage);
+            }
+
             if (e.Content is HostedPage hosted)
             {
                 DetailHeader = hosted.Header;
@@ -303,7 +363,11 @@ namespace Amugram.Controls
                 Push(false);
             }
 
-            if (CurrentState == MasterDetailState.Minimal && e.SourcePageType == BlankPageType)
+            if (AdaptivePanel.FullWidthDetail)
+            {
+                MasterPresenter.Visibility = Visibility.Collapsed;
+            }
+            else if (CurrentState == MasterDetailState.Minimal && e.SourcePageType == BlankPageType)
             {
                 MasterPresenter.Visibility = Visibility.Visible;
             }
@@ -315,6 +379,7 @@ namespace Amugram.Controls
             {
                 MasterPresenter.Visibility = Visibility.Collapsed;
             }
+            TrySuspendMasterForMiniApp();
 
             if (CurrentState == MasterDetailState.Minimal)
             {
@@ -405,8 +470,22 @@ namespace Amugram.Controls
             }
         }
 
+        private void UpdateDetailPresenterVisibility()
+        {
+            if (DetailPresenter == null) return;
+            // In single-pane mode the empty detail layer otherwise covers the
+            // master header with its background, including the Amugram waves.
+            DetailPresenter.Visibility = CurrentState == MasterDetailState.Minimal &&
+                DetailFrame?.CurrentSourcePageType == BlankPageType
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void OnViewStateChanged(object sender, EventArgs e)
         {
+            if (CurrentState != MasterDetailState.Minimal ||
+                DetailFrame?.CurrentSourcePageType != typeof(MiniAppPage))
+                RestoreMasterAfterMiniApp();
+            UpdateDetailPresenterVisibility();
             ViewStateChanged?.Invoke(this, EventArgs.Empty);
 
             if ((CurrentState == MasterDetailState.Compact || CurrentState == MasterDetailState.Expanded) && IsMasterHidden)
@@ -420,7 +499,11 @@ namespace Amugram.Controls
                 //board.Begin();
             }
 
-            if (CurrentState == MasterDetailState.Minimal && BlankPageType == DetailFrame?.CurrentSourcePageType)
+            if (AdaptivePanel.FullWidthDetail)
+            {
+                MasterPresenter.Visibility = Visibility.Collapsed;
+            }
+            else if (CurrentState == MasterDetailState.Minimal && BlankPageType == DetailFrame?.CurrentSourcePageType)
             {
                 MasterPresenter.Visibility = Visibility.Visible;
             }
@@ -432,6 +515,7 @@ namespace Amugram.Controls
             {
                 MasterPresenter.Visibility = Visibility.Collapsed;
             }
+            TrySuspendMasterForMiniApp();
         }
 
         #region Public methods

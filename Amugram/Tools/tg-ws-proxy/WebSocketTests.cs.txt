@@ -1,0 +1,103 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+public class WebSocketTests {
+ static void Check(bool condition,string name){if(!condition)throw new Exception(name);}
+ class ChunkStream:MemoryStream {
+  public ChunkStream(byte[] b):base(b){}
+  public override Task<int> ReadAsync(byte[] b,int off,int count,CancellationToken t)=>base.ReadAsync(b,off,Math.Min(count,1),t);
+ }
+ static Amugram.Services.TgWsWebSocket Make(byte[] data,out MemoryStream output) {
+  var ws=new Amugram.Services.TgWsWebSocket();
+  var adapter=(Amugram.Services.TgWsTlsTransport)typeof(Amugram.Services.TgWsWebSocket).GetField("_transport",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(ws);
+  adapter.Input=new ChunkStream(data);output=new MemoryStream();adapter.Output=output;return ws;
+ }
+ static byte[] Frame(int opcode,bool fin,byte[] data) {
+  int h=data.Length<126?2:data.Length<=65535?4:10;var b=new byte[h+data.Length];
+  b[0]=(byte)((fin?128:0)|opcode);b[1]=(byte)(h==2?data.Length:h==4?126:127);
+  if(h==4){b[2]=(byte)(data.Length>>8);b[3]=(byte)data.Length;}
+  if(h==10)for(int i=0;i<8;i++)b[2+i]=(byte)((ulong)data.Length>>(56-8*i));
+  Buffer.BlockCopy(data,0,b,h,data.Length);return b;
+ }
+ static async Task Invalid(byte[] data) {
+  using(var ws=Make(data,out var output)){
+   try{await ws.ReceiveAsync(new byte[17],CancellationToken.None);throw new Exception("Accepted invalid frame");}
+   catch(InvalidDataException){}
+  }
+ }
+ class UpgradeOutput:MemoryStream {
+  readonly Amugram.Services.TgWsTlsTransport adapter;readonly int mode;
+  public UpgradeOutput(Amugram.Services.TgWsTlsTransport a,int m){adapter=a;mode=m;}
+  public override Task WriteAsync(byte[] data,int offset,int count,CancellationToken cancel) {
+   var request=System.Text.Encoding.ASCII.GetString(data,offset,count);
+   var key=request.Split(new[]{"\r\n"},StringSplitOptions.None).Single(x=>x.StartsWith("Sec-WebSocket-Key:")).Substring(18).Trim();
+   string accept;using(var sha=System.Security.Cryptography.SHA1.Create())accept=Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.ASCII.GetBytes(key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+   string response="HTTP/1.1 "+(mode==1?"200 OK":"101 Switching Protocols")+"\r\nUpgrade: "+(mode==3?"http":"websocket")+"\r\nConnection: "+(mode==4?"close":"keep-alive, Upgrade")+"\r\nSec-WebSocket-Accept: "+(mode==2?"wrong":accept)+"\r\nSec-WebSocket-Protocol: "+(mode==5?"text":"binary")+"\r\n"+(mode==6?"Sec-WebSocket-Extensions: permessage-deflate\r\n":"")+"\r\n";
+   adapter.Input=new MemoryStream(System.Text.Encoding.ASCII.GetBytes(response).Concat(Frame(2,true,new byte[]{7,8,9})).ToArray());
+   return base.WriteAsync(data,offset,count,cancel);
+  }
+ }
+ static async Task UpgradeChecks() {
+  for(int mode=0;mode<=6;mode++){
+   int chosen=mode;Amugram.Services.TgWsTlsTransport.Configure=a=>a.Output=new UpgradeOutput(a,chosen);
+   using(var ws=new Amugram.Services.TgWsWebSocket()){
+    bool rejected=false;
+    try{
+     await ws.ConnectAsync("149.154.167.220","kws2.web.telegram.org","/apiws",CancellationToken.None);
+     var b=new byte[9];var result=await ws.ReceiveAsync(b,CancellationToken.None);
+     Check(result.Count==3&&b.Take(3).SequenceEqual(new byte[]{7,8,9})&&result.EndOfMessage,"HTTP/frame readahead");
+    }catch(Exception ex) when(ex is IOException || ex is InvalidDataException){rejected=true;}
+    Check(rejected==(mode!=0),"Upgrade validation "+mode);
+   }
+  }
+  Amugram.Services.TgWsTlsTransport.Configure=null;
+ }
+ public static void Run()=>RunAsync().GetAwaiter().GetResult();
+ static async Task RunAsync() {
+  await UpgradeChecks();
+  Check(Amugram.Services.TgWsWebSocket.Hosts(2,false,"domain").SequenceEqual(new[]{"149.154.167.220","domain"}),"DC2 redirect");
+  Check(Amugram.Services.TgWsWebSocket.Hosts(4,false,"domain")[0]=="149.154.167.220","DC4 redirect");
+  Check(Amugram.Services.TgWsWebSocket.Hosts(203,false,"domain")[0]=="149.154.167.220","DC203 alias");
+  Check(Amugram.Services.TgWsWebSocket.Hosts(2,true,"domain").SequenceEqual(new[]{"domain"}),"Test DC must not redirect production");
+  foreach(int size in new[]{0,1,125,126,65535,65536,524288,1048576}) {
+   var payload=Enumerable.Range(0,size).Select(i=>(byte)i).ToArray();
+   using(var ws=Make(Frame(2,true,payload),out var output)){
+    var buf=new byte[16384];var result=new System.Collections.Generic.List<byte>();bool ended=false;
+    while(!ended){var r=await ws.ReceiveAsync(buf,CancellationToken.None);Check(!r.Closed,"Unexpected close");result.AddRange(buf.Take(r.Count));ended=r.EndOfMessage;}
+    Check(result.SequenceEqual(payload),"Receive "+size);
+    await ws.SendAsync(payload,CancellationToken.None);var frame=output.ToArray();
+    int h=size<126?2:size<=65535?4:10;Check(frame[0]==0x82&&(frame[1]&128)!=0&&frame.Length==h+4+size,"Masked header "+size);
+    Check(frame.Skip(h+4).Select((v,i)=>(byte)(v^frame[h+i%4])).SequenceEqual(payload),"Mask "+size);
+   }
+  }
+  var fragments=Frame(2,false,new byte[]{1,2}).Concat(Frame(9,true,new byte[]{42})).Concat(Frame(0,true,new byte[]{3,4})).ToArray();
+  using(var ws=Make(fragments,out var output)){
+   var buf=new byte[4];var bytes=new System.Collections.Generic.List<byte>();bool end=false;
+   while(!end){var r=await ws.ReceiveAsync(buf,CancellationToken.None);bytes.AddRange(buf.Take(r.Count));end=r.EndOfMessage;}
+   Check(bytes.SequenceEqual(new byte[]{1,2,3,4}),"Fragments and interleaved ping");
+   Check(output.ToArray()[0]==0x8a,"Pong");
+  }
+  using(var ws=Make(Frame(8,true,new byte[]{3,232}),out var output)){
+   Check((await ws.ReceiveAsync(new byte[4],CancellationToken.None)).Closed,"Close");
+   Check(output.ToArray()[0]==0x88,"Close acknowledgment");ws.Dispose();ws.Dispose();
+  }
+  foreach(var invalid in new[]{
+   new byte[]{0x82,0x80},new byte[]{0xc2,0},new byte[]{0x81,0},new byte[]{0x80,0},
+   new byte[]{0x09,0},new byte[]{0x88,1},new byte[]{0x82,126,0,1},new byte[]{0x82,127,0,0,0,0,0,64,0,1},
+   Frame(2,false,new byte[]{1}).Concat(Frame(2,true,new byte[]{2})).ToArray()
+  }) {
+   // If the first fragmented payload is valid, consume it before the invalid following frame.
+   using(var ws=Make(invalid,out var output)){
+    bool rejected=false;try{while(true)await ws.ReceiveAsync(new byte[4],CancellationToken.None);}catch(InvalidDataException){rejected=true;}
+    Check(rejected,"Invalid sequence");
+   }
+  }
+  Console.WriteLine("PASS: upgrade status/accept/headers/subprotocol/extensions/readahead; raw WebSocket masked writes 0/125/126/65535/65536, split reads, fragmentation, ping/pong, close, invalid frames/bounds, DC routing.");
+ }
+}
+
+
+

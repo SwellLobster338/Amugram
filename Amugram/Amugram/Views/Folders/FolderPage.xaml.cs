@@ -67,6 +67,10 @@ namespace Amugram.Views.Folders
             if (!(sender is FrameworkElement target) || !(target.DataContext is ChatFolderInviteLink link) || ViewModel.InviteLinksBusy) return;
 
             var menu = new MenuFlyout();
+            var share = new MenuFlyoutItem { Text = Strings.Resources.ShareLink };
+            share.Click += (s, args) => MessageHelper.NavigateToShare(link.InviteLink, true);
+            menu.Items.Add(share);
+
             var copy = new MenuFlyoutItem { Text = Strings.Resources.CopyLink };
             copy.Click += async (s, args) =>
             {
@@ -98,6 +102,35 @@ namespace Amugram.Views.Folders
                     }
                 };
                 menu.Items.Add(rename);
+
+                var editChats = new MenuFlyoutItem { Text = InviteText("ChooseChats") };
+                editChats.Click += async (s, args) =>
+                {
+                    if (_choosingInviteChats) return;
+                    _choosingInviteChats = true;
+                    var generation = ViewModel.FolderGeneration;
+                    try
+                    {
+                        var candidates = await ViewModel.GetInviteCandidatesAsync();
+                        if (candidates == null || candidates.Count == 0 || generation != ViewModel.FolderGeneration) return;
+                        if (link.ChatIds.Except(candidates.Select(chat => chat.Id)).Any())
+                        {
+                            await MessagePopup.ShowAsync(Strings.Resources.ErrorOccurred, Strings.Resources.AppName, Strings.Resources.OK);
+                            return;
+                        }
+                        var selection = await ShowInviteChatPickerAsync(ViewModel.ProtoService, candidates, InviteText("ChooseChats"),
+                            Strings.Resources.Save, false, () => generation == ViewModel.FolderGeneration, link.ChatIds);
+                        if (selection.ChatIds != null && generation == ViewModel.FolderGeneration)
+                        {
+                            await ViewModel.UpdateInviteLinkChatsAsync(link, selection.ChatIds);
+                        }
+                    }
+                    finally
+                    {
+                        _choosingInviteChats = false;
+                    }
+                };
+                menu.Items.Add(editChats);
             }
 
             var revoke = new MenuFlyoutItem { Text = Strings.Resources.RevokeLink };
@@ -116,7 +149,7 @@ namespace Amugram.Views.Folders
         }
 
         internal static async Task<(string Name, List<long> ChatIds)> ShowInviteChatPickerAsync(IProtoService service, IEnumerable<Chat> chats,
-            string title, string action, bool canNameLink, Func<bool> canShow = null)
+            string title, string action, bool canNameLink, Func<bool> canShow = null, IEnumerable<long> selectedChatIds = null)
         {
             var choices = chats.Select(chat => new InviteChatChoice(chat.Id, service.GetTitle(chat))).ToList();
             var list = new ListView
@@ -133,10 +166,15 @@ namespace Amugram.Views.Folders
                 name = new TextBox { Header = InviteText("Name"), MaxLength = 32, Margin = new Thickness(0, 0, 0, 8) };
                 panel.Children.Add(name);
             }
-            else
+            else if (selectedChatIds == null)
             {
                 panel.Children.Add(new TextBlock { Text = InviteText("ImportHint"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
                 foreach (var choice in choices) list.SelectedItems.Add(choice);
+            }
+            else
+            {
+                var selectedIds = new HashSet<long>(selectedChatIds);
+                foreach (var choice in choices.Where(choice => selectedIds.Contains(choice.ChatId))) list.SelectedItems.Add(choice);
             }
             panel.Children.Add(list);
 

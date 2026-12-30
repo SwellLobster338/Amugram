@@ -1,0 +1,11 @@
+﻿namespace Telegram.Native.Calls
+{
+    [default_interface]
+    runtimeclass GroupAudioLevelUpdatedEventArgs
+    {
+        Int32 AudioSource{ get; };
+        Single Level{ get; };
+        Boolean IsSpeaking{ get; };
+        Boolean IsMuted{ get; };
+    }
+}

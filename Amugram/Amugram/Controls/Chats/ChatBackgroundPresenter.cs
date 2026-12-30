@@ -16,7 +16,7 @@ using Windows.UI.Xaml.Shapes;
 
 namespace Amugram.Controls.Chats
 {
-    public class ChatBackgroundPresenter : Grid, IHandle<UpdateDefaultBackground>
+    public class ChatBackgroundPresenter : Grid, IHandle<UpdateDefaultBackground>, IHandle<UpdateFile>
     {
         private int _session;
         private IProtoService _protoService;
@@ -27,6 +27,14 @@ namespace Amugram.Controls.Chats
 
         private Rectangle _imageBackground;
         private Rectangle _colorBackground;
+        private readonly Canvas _defaultTiles = new Canvas { IsHitTestVisible = false };
+        private ImageBrush _defaultTileBrush;
+        private ImageBrush _wallpaperBrush;
+        private Uri _defaultTileSource;
+        private int _tileColumns;
+        private int _tileRows;
+        private const double DefaultTileWidth = 480;
+        private const double DefaultTileHeight = 750;
 
         private SpriteVisual _blurVisual;
         private CompositionEffectBrush _blurBrush;
@@ -52,7 +60,13 @@ namespace Amugram.Controls.Chats
             _colorBackground.SizeChanged += OnSizeChanged;
 
             Children.Add(_colorBackground);
+            Children.Add(_defaultTiles);
             Children.Add(_imageBackground);
+            _defaultTiles.Visibility = Visibility.Collapsed;
+            SizeChanged += (sender, args) =>
+            {
+                UpdateDefaultTiles(args.NewSize.Width, args.NewSize.Height);
+            };
 
             RegisterPropertyChangedCallback(OpacityProperty, OnOpacityChanged);
 
@@ -62,6 +76,44 @@ namespace Amugram.Controls.Chats
             _compositor = _motionVisual.Compositor;
 
             ElementCompositionPreview.GetElementVisual(this).Clip = _compositor.CreateInsetClip();
+        }
+
+        // Cover the resized viewport with native tiles. Keep the original tile
+        // dimensions and leave custom wallpaper rendering unchanged.
+        private void SetDefaultTiles(Uri source)
+        {
+            if (Equals(_defaultTileSource, source)) return;
+            _defaultTileSource = source;
+            _defaultTiles.Children.Clear();
+            _tileColumns = _tileRows = 0;
+            _defaultTileBrush = source == null ? null : new ImageBrush
+            {
+                ImageSource = new BitmapImage(source),
+                Stretch = Stretch.Fill
+            };
+            _defaultTiles.Visibility = source == null ? Visibility.Collapsed : Visibility.Visible;
+            UpdateDefaultTiles(ActualWidth, ActualHeight);
+        }
+
+        private void UpdateDefaultTiles(double width, double height)
+        {
+            if (_defaultTileBrush == null || width <= 0 || height <= 0) return;
+            var columns = (int)Math.Ceiling(width / DefaultTileWidth);
+            var rows = (int)Math.Ceiling(height / DefaultTileHeight);
+            if (columns == _tileColumns && rows == _tileRows) return;
+            _tileColumns = columns;
+            _tileRows = rows;
+            _defaultTiles.Children.Clear();
+            for (var y = 0; y < rows; y++)
+            {
+                for (var x = 0; x < columns; x++)
+                {
+                    var tile = new Rectangle { Width = DefaultTileWidth, Height = DefaultTileHeight, Fill = _defaultTileBrush };
+                    Canvas.SetLeft(tile, x * DefaultTileWidth);
+                    Canvas.SetTop(tile, y * DefaultTileHeight);
+                    _defaultTiles.Children.Add(tile);
+                }
+            }
         }
 
         private async void OnOpacityChanged(DependencyObject sender, DependencyProperty dp)
@@ -108,6 +160,21 @@ namespace Amugram.Controls.Chats
             });
         }
 
+        public void Handle(UpdateFile update)
+        {
+            // Most file updates belong to messages, not the wallpaper.
+            if (_oldBackground?.Document?.DocumentValue?.Id != update.File.Id) return;
+            this.BeginOnUIThread(() =>
+            {
+                var background = _oldBackground;
+                if (background != null && background.UpdateFile(update.File)
+                    && background.Document?.DocumentValue?.Local?.IsDownloadingCompleted == true)
+                {
+                    Update(_session, background, _oldDark ?? false, true);
+                }
+            });
+        }
+
         public void Update(int session, IProtoService protoService, IEventAggregator aggregator)
         {
             if (_aggregator != null && !ReferenceEquals(_aggregator, aggregator)) _aggregator.Unsubscribe(this);
@@ -127,15 +194,17 @@ namespace Amugram.Controls.Chats
             UpdateMotion(false);
         }
 
-        private void Update(int session, Background background, bool dark)
+        private void Update(int session, Background background, bool dark, bool force = false)
         {
-            if (BackgroundEquals(_oldBackground, background) && _oldDark == dark)
+            if (!force && BackgroundEquals(_oldBackground, background) && _oldDark == dark)
             {
                 return;
             }
 
             _oldBackground = background;
             _oldDark = dark;
+            _wallpaperBrush = null;
+            if (background != null) SetDefaultTiles(null);
 
             if (background == null)
             {
@@ -145,14 +214,10 @@ namespace Amugram.Controls.Chats
                 Background = null;
                 _colorBackground.Opacity = 1;
 
-                if (SettingsService.Current.Appearance.IsLightTheme())
-                {
-                    _colorBackground.Fill = new TiledBrush { Source = new Uri("ms-appx:///Assets/Images/DefaultBackground.theme-light.png") };
-                }
-                else
-                {
-                    _colorBackground.Fill = new TiledBrush { Source = new Uri("ms-appx:///Assets/Images/DefaultBackground.theme-dark.png") };
-                }
+                _colorBackground.Fill = null;
+                SetDefaultTiles(new Uri(SettingsService.Current.Appearance.IsLightTheme()
+                    ? "ms-appx:///Assets/Images/DefaultBackground.theme-light.png"
+                    : "ms-appx:///Assets/Images/DefaultBackground.theme-dark.png"));
             }
             else if (background.Type is BackgroundTypeFill typeFill)
             {
@@ -171,8 +236,9 @@ namespace Amugram.Controls.Chats
                 Background = typePattern.ToBrush();
                 _colorBackground.Opacity = typePattern.Intensity / 100d;
 
-                var document = background.Document.DocumentValue;
-                if (document.Local.IsDownloadingCompleted)
+                _colorBackground.Fill = null;
+                var document = background.Document?.DocumentValue;
+                if (document?.Local?.IsDownloadingCompleted == true)
                 {
                     if (string.Equals(background.Document.MimeType, "application/x-tgwallpattern", StringComparison.OrdinalIgnoreCase))
                     {
@@ -183,6 +249,7 @@ namespace Amugram.Controls.Chats
                         _colorBackground.Fill = new ImageBrush { ImageSource = new BitmapImage(new Uri("file:///" + document.Local.Path)), AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center, Stretch = Stretch.UniformToFill };
                     }
                 }
+                else RequestBackgroundFile(document);
             }
             else if (background.Type is BackgroundTypeWallpaper typeWallpaper)
             {
@@ -192,12 +259,69 @@ namespace Amugram.Controls.Chats
                 Background = null;
                 _colorBackground.Opacity = 1;
 
-                var document = background.Document.DocumentValue;
-                if (document.Local.IsDownloadingCompleted)
+                _colorBackground.Fill = null;
+                var document = background.Document?.DocumentValue;
+                if (document?.Local?.IsDownloadingCompleted != true)
                 {
-                    _colorBackground.Fill = new ImageBrush { ImageSource = new BitmapImage(new Uri("file:///" + document.Local.Path)), AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center, Stretch = Stretch.UniformToFill };
+                    SetDefaultTiles(new Uri(dark
+                        ? "ms-appx:///Assets/Images/DefaultBackground.theme-dark.png"
+                        : "ms-appx:///Assets/Images/DefaultBackground.theme-light.png"));
+                }
+                if (background.Id == Constants.WallpaperLocalId)
+                {
+                    LoadLocalWallpaper(background);
+                }
+                else if (document?.Local?.IsDownloadingCompleted == true)
+                {
+                    ShowWallpaper(new BitmapImage(new Uri("file:///" + document.Local.Path)), dark);
+                }
+                else RequestBackgroundFile(document);
+            }
+        }
+
+        private void ShowWallpaper(ImageSource image, bool dark)
+        {
+            // Fill the viewport in both orientations. UniformToFill preserves
+            // the aspect ratio and crops the centered photo at the edges.
+            SetDefaultTiles(null);
+            Background = new SolidColorBrush(dark
+                ? Windows.UI.Color.FromArgb(255, 20, 26, 26)
+                : Windows.UI.Color.FromArgb(255, 223, 228, 232));
+            _wallpaperBrush = new ImageBrush
+            {
+                ImageSource = image,
+                AlignmentX = AlignmentX.Center,
+                AlignmentY = AlignmentY.Center,
+                Stretch = Stretch.UniformToFill
+            };
+            _colorBackground.Fill = _wallpaperBrush;
+        }
+
+        private void RequestBackgroundFile(Telegram.Td.Api.File file)
+        {
+            if (file?.Local != null && file.Local.CanBeDownloaded
+                && !file.Local.IsDownloadingActive && !file.Local.IsDownloadingCompleted)
+            {
+                _protoService?.DownloadFile(file.Id, 16);
+            }
+        }
+
+        private async void LoadLocalWallpaper(Background background)
+        {
+            try
+            {
+                var access = Windows.Storage.AccessCache.StorageApplicationPermissions.FutureAccessList;
+                if (string.IsNullOrEmpty(background.Name) || !access.ContainsItem(background.Name)) return;
+                var file = await access.GetFileAsync(background.Name);
+                using (var stream = await file.OpenReadAsync())
+                {
+                    var bitmap = new BitmapImage();
+                    await bitmap.SetSourceAsync(stream);
+                    if (!ReferenceEquals(_oldBackground, background)) return;
+                    ShowWallpaper(bitmap, _oldDark ?? false);
                 }
             }
+            catch (Exception) { } // The stored file may have been removed or access revoked.
         }
 
         private bool BackgroundEquals(Background prev, Background next)
@@ -234,6 +358,7 @@ namespace Amugram.Controls.Chats
             }
             else
             {
+                _motionVisual.Offset = Vector3.Zero;
                 _motionVisual.CenterPoint = new Vector3(0);
                 _motionVisual.Scale = new Vector3(1);
 

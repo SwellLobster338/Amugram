@@ -15,6 +15,71 @@
 
     <UserControl.Resources>
         <ResourceDictionary>
+            <Style x:Key="SharedMediaSearchStyle" TargetType="TextBox" BasedOn="{StaticResource QueryTextBoxStyle}">
+                <Setter Property="MinWidth" Value="0"/>
+                <Setter Property="MinHeight" Value="{StaticResource AmugramMobileTouchPreferred}"/>
+                <Setter Property="Height" Value="48"/>
+                <Setter Property="Margin" Value="8,8,8,8"/>
+                <Setter Property="Padding" Value="0,14,8,14"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <!-- Use the same stretch geometry for the text and placeholder
+                     as the native TextBox template. -->
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TextBox">
+                            <Grid>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal"/>
+                                        <VisualState x:Name="PointerOver"/>
+                                        <VisualState x:Name="Focused"/>
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="ContentElement.Opacity" Value="0.6"/>
+                                                <Setter Target="PlaceholderTextContentPresenter.Opacity" Value="0.4"/>
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="BorderElement" Grid.ColumnSpan="3"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="10" Control.IsTemplateFocusTarget="True"/>
+                                <TextBlock x:Name="GlyphElement"
+                                    Text="&#xE11A;" FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                    Foreground="{ThemeResource PageHeaderForegroundBrush}" FontSize="12"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    AutomationProperties.AccessibilityView="Raw"/>
+                                <ScrollViewer x:Name="ContentElement" Grid.Column="1"
+                                    Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                    FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
+                                    Foreground="{TemplateBinding Foreground}" IsTabStop="False"
+                                    HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                    VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden"
+                                    ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
+                                <TextBlock x:Name="PlaceholderTextContentPresenter" Grid.Column="1"
+                                    Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                    Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}"
+                                    FontFamily="{TemplateBinding FontFamily}" Foreground="{TemplateBinding Foreground}"
+                                    Opacity="0.65" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                                <Button x:Name="DeleteButton" Grid.Column="2"
+                                    Style="{StaticResource TextDeleteButtonStyle}" Width="40" Height="40"
+                                    Margin="0" VerticalAlignment="Center" IsTabStop="False"
+                                    AutomationProperties.Name="{CustomResource Delete}"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style TargetType="PivotItem">
                 <Setter Property="Margin" Value="0"/>
             </Style>
@@ -39,10 +104,10 @@
                 <controls:TopNavView x:Name="Header" SelectionChanged="Header_SelectionChanged">
                     <controls:TopNavView.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:ChatSharedMediaTab">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" MinHeight="48" VerticalAlignment="Center">
                                 <TextBlock
                                     Text="{x:Bind Title, Mode=OneWay}"
-                                    FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                    FontFamily="{ThemeResource ContentControlThemeFontFamily}"
                                     FontSize="14"
                                     FontWeight="SemiBold"
                                     VerticalAlignment="Center"/>
@@ -59,7 +124,8 @@
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
                                         TextAlignment="Center"
-                                        Margin="6,2,6,0"/>
+                                            VerticalAlignment="Center"
+                                        Margin="6,0"/>
                                 </Border>
                             </StackPanel>
                         </DataTemplate>
@@ -67,7 +133,7 @@
                     <controls:TopNavView.ItemContainerStyle>
                         <Style TargetType="controls:TopNavViewItem">
                             <Setter Property="MinWidth" Value="68"/>
-                            <Setter Property="MinHeight" Value="44"/>
+                            <Setter Property="MinHeight" Value="{StaticResource AmugramMobileTouchPreferred}"/>
                             <Setter Property="Padding" Value="10,0"/>
                             <Setter Property="HorizontalContentAlignment" Value="Center"/>
                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -96,20 +162,44 @@
                 <controls:SelectGridView
                     x:Name="ScrollingMedia"
                     Grid.Row="1"
-                    ItemsSource="{x:Bind ViewModel.Media, Mode=OneWay}"
+                    ItemsSource="{x:Bind CreateMediaGroups(ViewModel.Media), Mode=OneWay}"
                     SelectionMode="{x:Bind ViewModel.SelectionMode, Mode=TwoWay}"
                     SelectionChanged="List_SelectionChanged"
                     ChoosingItemContainer="OnChoosingItemContainer"
                     ContainerContentChanging="OnContainerContentChanging"
                     Loaded="Scrolling_Loaded"
-                    Padding="12,0,12,8"
-                    common:FluidGridView.OrientationOnly="False">
-                    <common:FluidGridView.Triggers>
-                        <common:FluidGridViewTrigger RowsOrColumns="4" MaxLength="160"/>
-                    </common:FluidGridView.Triggers>
+                    Padding="12,0,12,8">
+                    <GridView.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderContainerStyle>
+                                <Style TargetType="GridViewHeaderItem">
+                                    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="GridViewHeaderItem">
+                                                <ContentPresenter Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    VerticalContentAlignment="Center"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </GroupStyle.HeaderContainerStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Key}" Margin="0,8,0,4"
+                                        Style="{StaticResource AmugramMobileSectionTextStyle}"
+                                        VerticalAlignment="Center"/>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </GridView.GroupStyle>
                     <GridView.ItemContainerStyle>
                         <Style TargetType="GridViewItem">
-                            <Setter Property="Margin" Value="4"/>
+                            <Setter Property="Margin" Value="0"/>
                             <Setter Property="Padding" Value="0"/>
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
@@ -120,7 +210,10 @@
                     </GridView.Header>
                     <GridView.Footer>
                         <!--<Border Height="8"/>-->
-                        <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Media.IsLoading, Mode=OneWay}"/>
+                        <StackPanel>
+                            <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Media.IsLoading, Mode=OneWay}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Media, Mode=OneWay}" Visibility="{x:Bind ViewModel.Media.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                     </GridView.Footer>
                     <GridView.ItemTemplateSelector>
                         <selectors:MessageContentTemplateSelector>
@@ -145,27 +238,14 @@
                                     </controls:SimpleHyperlinkButton>
                                 </DataTemplate>
                             </selectors:MessageContentTemplateSelector.VideoTemplate>
-                            <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
-                                <DataTemplate>
-                                    <Border Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                        <TextBlock Padding="12,0,0,0" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                    </Border>
-                                </DataTemplate>
-                            </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                         </selectors:MessageContentTemplateSelector>
                     </GridView.ItemTemplateSelector>
                     <GridView.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <ItemsWrapGrid Orientation="Horizontal" VerticalAlignment="Top" GroupPadding="0,0,0,8" MaxWidth="640" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"/>
+                            <ItemsWrapGrid Orientation="Horizontal" HorizontalAlignment="Stretch" VerticalAlignment="Top" MaximumRowsOrColumns="4" GroupPadding="0,0,0,8" MaxWidth="640" SizeChanged="MediaItemsPanel_SizeChanged" Background="{StaticResource AmugramMobileCanvasBrush}"/>
                         </ItemsPanelTemplate>
                     </GridView.ItemsPanel>
                 </controls:SelectGridView>
-                    <controls:BadgeButton x:Name="LoadMedia" Style="{StaticResource TextGlyphButtonStyle}" Glyph="&#xE118;"
-                            Content="{CustomResource Additional.LoadAllMedia}"
-                            Click="Button_Click"
-                            HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                            MinHeight="44"
-                            Margin="12,8,12,8"/>
                     <StackPanel x:Name="MediaEmptyState" IsHitTestVisible="False"
                                 Grid.RowSpan="2"
                                 HorizontalAlignment="Center"
@@ -173,7 +253,7 @@
                                 MaxWidth="300"
                                 Margin="24,0"
                                 Visibility="Collapsed">
-                        <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}">
+                        <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{StaticResource AmugramMobilePressedBrush}">
                             <FontIcon Glyph="&#xE91B;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="26" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <TextBlock Text="{CustomResource NoMedia}" Style="{StaticResource SharedMediaEmptyStateTextStyle}" Margin="0,12,0,0"/>
@@ -186,17 +266,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <controls:HeaderedControl x:Name="HeaderFiles" Radius="12" Padding="0,4,0,0">
+                    <controls:HeaderedControl x:Name="HeaderFiles" Radius="12" Padding="0">
                         <controls:SearchTextBox
                             x:Name="SearchFiles"
                             PlaceholderText="{CustomResource Search}"
-                            Style="{StaticResource QueryTextBoxStyle}"
-                            Margin="12,4,12,8"
-                            MinHeight="44"
+                            Style="{StaticResource SharedMediaSearchStyle}"
+
+
                             InputScope="Search"/>
                     </controls:HeaderedControl>
                 <controls:SelectListView
                     x:Name="ScrollingFiles"
+                    Background="{StaticResource AmugramMobileCanvasBrush}"
                     Grid.Row="1"
                     ItemsSource="{x:Bind ViewModel.Files, Mode=OneWay}"
                     SelectionMode="{x:Bind ViewModel.SelectionMode, Mode=TwoWay}"
@@ -212,7 +293,10 @@
                     </ListView.ItemContainerStyle>
                     <ListView.Footer>
                         <!--<Border Height="8"/>-->
-                        <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Files.IsLoading, Mode=OneWay}"/>
+                        <StackPanel>
+                            <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Files.IsLoading, Mode=OneWay}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Files, Mode=OneWay}" Visibility="{x:Bind ViewModel.Files.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                     </ListView.Footer>
                     <ListView.ItemTemplateSelector>
                         <selectors:MessageContentTemplateSelector>
@@ -223,9 +307,7 @@
                             </selectors:MessageContentTemplateSelector.MessageTemplate>
                             <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                                 <DataTemplate>
-                                    <Border Margin="-12,0" Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                        <TextBlock Margin="12,24,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                    </Border>
+                                    <TextBlock Margin="12,12,12,4" Style="{StaticResource AmugramMobileSectionTextStyle}" />
                                 </DataTemplate>
                             </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                         </selectors:MessageContentTemplateSelector>
@@ -233,21 +315,36 @@
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsStackPanel
-                                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                                Background="{StaticResource AmugramMobileCanvasBrush}"
                                 VerticalAlignment="Top"
                                 Margin="12,0"
                                 MaxWidth="640"/>
                         </ItemsPanelTemplate>
                     </ListView.ItemsPanel>
                 </controls:SelectListView>
-                <StackPanel x:Name="FilesEmptyState" Grid.RowSpan="2"
+                <StackPanel x:Name="FilesLoadState" Grid.RowSpan="2"
+                            IsHitTestVisible="False"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <ProgressRing x:Name="FilesLoadingRing" Width="48" Height="48"
+                                  IsActive="False"
+                                  Visibility="Collapsed"
+                                  Foreground="{ThemeResource SystemControlForegroundAccentBrush}" />
+                    <Button Content="{CustomResource Retry}"
+                            Click="RetryMedia_Click"
+                            Tag="{x:Bind ViewModel.Files, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.Files.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            IsHitTestVisible="True"
+                            MinHeight="48" />
+                </StackPanel>                <StackPanel x:Name="FilesEmptyState" Grid.RowSpan="2"
                             IsHitTestVisible="False"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             MaxWidth="300"
                             Margin="24,0"
                             Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}">
+                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{StaticResource AmugramMobilePressedBrush}">
                         <FontIcon Glyph="&#xE8A5;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="26" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{CustomResource NoSharedFiles}" Style="{StaticResource SharedMediaEmptyStateTextStyle}" Margin="0,12,0,0"/>
@@ -260,17 +357,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <controls:HeaderedControl x:Name="HeaderLinks" Radius="12" Padding="0,4,0,0">
+                    <controls:HeaderedControl x:Name="HeaderLinks" Radius="12" Padding="0">
                         <controls:SearchTextBox
                             x:Name="SearchLinks"
                             PlaceholderText="{CustomResource Search}"
-                            Style="{StaticResource QueryTextBoxStyle}"
-                            Margin="12,4,12,8"
-                            MinHeight="44"
+                            Style="{StaticResource SharedMediaSearchStyle}"
+
+
                             InputScope="Search"/>
                     </controls:HeaderedControl>
                 <controls:SelectListView
                     x:Name="ScrollingLinks"
+                    Background="{StaticResource AmugramMobileCanvasBrush}"
                     Grid.Row="1"
                     ItemsSource="{x:Bind ViewModel.Links, Mode=OneWay}"
                     SelectionMode="{x:Bind ViewModel.SelectionMode, Mode=TwoWay}"
@@ -286,7 +384,10 @@
                     </ListView.ItemContainerStyle>
                     <ListView.Footer>
                         <!--<Border Height="8"/>-->
-                        <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Links.IsLoading, Mode=OneWay}"/>
+                        <StackPanel>
+                            <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Links.IsLoading, Mode=OneWay}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Links, Mode=OneWay}" Visibility="{x:Bind ViewModel.Links.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                     </ListView.Footer>
                     <ListView.ItemTemplateSelector>
                         <selectors:MessageContentTemplateSelector>
@@ -297,9 +398,7 @@
                             </selectors:MessageContentTemplateSelector.MessageTemplate>
                             <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                                 <DataTemplate>
-                                    <Border Margin="-12,0" Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                        <TextBlock Margin="12,24,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                    </Border>
+                                    <TextBlock Margin="12,12,12,4" Style="{StaticResource AmugramMobileSectionTextStyle}" />
                                 </DataTemplate>
                             </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                         </selectors:MessageContentTemplateSelector>
@@ -307,7 +406,7 @@
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsStackPanel
-                                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                                Background="{StaticResource AmugramMobileCanvasBrush}"
                                 VerticalAlignment="Top"
                                 Margin="12,0"
                                 MaxWidth="640"/>
@@ -321,7 +420,7 @@
                             MaxWidth="300"
                             Margin="24,0"
                             Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}">
+                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{StaticResource AmugramMobilePressedBrush}">
                         <FontIcon Glyph="&#xE71B;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="26" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{CustomResource NoSharedLinks}" Style="{StaticResource SharedMediaEmptyStateTextStyle}" Margin="0,12,0,0"/>
@@ -334,17 +433,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <controls:HeaderedControl x:Name="HeaderMusic" Radius="12" Padding="0,4,0,0">
+                    <controls:HeaderedControl x:Name="HeaderMusic" Radius="12" Padding="0">
                         <controls:SearchTextBox
                             x:Name="SearchMusic"
                             PlaceholderText="{CustomResource Search}"
-                            Style="{StaticResource QueryTextBoxStyle}"
-                            Margin="12,4,12,8"
-                            MinHeight="44"
+                            Style="{StaticResource SharedMediaSearchStyle}"
+
+
                             InputScope="Search"/>
                     </controls:HeaderedControl>
                 <controls:SelectListView
                     x:Name="ScrollingMusic"
+                    Background="{StaticResource AmugramMobileCanvasBrush}"
                     Grid.Row="1"
                     ItemsSource="{x:Bind ViewModel.Music, Mode=OneWay}"
                     SelectionMode="{x:Bind ViewModel.SelectionMode, Mode=TwoWay}"
@@ -360,7 +460,10 @@
                     </ListView.ItemContainerStyle>
                     <ListView.Footer>
                         <!--<Border Height="8"/>-->
-                        <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Music.IsLoading, Mode=OneWay}"/>
+                        <StackPanel>
+                            <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Music.IsLoading, Mode=OneWay}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Music, Mode=OneWay}" Visibility="{x:Bind ViewModel.Music.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                     </ListView.Footer>
                     <ListView.ItemTemplateSelector>
                         <selectors:MessageContentTemplateSelector>
@@ -371,9 +474,7 @@
                             </selectors:MessageContentTemplateSelector.MessageTemplate>
                             <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                                 <DataTemplate>
-                                    <Border Margin="-12,0" Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                        <TextBlock Margin="12,24,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                    </Border>
+                                    <TextBlock Margin="12,12,12,4" Style="{StaticResource AmugramMobileSectionTextStyle}" />
                                 </DataTemplate>
                             </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                         </selectors:MessageContentTemplateSelector>
@@ -381,7 +482,7 @@
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsStackPanel
-                                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                                Background="{StaticResource AmugramMobileCanvasBrush}"
                                 VerticalAlignment="Top"
                                 Margin="12,0"
                                 MaxWidth="640"/>
@@ -395,7 +496,7 @@
                             MaxWidth="300"
                             Margin="24,0"
                             Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}">
+                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{StaticResource AmugramMobilePressedBrush}">
                         <FontIcon Glyph="&#xE8D6;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="26" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{CustomResource NoSharedAudio}" Style="{StaticResource SharedMediaEmptyStateTextStyle}" Margin="0,12,0,0"/>
@@ -408,17 +509,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <controls:HeaderedControl x:Name="HeaderVoice" Radius="12" Padding="0,4,0,0">
+                    <controls:HeaderedControl x:Name="HeaderVoice" Radius="12" Padding="0">
                         <controls:SearchTextBox
                             x:Name="SearchVoice"
                             PlaceholderText="{CustomResource Search}"
-                            Style="{StaticResource QueryTextBoxStyle}"
-                            Margin="12,4,12,8"
-                            MinHeight="44"
+                            Style="{StaticResource SharedMediaSearchStyle}"
+
+
                             InputScope="Search"/>
                     </controls:HeaderedControl>
                 <controls:SelectListView
                     x:Name="ScrollingVoice"
+                    Background="{StaticResource AmugramMobileCanvasBrush}"
                     Grid.Row="1"
                     ItemsSource="{x:Bind ViewModel.Voice, Mode=OneWay}"
                     SelectionMode="{x:Bind ViewModel.SelectionMode, Mode=TwoWay}"
@@ -434,7 +536,10 @@
                     </ListView.ItemContainerStyle>
                     <ListView.Footer>
                         <!--<Border Height="8"/>-->
-                        <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Voice.IsLoading, Mode=OneWay}"/>
+                        <StackPanel>
+                            <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Voice.IsLoading, Mode=OneWay}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Voice, Mode=OneWay}" Visibility="{x:Bind ViewModel.Voice.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                     </ListView.Footer>
                     <ListView.ItemTemplateSelector>
                         <selectors:MessageContentTemplateSelector>
@@ -445,9 +550,7 @@
                             </selectors:MessageContentTemplateSelector.MessageTemplate>
                             <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                                 <DataTemplate>
-                                    <Border Margin="-12,0" Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                        <TextBlock Margin="12,24,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                    </Border>
+                                    <TextBlock Margin="12,12,12,4" Style="{StaticResource AmugramMobileSectionTextStyle}" />
                                 </DataTemplate>
                             </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                         </selectors:MessageContentTemplateSelector>
@@ -455,7 +558,7 @@
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
                             <ItemsStackPanel
-                                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                                Background="{StaticResource AmugramMobileCanvasBrush}"
                                 VerticalAlignment="Top"
                                 Margin="12,0"
                                 MaxWidth="640"/>
@@ -469,7 +572,7 @@
                             MaxWidth="300"
                             Margin="24,0"
                             Visibility="Collapsed">
-                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{ThemeResource SystemControlBackgroundChromeMediumLowBrush}">
+                    <Border Width="64" Height="64" CornerRadius="32" HorizontalAlignment="Center" Background="{StaticResource AmugramMobilePressedBrush}">
                         <FontIcon Glyph="&#xE720;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="26" Foreground="{ThemeResource SystemControlForegroundAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="{CustomResource NoSharedVoice}" Style="{StaticResource SharedMediaEmptyStateTextStyle}" Margin="0,12,0,0"/>
@@ -482,17 +585,18 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <controls:HeaderedControl x:Name="HeaderPolls" Radius="12" Padding="0,4,0,0">
+                    <controls:HeaderedControl x:Name="HeaderPolls" Radius="12" Padding="0">
                         <controls:SearchTextBox
                             x:Name="SearchPolls"
                             PlaceholderText="{CustomResource Search}"
-                            Style="{StaticResource QueryTextBoxStyle}"
-                            Margin="12,4,12,8"
-                            MinHeight="44"
+                            Style="{StaticResource SharedMediaSearchStyle}"
+
+
                             InputScope="Search"/>
                     </controls:HeaderedControl>
                     <controls:SelectListView
                         x:Name="ScrollingPolls"
+                        Background="{StaticResource AmugramMobileCanvasBrush}"
                         Grid.Row="1"
                         ItemsSource="{x:Bind ViewModel.Polls, Mode=OneWay}"
                         IsItemClickEnabled="True"
@@ -509,8 +613,11 @@
                             </Style>
                         </ListView.ItemContainerStyle>
                         <ListView.Footer>
+                            <StackPanel>
                             <ProgressBar Background="Transparent" IsIndeterminate="{x:Bind ViewModel.Polls.IsLoading, Mode=OneWay}"
                                          Visibility="{x:Bind ViewModel.Polls.IsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <Button Content="{CustomResource Retry}" Click="RetryMedia_Click" Tag="{x:Bind ViewModel.Polls, Mode=OneWay}" Visibility="{x:Bind ViewModel.Polls.HasLoadError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Center" MinHeight="44"/>
+                        </StackPanel>
                         </ListView.Footer>
                         <ListView.ItemTemplateSelector>
                             <selectors:MessageContentTemplateSelector>
@@ -535,16 +642,14 @@
                                 </selectors:MessageContentTemplateSelector.MessageTemplate>
                                 <selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                                     <DataTemplate>
-                                        <Border Background="{ThemeResource PageSubHeaderBackgroundBrush}">
-                                            <TextBlock Margin="12,16,12,8" Style="{StaticResource SettingsGroupTextBlockStyle}"/>
-                                        </Border>
+                                        <TextBlock Margin="12,12,12,4" Style="{StaticResource AmugramMobileSectionTextStyle}" />
                                     </DataTemplate>
                                 </selectors:MessageContentTemplateSelector.HeaderDateTemplate>
                             </selectors:MessageContentTemplateSelector>
                         </ListView.ItemTemplateSelector>
                         <ListView.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <ItemsStackPanel VerticalAlignment="Top" Margin="12,0" MaxWidth="640"/>
+                                <ItemsStackPanel Background="{StaticResource AmugramMobileCanvasBrush}" VerticalAlignment="Top" Margin="12,0" MaxWidth="640"/>
                             </ItemsPanelTemplate>
                         </ListView.ItemsPanel>
                     </controls:SelectListView>

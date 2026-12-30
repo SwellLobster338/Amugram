@@ -1,10 +1,14 @@
 using System.Numerics;
+using System;
+using System.Linq;
 using Amugram.Common;
+using Amugram.Entities;
 using Amugram.ViewModels.Delegates;
 using Amugram.ViewModels.SignIn;
 using Windows.ApplicationModel;
 using Windows.Foundation;
 using Windows.UI.Composition;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Automation.Peers;
@@ -33,6 +37,7 @@ namespace Amugram.Views.SignIn
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
+            SystemNavigationManager.GetForCurrentView().BackRequested += Country_BackRequested;
             ViewModel.PropertyChanged += OnPropertyChanged;
             UpdateQrCodeMode(ViewModel.PreferPhone ? QrCodeMode.Secondary
                 : ViewModel.ProtoService.GetAuthorizationState() is Telegram.Td.Api.AuthorizationStateWaitOtherDeviceConfirmation
@@ -41,6 +46,7 @@ namespace Amugram.Views.SignIn
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            SystemNavigationManager.GetForCurrentView().BackRequested -= Country_BackRequested;
             ViewModel.PropertyChanged -= OnPropertyChanged;
         }
 
@@ -56,12 +62,10 @@ namespace Amugram.Views.SignIn
             {
                 case "PHONE_NUMBER_INVALID":
                     VisualUtilities.ShakeView(PrimaryInput);
-                    PhoneLoadingText.Visibility = Visibility.Collapsed;
                     PhoneErrorText.Visibility = Visibility.Visible;
                     AnnounceLiveRegion(PhoneErrorText);
                     break;
                 case "IsLoading":
-                    PhoneLoadingText.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
                     if (ViewModel.IsLoading)
                     {
                         PhoneErrorText.Visibility = Visibility.Collapsed;
@@ -91,7 +95,6 @@ namespace Amugram.Views.SignIn
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPagePointerPressed), true);
-            PhoneLoadingText.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
             if (PhonePanel.Visibility == Visibility.Visible) PrimaryInput.Focus(FocusState.Keyboard);
         }
 
@@ -115,10 +118,62 @@ namespace Amugram.Views.SignIn
             ViewModel?.SwitchCommand?.Execute(null);
         }
 
-        private void Countries_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private async void CountryPicker_Click(object sender, RoutedEventArgs e)
         {
-            if (e.AddedItems?.Count > 0)
+            if (ViewModel == null) return;
+            CountrySearch.Text = string.Empty;
+            FilterCountries();
+            CountryPanel.Visibility = Visibility.Visible;
+            if (ViewModel.SelectedCountry != null)
             {
+                CountryList.SelectedItem = ViewModel.SelectedCountry;
+                await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+                {
+                    if (CountryPanel.Visibility == Visibility.Visible)
+                        CountryList.ScrollIntoView(ViewModel.SelectedCountry);
+                });
+            }
+        }
+
+        private void CountryBack_Click(object sender, RoutedEventArgs e) => CloseCountryPanel();
+
+        private void Country_BackRequested(object sender, BackRequestedEventArgs e)
+        {
+            if (CountryPanel.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+                CloseCountryPanel();
+            }
+        }
+
+        private void CloseCountryPanel()
+        {
+            CountryPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void CountrySearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (CountryPanel?.Visibility == Visibility.Visible) FilterCountries();
+        }
+
+        private void FilterCountries()
+        {
+            var query = CountrySearch.Text.Trim().TrimStart('+');
+            CountryList.ItemsSource = ViewModel.Countries.Where(country =>
+                string.IsNullOrEmpty(query) ||
+                (country.DisplayName ?? string.Empty).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
+                (country.Name ?? string.Empty).IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
+                (country.Code ?? string.Empty).Equals(query, StringComparison.OrdinalIgnoreCase) ||
+                (country.PhoneCode ?? string.Empty).StartsWith(query, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(country => country.Code == "YL").ToList();
+        }
+
+        private void CountryList_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is Country country)
+            {
+                ViewModel.SelectedCountry = country;
+                CloseCountryPanel();
                 PrimaryInput.Focus(FocusState.Keyboard);
             }
         }

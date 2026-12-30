@@ -6,6 +6,8 @@ using Amugram.ViewModels;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI;
+using Windows.UI.Xaml.Media;
 
 namespace Amugram.Controls
 {
@@ -31,6 +33,27 @@ namespace Amugram.Controls
 
     public class ReplyMarkupPanel : Grid
     {
+        internal static Brush ContrastingForeground(Brush background)
+        {
+            if (!(background is SolidColorBrush solid)) return new SolidColorBrush(Colors.White);
+            var color = solid.Color;
+            double Linear(byte value)
+            {
+                var channel = value / 255d;
+                return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+            }
+            var luminance = 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B);
+            return new SolidColorBrush(luminance > 0.179 ? Colors.Black : Colors.White);
+        }
+
+        private static void ApplyPrimaryStyle(GlyphButton button, ButtonStyle style)
+        {
+            if (!(style is ButtonStylePrimary)) return;
+            var accent = App.Current.Resources["TelegramBackgroundAccentBrush"] as Brush;
+            if (accent == null) return;
+            button.Background = accent;
+            button.Foreground = ContrastingForeground(accent);
+        }
         private double _keyboardHeight = 260;
 
         //#region ReplyMarkup
@@ -142,6 +165,7 @@ namespace Amugram.Controls
                         if (row[i] is InlineKeyboardButton inlineButton)
                         {
                             button.Content = inlineButton.Text;
+                            ApplyPrimaryStyle(button, inlineButton.Style);
 
                             if (inlineButton.Type is InlineKeyboardButtonTypeUrl typeUrl)
                             {
@@ -151,6 +175,10 @@ namespace Amugram.Controls
                             else if (inlineButton.Type is InlineKeyboardButtonTypeLoginUrl loginUrl)
                             {
                                 button.Glyph = "\uE143";
+                            }
+                            else if (inlineButton.Type is InlineKeyboardButtonTypeWebApp)
+                            {
+                                button.Glyph = "\uE8A7";
                             }
                             else if (inlineButton.Type is InlineKeyboardButtonTypeSwitchInline)
                             {
@@ -169,6 +197,7 @@ namespace Amugram.Controls
                         else if (row[i] is KeyboardButton keyboardButton)
                         {
                             button.Content = keyboardButton.Text;
+                            ApplyPrimaryStyle(button, keyboardButton.Style);
                         }
 
                         SetColumn(button, i);
@@ -176,25 +205,7 @@ namespace Amugram.Controls
                         panel.ColumnDefinitions.Add(new ColumnDefinition());
                         panel.Children.Add(button);
 
-                        var topLeft = 4d;
-                        var topRight = 4d;
-                        var bottomRight = 4d;
-                        var bottomLeft = 4d;
-
-                        if (j == rows.Count - 1)
-                        {
-                            if (i == 0)
-                            {
-                                bottomLeft = CornerRadius.BottomLeft;
-                            }
-
-                            if (i == row.Count - 1)
-                            {
-                                bottomRight = CornerRadius.BottomRight;
-                            }
-                        }
-
-                        button.Radius = new CornerRadius(topLeft, topRight, bottomRight, bottomLeft);
+                        button.Radius = new CornerRadius(14);
                     }
 
                     SetRow(panel, j);

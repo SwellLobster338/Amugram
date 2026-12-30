@@ -54,17 +54,40 @@
                                                 ElementPrepared="Items_ElementPrepared">
                                 <muxc:ItemsRepeater.ItemTemplate>
                                     <DataTemplate>
-                                        <controls:BadgeButton FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                              FontSize="{StaticResource AmugramMobileTypeBody}"
-                                                              Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
-                                                              Background="Transparent"
-                                                              BorderBrush="{StaticResource AmugramMobileSeparatorBrush}"
-                                                              BorderThickness="0,0,0,1"
-                                                              HorizontalContentAlignment="Left"
-                                                              MinHeight="{StaticResource AmugramMobileRowMinimum}"
-                                                              Padding="{StaticResource AmugramMobileListRowPadding}"
-                                                              AutomationProperties.Name="{Binding Name.Text.Text}"
-                                                              ContextRequested="Item_ContextRequested" />
+                                        <Border BorderBrush="{StaticResource AmugramMobileSeparatorBrush}"
+                                                BorderThickness="0,0,0,1">
+                                            <Grid MinHeight="{StaticResource AmugramMobileRowMinimum}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="40" />
+                                                    <ColumnDefinition Width="40" />
+                                                </Grid.ColumnDefinitions>
+                                                <controls:BadgeButton Grid.Column="0"
+                                                                      FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                                      FontSize="{StaticResource AmugramMobileTypeBody}"
+                                                                      Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
+                                                                      Background="Transparent"
+                                                                      HorizontalContentAlignment="Left"
+                                                                      MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                                      Padding="{StaticResource AmugramMobileListRowPadding}"
+                                                                      AutomationProperties.Name="{Binding Name.Text.Text}"
+                                                                      ContextRequested="Item_ContextRequested" />
+                                                <Button Grid.Column="1" Style="{StaticResource EmptyButtonStyle}"
+                                                        Tag="Up" Click="MoveFolder_Click"
+                                                        MinWidth="40" MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                        AutomationProperties.Name="{CustomResource Additional.ProfileMusicMoveUp}">
+                                                    <FontIcon Glyph="&#xE70E;" FontSize="14"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                </Button>
+                                                <Button Grid.Column="2" Style="{StaticResource EmptyButtonStyle}"
+                                                        Tag="Down" Click="MoveFolder_Click"
+                                                        MinWidth="40" MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                                        AutomationProperties.Name="{CustomResource Additional.ProfileMusicMoveDown}">
+                                                    <FontIcon Glyph="&#xE70D;" FontSize="14"
+                                                              AutomationProperties.AccessibilityView="Raw" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
                                     </DataTemplate>
                                 </muxc:ItemsRepeater.ItemTemplate>
                             </muxc:ItemsRepeater>

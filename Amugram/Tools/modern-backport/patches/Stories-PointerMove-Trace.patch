@@ -1,0 +1,41 @@
+diff --git a/Amugram/Amugram/Views/MainPage.xaml.cs b/Amugram/Amugram/Views/MainPage.xaml.cs
+index 65a4b9c6c..2ac5b1f55 100644
+--- a/Amugram/Amugram/Views/MainPage.xaml.cs
++++ b/Amugram/Amugram/Views/MainPage.xaml.cs
+@@ -1043,8 +1043,6 @@ namespace Amugram.Views
+                 return;
+ 
+             var deltaY = current.Y - _storiesPointerStart.Y;
+-            StartupDiagnostics.Trace("stories.main.move source=" + source +
+-                " active=" + _storiesPointerId + " deltaY=" + deltaY + " expanded=" + _storiesExpanded);
+ 
+             var openingHeaderPull = !_storiesExpanded && deltaY >= 44;
+             var closingStoriesPull = _storiesExpanded && _storiesPointerStartedOnStories && deltaY <= -44;
+diff --git a/Amugram/Tools/modern-backport/Test-StoriesSingleGestureOwner.ps1 b/Amugram/Tools/modern-backport/Test-StoriesSingleGestureOwner.ps1
+index f40b26bee..4fbc5f2a1 100644
+--- a/Amugram/Tools/modern-backport/Test-StoriesSingleGestureOwner.ps1
++++ b/Amugram/Tools/modern-backport/Test-StoriesSingleGestureOwner.ps1
+@@ -25,6 +25,8 @@ $viewChanged = Read-Method 'private void StoriesScrollViewer_ViewChanged(object
+ $searchVisibility = Read-Method 'private void UpdateChatSearchHeaderVisibility(double verticalOffset)'
+ $collapseForTab = Read-Method 'private void CollapseStoriesForNonChatTab()'
+ $folderSelection = Read-Method 'private void FolderPager_SelectionChanged(object sender, SelectionChangedEventArgs e)'
++$rawMoveTrace = Read-Method 'private void TraceStoriesPointerMove(string source, uint pointerId, Windows.Foundation.Point current)'
++$pullGesture = Read-Method 'private bool HandleStoriesPullGesture(double deltaY)'
+ $xaml = [IO.File]::ReadAllText((Resolve-Path (Join-Path $PSScriptRoot '../../Amugram/Views/MainPage.xaml')))
+ $root = Read-Method 'private void StoriesList_RootPointerMoved(object sender, PointerRoutedEventArgs e)'
+ 
+@@ -41,6 +43,14 @@ if (-not $move.Contains('deltaY >= 44') -or
+     throw 'Keep chat-list movement native and make both release paths commit only after the completed pull.'
+ }
+ 
++if ($move.Contains('stories.main.move')) { throw 'HandleStoriesPointerMoved must not trace every raw move.' }
++if (-not $rawMoveTrace.Contains('_storiesPointerRawMoveTraced') -or -not $rawMoveTrace.Contains('stories.main.input.move')) {
++    throw 'Keep the once-per-gesture raw pointer trace.'
++}
++if (-not $pullGesture.Contains('chats.searchHeader pullReveal') -or -not $source.Contains('stories.main.pullCapture')) {
++    throw 'Keep the pull reveal and capture transition diagnostics.'
++}
++
+ if (-not $searchVisibility.Contains('verticalOffset > 72') -or
+     $searchVisibility.Contains('SetChatSearchHeaderCompact(false, verticalOffset)')) {
+     throw 'Ordinary scrolling may hide Search, but returning to the top must not reveal it without a pull.'

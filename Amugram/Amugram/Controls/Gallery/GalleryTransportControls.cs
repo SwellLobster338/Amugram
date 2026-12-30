@@ -1,10 +1,8 @@
-using System.Linq;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Markup;
-using Windows.UI.Xaml.Media;
 
 namespace Amugram.Controls.Gallery
 {
@@ -71,6 +69,16 @@ namespace Amugram.Controls.Gallery
             DependencyProperty.Register("Header", typeof(object), typeof(GalleryTransportControls), new PropertyMetadata(null));
 
         #endregion
+
+        // Optional video actions placed beside the playback commands.
+        public object VideoActions
+        {
+            get => GetValue(VideoActionsProperty);
+            set => SetValue(VideoActionsProperty, value);
+        }
+
+        public static readonly DependencyProperty VideoActionsProperty =
+            DependencyProperty.Register(nameof(VideoActions), typeof(object), typeof(GalleryTransportControls), new PropertyMetadata(null));
 
         #region Footer
 
@@ -176,34 +184,13 @@ namespace Amugram.Controls.Gallery
 
         #endregion
 
-        public bool IsVisible
-        {
-            get
-            {
-                var child = VisualTreeHelper.GetChild(this, 0) as FrameworkElement;
-                if (child == null)
-                {
-                    return true;
-                }
-
-                var states = VisualStateManager.GetVisualStateGroups(child);
-                if (states == null)
-                {
-                    return true;
-                }
-
-                var control = states.FirstOrDefault(x => x.Name == "ControlPanelVisibilityStates");
-                if (control == null)
-                {
-                    return true;
-                }
-
-                return control.CurrentState?.Name == "ControlPanelFadeIn";
-            }
-        }
+        // The visual state may still be animating when a tap arrives. Keep the
+        // requested state independently so a photo tap toggles it exactly once.
+        public bool IsVisible { get; private set; }
 
         public new void Show()
         {
+            IsVisible = true;
             //if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 5))
             //{
             //    base.Show();
@@ -216,6 +203,7 @@ namespace Amugram.Controls.Gallery
 
         public new void Hide()
         {
+            IsVisible = false;
             //if (ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 5))
             //{
             //    base.Hide();

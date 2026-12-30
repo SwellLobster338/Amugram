@@ -113,7 +113,8 @@ namespace Amugram.Views.Popups
             if (_mode == "mine")
             {
                 var page = await Request(new GetReceivedGifts("", new MessageSenderUser(Service.Options.MyId), 0, false, false, false, false, false, false, false, false, false, _offset, 40)) as ReceivedGifts;
-                if (IsClosed || generation != _generation || page == null) return;
+                if (IsClosed || generation != _generation) return;
+                if (page == null) throw new InvalidOperationException(Strings.Resources.UnknownError);
                 foreach (var gift in page.Gifts.Where(x => x.CanBeTransferred && !string.IsNullOrEmpty(x.ReceivedGiftId)))
                 {
                     if (Tiles.Any(x => (x.Item as ReceivedGift)?.ReceivedGiftId == gift.ReceivedGiftId)) continue;

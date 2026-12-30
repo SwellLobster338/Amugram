@@ -14,12 +14,12 @@
     <UserControl.Resources>
         <Style x:Key="MobileChatSearchTextBoxStyle" TargetType="TextBox">
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="MinHeight" Value="{StaticResource AmugramMobileTouchPreferred}" />
-            <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Foreground" Value="{ThemeResource PageHeaderForegroundBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}" />
-            <Setter Property="BorderThickness" Value="{ThemeResource TextControlBorderThemeThickness}" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
             <Setter Property="FontSize" Value="{StaticResource AmugramMobileTypeBody}" />
             <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Auto" />
@@ -27,7 +27,8 @@
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
             <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False" />
-            <Setter Property="Padding" Value="8,4,4,5" />
+            <Setter Property="Padding" Value="2,6,4,6" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
@@ -39,7 +40,7 @@
                                     <VisualState x:Name="Disabled">
                                         <Storyboard>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBackgroundDisabled}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="BorderBrush">
                                                 <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBorderBrushDisabled}" />
@@ -62,41 +63,35 @@
                                                 <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBorderBrushPointerOver}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBackgroundPointerOver}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlForegroundPointerOver}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="FromElement" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlForegroundPointerOver}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Focused">
                                         <Storyboard>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlPlaceholderForegroundFocused}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="Background">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBackgroundFocused}" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="BorderBrush">
                                                 <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBorderBrushFocused}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlForegroundFocused}" />
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement" Storyboard.TargetProperty="RequestedTheme">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="Light" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="FromElement" Storyboard.TargetProperty="Foreground">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlForegroundFocused}" />
-                                            </ObjectAnimationUsingKeyFrames>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="FromElement" Storyboard.TargetProperty="RequestedTheme">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="Light" />
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                             </ObjectAnimationUsingKeyFrames>
                                         </Storyboard>
                                     </VisualState>
@@ -121,48 +116,49 @@
                                         <VisualState.Setters>
                                             <Setter Target="FromElement.Visibility" Value="Collapsed"/>
                                             <Setter Target="MemberElement.Visibility" Value="Collapsed"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Content" Value="{CustomResource SearchFilterByType}"/>
-                                            <Setter Target="ContentElement.Padding" Value="4,4,6,5"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="4,4,6,5"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Text" Value="{CustomResource SearchFilterByType}"/>
+                                            <Setter Target="ContentElement.Padding" Value="2,6,4,6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="2,6,4,6"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Members">
                                         <VisualState.Setters>
                                             <Setter Target="FromElement.Visibility" Value="Visible"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Content" Value="{CustomResource SearchMembers}"/>
-                                            <Setter Target="ContentElement.Padding" Value="0,4,6,5"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="0,4,6,5"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Text" Value="{CustomResource SearchMembers}"/>
+                                            <Setter Target="ContentElement.Padding" Value="0,6,4,6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="0,6,4,6"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="TextByMember">
                                         <VisualState.Setters>
                                             <Setter Target="FromElement.Visibility" Value="Visible"/>
                                             <Setter Target="MemberElement.Visibility" Value="Visible"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Content" Value="{CustomResource Search}"/>
-                                            <Setter Target="ContentElement.Padding" Value="4,4,6,5"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="4,4,6,5"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Text" Value="{CustomResource Search}"/>
+                                            <Setter Target="ContentElement.Padding" Value="2,6,4,6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="2,6,4,6"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="TextByMedia">
                                         <VisualState.Setters>
                                             <Setter Target="FromElement.Visibility" Value="Collapsed"/>
                                             <Setter Target="MemberElement.Visibility" Value="Visible"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Content" Value="{CustomResource Search}"/>
-                                            <Setter Target="ContentElement.Padding" Value="4,4,6,5"/>
-                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="4,4,6,5"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Text" Value="{CustomResource Search}"/>
+                                            <Setter Target="ContentElement.Padding" Value="2,6,4,6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Padding" Value="2,6,4,6"/>
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="34" />
+                                <ColumnDefinition Width="0" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="34" />
+                                <ColumnDefinition Width="0" />
                             </Grid.ColumnDefinitions>
                             <Border x:Name="BorderElement"
-                                    Grid.Row="1"
+                                    CornerRadius="20"
+                                    Grid.Row="0"
                                     Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}"
                                     BorderThickness="{TemplateBinding BorderThickness}"
@@ -174,7 +170,7 @@
                                             Content="{CustomResource SearchFrom}"
                                             Margin="{TemplateBinding BorderThickness}"
                                             VerticalAlignment="Center"
-                                            Padding="0,4,0,5"/>
+                                            Padding="0,0,0,0"/>
                             <ContentControl x:Name="MemberElement"
                                             Grid.Column="2"
                                             Visibility="Collapsed"
@@ -182,11 +178,13 @@
                                             Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
                                             Margin="{TemplateBinding BorderThickness}"
                                             VerticalAlignment="Center"
-                                            Padding="0,4,0,5"/>
+                                            Padding="0,0,0,0"/>
 
                             <ScrollViewer x:Name="ContentElement"
-                                          Grid.Row="1"
+                                          Grid.Row="0"
                                           Grid.Column="3"
+                                          FontSize="{TemplateBinding FontSize}"
+                                          FontFamily="{TemplateBinding FontFamily}"
                                           HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
                                           HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                           VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
@@ -199,15 +197,16 @@
                                           IsTabStop="False"
                                           AutomationProperties.AccessibilityView="Raw"
                                           ZoomMode="Disabled" />
-                            <ContentControl x:Name="PlaceholderTextContentPresenter"
-                                            Grid.Row="1"
+                            <TextBlock x:Name="PlaceholderTextContentPresenter" Opacity="0.65"
+                                            Grid.Row="0"
                                             Grid.Column="3"
-                                            Foreground="{ThemeResource TextControlPlaceholderForeground}"
+                                            FontSize="{TemplateBinding FontSize}"
+                                            FontFamily="{TemplateBinding FontFamily}"
+                                            Foreground="{ThemeResource PageHeaderForegroundBrush}"
                                             Margin="{TemplateBinding BorderThickness}"
                                             Padding="{TemplateBinding Padding}"
-                                            IsTabStop="False"
                                             Grid.ColumnSpan="2"
-                                            Content="{CustomResource Search}"
+                                            Text="{CustomResource Search}"
                                             IsHitTestVisible="False" />
                         </Grid>
                     </ControlTemplate>
@@ -218,34 +217,6 @@
 
     <Grid x:Name="LayoutRoot"
           AutomationProperties.Name="{CustomResource Search}">
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="SearchLayoutStates">
-                <VisualState x:Name="PhoneLayout">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="0" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="SearchPanel.(Grid.Row)" Value="0" />
-                        <Setter Target="SearchPanel.(Grid.Column)" Value="0" />
-                        <Setter Target="SearchPanel.(Grid.ColumnSpan)" Value="4" />
-                        <Setter Target="SearchPrevious.(Grid.Row)" Value="1" />
-                        <Setter Target="SearchPrevious.(Grid.Column)" Value="0" />
-                        <Setter Target="SearchNext.(Grid.Row)" Value="1" />
-                        <Setter Target="SearchNext.(Grid.Column)" Value="1" />
-                        <Setter Target="RightPanel.(Grid.Row)" Value="1" />
-                        <Setter Target="RightPanel.(Grid.Column)" Value="2" />
-                        <Setter Target="RightPanel.(Grid.ColumnSpan)" Value="2" />
-                        <Setter Target="CloseButton.(Grid.Row)" Value="0" />
-                        <Setter Target="CloseButton.(Grid.Column)" Value="4" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="WideLayout">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="560" />
-                    </VisualState.StateTriggers>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -253,37 +224,52 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Border Grid.Row="1"
-                Margin="8,8,8,0"
-                Padding="4"
-                Style="{StaticResource AmugramMobileSurfaceCardStyle}">
-            <Grid x:Name="TopPanel" Background="Transparent">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+                Background="{ThemeResource PageHeaderBackgroundBrush}"
+                BorderBrush="{ThemeResource PageHeaderBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="0">
+            <Grid x:Name="TopPanel" Background="{ThemeResource TelegramSeparatorMediumBrush}" MinHeight="48"
+                  HorizontalAlignment="Stretch">
+
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border x:Name="SearchPanel"
                         Grid.Row="0"
-                        Grid.Column="2"
+                        Grid.Column="0"
                         MinWidth="0"
-                        MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                        MinHeight="40"
                         Margin="0"
                         Padding="0"
                         Background="Transparent"
+                        CornerRadius="20"
                         AutomationProperties.Name="{CustomResource Search}">
                     <Grid MinWidth="0">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                    <controls:GlyphButton x:Name="QueryButton"
+                            Click="Search_Click"
+                            Grid.Column="0"
+                            Glyph="&#xE721;"
+                            Width="40"
+                            Height="40"
+                            HorizontalAlignment="Center"
+                            MinHeight="40"
+                            FontSize="16" Radius="20" Background="Transparent" BorderThickness="0"
+                            AllowFocusOnInteraction="True"
+                            AutomationProperties.Name="{CustomResource Search}"
+                            ToolTipService.ToolTip="{CustomResource Search}"
+                            VerticalAlignment="Center"
+                            Visibility="Visible" />
+
                     <local:ChatSearchTextBox
                         x:Name="Field"
                         Text="{x:Bind ViewModel.Query, Mode=OneWay}"
@@ -294,8 +280,10 @@
                         GotFocus="Field_GotFocus"
                         LostFocus="Field_LostFocus"
                         Style="{StaticResource MobileChatSearchTextBoxStyle}"
+                        HorizontalAlignment="Stretch"
+                        VerticalContentAlignment="Center"
                         VerticalAlignment="Center"
-                        Grid.Column="0" />
+                        Grid.Column="1" />
 
                     <TextBlock x:Name="SelectedItemLabel"
                                Text="{x:Bind ConvertOf(ViewModel.SelectedIndex, ViewModel.Items.TotalCount), Mode=OneWay, FallbackValue=''}"
@@ -311,32 +299,19 @@
                                TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis"
                                IsHitTestVisible="False"
-                               Grid.Column="1" />
+                               Grid.Column="2" />
 
                     <Button x:Name="DeleteButton"
                             Click="Delete_Click"
                             Style="{StaticResource TextDeleteButtonStyle}"
                             IsTabStop="False"
-                            Grid.Column="2"
-                            MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                            Grid.Column="3"
+                            MinWidth="40"
+                            MinHeight="40"
                             AutomationProperties.Name="{CustomResource Delete}"
                             ToolTipService.ToolTip="{CustomResource Delete}"
                             VerticalAlignment="Stretch"
                             Visibility="Collapsed" />
-                    <controls:GlyphButton x:Name="QueryButton"
-                            Click="Search_Click"
-                            Grid.Column="3"
-                            Glyph="&#xE721;"
-                            Width="{StaticResource AmugramMobileTouchPreferred}"
-                            MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                            FontSize="{StaticResource GlyphButtonFontSize}"
-                            AllowFocusOnInteraction="True"
-                            AutomationProperties.Name="{CustomResource Search}"
-                            ToolTipService.ToolTip="{CustomResource Search}"
-                            VerticalAlignment="Stretch"
-                            Visibility="Visible" />
                     </Grid>
                 </Border>
 
@@ -345,79 +320,56 @@
                     Command="{x:Bind ViewModel.PreviousCommand}"
                     Glyph="&#xE0A0;"
                     AllowFocusOnInteraction="False"
-                    FontSize="{StaticResource GlyphButtonFontSize}"
+                    FontSize="16" Radius="20" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="{CustomResource AccDescrSearchPrev}"
                     ToolTipService.ToolTip="{CustomResource AccDescrSearchPrev}"
-                    MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                    MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                    Width="40"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Height="40"
                     Grid.Row="0"
-                    Grid.Column="0" />
+                    Grid.Column="1" />
                 <controls:GlyphButton
                     x:Name="SearchNext"
                     Command="{x:Bind ViewModel.NextCommand}"
                     Glyph="&#xE0A1;"
                     AllowFocusOnInteraction="False"
-                    FontSize="{StaticResource GlyphButtonFontSize}"
+                    FontSize="16" Radius="20" Background="Transparent" BorderThickness="0"
                     AutomationProperties.Name="{CustomResource AccDescrSearchNext}"
                     ToolTipService.ToolTip="{CustomResource AccDescrSearchNext}"
-                    MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                    MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                    Width="40"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Height="40"
                     Grid.Row="0"
-                    Grid.Column="1" />
+                    Grid.Column="2" />
 
-                <Grid x:Name="RightPanel" Grid.Row="0" Grid.Column="3">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <Grid x:Name="RightPanel" Grid.Row="0" Grid.Column="3" VerticalAlignment="Center">
                     <Grid x:Name="ToolsPanel">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <controls:GlyphButton
-                            Click="FilterByMember_Click"
-                            Glyph="&#xE2AF;"
-                            AllowFocusOnInteraction="False"
-                            Visibility="{x:Bind ViewModel.IsFromEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
-                            AutomationProperties.Name="{CustomResource AccDescrSearchByUser}"
-                            ToolTipService.ToolTip="{CustomResource AccDescrSearchByUser}"
-                            MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                            FontSize="{StaticResource GlyphButtonFontSize}" />
-                        <controls:GlyphButton
-                            Click="FilterByMedia_Click"
-                            Glyph="&#xEA69;"
-                            AllowFocusOnInteraction="False"
-                            FontSize="{StaticResource GlyphButtonFontSize}"
-                            AutomationProperties.Name="{CustomResource SearchFilterByType}"
-                            ToolTipService.ToolTip="{CustomResource SearchFilterByType}"
-                            Visibility="Visible"
-                            MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                            Grid.Column="1" />
-                        <controls:GlyphButton
-                            Command="{x:Bind ViewModel.Dialog.JumpDateCommand}"
-                            Glyph="&#xE163;"
-                            AllowFocusOnInteraction="False"
-                            FontSize="{StaticResource GlyphButtonFontSize}"
-                            AutomationProperties.Name="{CustomResource JumpToDate}"
-                            ToolTipService.ToolTip="{CustomResource JumpToDate}"
-                            MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                            Grid.Column="2" />
+                        <Button Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0" Background="Transparent" BorderThickness="0"
+                                AutomationProperties.Name="{CustomResource SearchFilterByType}">
+                            <FontIcon Glyph="&#xE712;" FontSize="16" />
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Name="MemberFilterItem" Text="{CustomResource AccDescrSearchByUser}" Click="FilterByMember_Click" />
+                                    <MenuFlyoutItem Text="{CustomResource SearchFilterByType}" Click="FilterByMedia_Click" />
+                                    <MenuFlyoutItem x:Name="DateFilterItem" Text="{CustomResource JumpToDate}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                     </Grid>
-
                 </Grid>
 
                 <controls:GlyphButton x:Name="CloseButton"
                                       Click="Close_Click"
-                                      Glyph="&#xE10A;"
+                                      Glyph="&#xE10A;" Radius="20" Background="Transparent" BorderThickness="0"
                                       FontSize="16"
                                       AutomationProperties.Name="{CustomResource Close}"
                                       ToolTipService.ToolTip="{CustomResource Close}"
-                                      MinWidth="{StaticResource AmugramMobileTouchPreferred}"
-                                      MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                                      Width="40"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                                      Height="40"
                                       Grid.Row="0"
                                       Grid.Column="4" />
             </Grid>

@@ -1,4 +1,4 @@
-﻿<!-- Unigram 2738a528, GPL-3.0. -->
+<!-- Unigram 2738a528, GPL-3.0. -->
 <local:HostedPage x:Class="Amugram.Views.Settings.SettingsLanguagePage"
                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -23,31 +23,25 @@
                 <StackPanel>
                     <Grid Margin="12,8,12,4">
                         <TextBox x:Name="SearchField"
+                                 Style="{StaticResource AmugramSettingsSearchStyle}"
+                                 Margin="0"
                                  AutomationProperties.Name="{CustomResource Desktop.Search}"
                                  Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  PlaceholderText="{CustomResource Desktop.Search}"
                                  PreventKeyboardDisplayOnProgrammaticFocus="True"
                                  MinHeight="{StaticResource AmugramMobileTouchPreferred}"
                                  FontSize="{StaticResource AmugramMobileTypeBody}"
-                                 Padding="44,8,12,8"
+                                 Height="44"
+                                 Padding="12,0"
+                                 VerticalContentAlignment="Center"
                                  InputScope="Search" />
-
-                        <controls:GlyphButton FontFamily="ms-appx:///Assets/Fonts/DesktopTelegram.ttf#Telegram"
-                                              Glyph="&#xE721;"
-                                              FontSize="16"
-                                              Width="{StaticResource AmugramMobileTouchPreferred}"
-                                              Height="{StaticResource AmugramMobileTouchPreferred}"
-                                              IsTabStop="False"
-                                              AutomationProperties.AccessibilityView="Raw"
-                                              IsHitTestVisible="False"
-                                              HorizontalAlignment="Left"
-                                              VerticalAlignment="Center" />
                     </Grid>
 
                     <controls:HeaderedControl Header="{CustomResource Desktop.TranslateMessages}"
                                               Footer="{CustomResource Desktop.TranslateMessagesInfo1}"
                                               Radius="{StaticResource AmugramMobileRadiusCard}">
-                        <controls:DesktopSettingsCheckBox IsChecked="{x:Bind ViewModel.TranslateMessages, Mode=TwoWay}"
+                        <controls:DesktopSettingsCheckBox Style="{StaticResource AmugramSettingsCheckBoxStyle}"
+                                                          IsChecked="{x:Bind ViewModel.TranslateMessages, Mode=TwoWay}"
                                                           Content="{CustomResource Desktop.ShowTranslateButton}"
                                                           MinHeight="{StaticResource AmugramMobileRowMinimum}"
                                                           Padding="{StaticResource AmugramMobileListRowPadding}"
@@ -59,7 +53,8 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <controls:DesktopSettingsCheckBox Click="ChangeTranslateChat_Click"
+                            <controls:DesktopSettingsCheckBox Style="{StaticResource AmugramSettingsCheckBoxStyle}"
+                                                              Click="ChangeTranslateChat_Click"
                                                               IsFaux="True"
                                                               IsChecked="{x:Bind ViewModel.TranslateChats, Mode=OneWay}"
                                                               Content="{CustomResource Desktop.ShowTranslateChatButton}"
@@ -136,7 +131,6 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <TextBlock VerticalAlignment="Bottom"
                                        Style="{StaticResource AmugramMobileBodyTextStyle}"
@@ -147,10 +141,6 @@
                                        TextWrapping="NoWrap"
                                        TextTrimming="CharacterEllipsis"
                                        Grid.Row="1" />
-                            <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}"
-                                       Height="1"
-                                       Margin="0,6,0,0"
-                                       Grid.Row="2" />
                         </Grid>
                     </RadioButton>
                 </DataTemplate>

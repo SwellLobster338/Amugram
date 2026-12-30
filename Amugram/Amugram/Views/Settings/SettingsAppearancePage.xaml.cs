@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using Amugram.Common;
 using Amugram.Converters;
 using Amugram.Services;
@@ -24,6 +25,8 @@ namespace Amugram.Views.Settings
         {
             InitializeComponent();
             DataContext = TLContainer.Current.Resolve<SettingsAppearanceViewModel>();
+            ViewModel.Items.CollectionChanged += ThemeItems_CollectionChanged;
+            UpdateAppearanceLoadingVisibility();
 
             var preview = ElementCompositionPreview.GetElementVisual(Preview);
             preview.Clip = preview.Compositor.CreateInsetClip();
@@ -42,11 +45,25 @@ namespace Amugram.Views.Settings
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             ViewModel.PropertyChanged += OnPropertyChanged;
+            ViewModel.Items.CollectionChanged -= ThemeItems_CollectionChanged;
+            ViewModel.Items.CollectionChanged += ThemeItems_CollectionChanged;
+            UpdateAppearanceLoadingVisibility();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             ViewModel.PropertyChanged -= OnPropertyChanged;
+            ViewModel.Items.CollectionChanged -= ThemeItems_CollectionChanged;
+        }
+
+        private void ThemeItems_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            UpdateAppearanceLoadingVisibility();
+        }
+
+        private void UpdateAppearanceLoadingVisibility()
+        {
+            AppearanceLoading.Visibility = ViewModel.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Wallpaper_Click(object sender, RoutedEventArgs e)

@@ -31,6 +31,8 @@ namespace Amugram.Views.Popups
     public sealed partial class SharePopup : ContentPopup
     {
         public ShareViewModel ViewModel => DataContext as ShareViewModel;
+        private int _selectionVersion;
+        private bool _closing;
 
         private SharePopup()
         {
@@ -50,6 +52,8 @@ namespace Amugram.Views.Popups
                 if (items != null && string.Equals(SearchField.Text, items.Query))
                 {
                     await items.LoadMoreItemsAsync(2);
+                    if (!ReferenceEquals(ViewModel.Search, items) || !string.Equals(SearchField.Text, items.Query))
+                        return;
                     await items.LoadMoreItemsAsync(3);
                 }
             });
@@ -97,6 +101,52 @@ namespace Amugram.Views.Popups
             return dialog.ViewModel.SelectedItems.FirstOrDefault();
         }
 
+        public static async Task<Chat> PickRequestChatAsync(IProtoService service, long botId, string requestId, KeyboardButtonTypeRequestChat request, string title)
+        {
+            if (service == null || request == null || botId == 0 || string.IsNullOrWhiteSpace(requestId) || requestId.Length > 256)
+                return null;
+
+            bool IsEligible(Chat chat)
+            {
+                if (chat == null) return false;
+                if (chat.Type is ChatTypeBasicGroup basicType)
+                {
+                    if (request.ChatIsChannel) return false;
+                    if (request.RestrictChatIsForum && request.ChatIsForum) return false;
+                    if (request.RestrictChatHasUsername && request.ChatHasUsername) return false;
+                    if (request.ChatIsCreated && !(service.GetBasicGroup(basicType.BasicGroupId)?.Status is ChatMemberStatusCreator))
+                        return false;
+                    return true;
+                }
+
+                if (chat.Type is ChatTypeSupergroup superType)
+                {
+                    var supergroup = service.GetSupergroup(superType.SupergroupId);
+                    if (supergroup == null || superType.IsChannel != request.ChatIsChannel) return false;
+                    if (request.RestrictChatIsForum && supergroup.IsForum != request.ChatIsForum) return false;
+                    var hasUsername = supergroup.Usernames?.ActiveUsernames?.Count > 0;
+                    if (request.RestrictChatHasUsername && hasUsername != request.ChatHasUsername) return false;
+                    if (request.ChatIsCreated && !(supergroup.Status is ChatMemberStatusCreator)) return false;
+                    return true;
+                }
+
+                return false;
+            }
+
+            var dialog = GetForCurrentView();
+            dialog.ViewModel.Title = title;
+            var confirm = await dialog.PickAsync(new long[0], SearchChatsType.All, ListViewSelectionMode.Single,
+                allowEmptySelection: false, chatPredicate: IsEligible);
+            if (confirm != ContentDialogResult.Primary) return null;
+
+            var selected = dialog.ViewModel.SelectedItems.FirstOrDefault();
+            if (selected == null || !IsEligible(selected)) return null;
+
+            var checkedResult = await service.SendAsync(new ShareChatWithBot(
+                new KeyboardButtonSourceWebApp(botId, requestId), request.Id, selected.Id, true));
+            return checkedResult is Ok ? selected : null;
+        }
+
         public static async Task<User> PickUserAsync(ICacheService cacheService, string title)
         {
             return cacheService.GetUser(await PickChatAsync(title));
@@ -107,12 +157,12 @@ namespace Amugram.Views.Popups
             return await PickChatsAsync(title, selected, SearchChatsType.Private);
         }
 
-        public static async Task<IList<Chat>> PickChatsAsync(string title, long[] selected, SearchChatsType type)
+        public static async Task<IList<Chat>> PickChatsAsync(string title, long[] selected, SearchChatsType type, bool allowEmptySelection = false)
         {
             var dialog = GetForCurrentView();
             dialog.ViewModel.Title = title;
 
-            var confirm = await dialog.PickAsync(selected, type);
+            var confirm = await dialog.PickAsync(selected, type, allowEmptySelection: allowEmptySelection);
             if (confirm != ContentDialogResult.Primary)
             {
                 return null;
@@ -151,6 +201,23 @@ namespace Amugram.Views.Popups
             ViewModel.Clear();
             ViewModel.SwitchInline = switchInline;
             ViewModel.SwitchInlineBot = bot;
+
+            return ShowAsync();
+        }
+
+        public Task<ContentDialogResult> ShowAsync(string query, User bot, IList<string> chatTypes, Func<bool> navigationGuard = null)
+        {
+            ChatsPanel.SelectionMode = ListViewSelectionMode.Single;
+            ViewModel.SearchType = SearchChatsType.All;
+            ViewModel.IsCommentEnabled = false;
+            ViewModel.IsSendAsCopyEnabled = false;
+            ViewModel.IsChatSelection = false;
+
+            ViewModel.Clear();
+            ViewModel.SwitchInlineQuery = query ?? string.Empty;
+            ViewModel.SwitchInlineBot = bot;
+            ViewModel.SwitchInlineChatTypes = chatTypes;
+            ViewModel.SwitchInlineNavigationGuard = navigationGuard;
 
             return ShowAsync();
         }
@@ -282,13 +349,14 @@ namespace Amugram.Views.Popups
             return ShowAsync();
         }
 
-        public Task<ContentDialogResult> PickAsync(IList<long> selectedItems, SearchChatsType type, ListViewSelectionMode selectionMode = ListViewSelectionMode.Multiple, bool allowEmptySelection = false)
+        public Task<ContentDialogResult> PickAsync(IList<long> selectedItems, SearchChatsType type, ListViewSelectionMode selectionMode = ListViewSelectionMode.Multiple, bool allowEmptySelection = false, Func<Chat, bool> chatPredicate = null)
         {
             ChatsPanel.SelectionMode = selectionMode;
             ViewModel.SearchType = type;
             ViewModel.IsCommentEnabled = false;
             ViewModel.IsSendAsCopyEnabled = false;
             ViewModel.IsChatSelection = true;
+            ViewModel.ChatPredicate = chatPredicate;
 
             ViewModel.Clear();
             ViewModel.AllowEmptySelection = allowEmptySelection;
@@ -578,7 +646,7 @@ namespace Amugram.Views.Popups
                             var highligher = new TextHighlighter();
                             highligher.Foreground = new SolidColorBrush(Colors.Red);
                             highligher.Background = new SolidColorBrush(Colors.Transparent);
-                            highligher.Ranges.Add(new TextRange { StartIndex = 1, Length = result.Query.Length });
+                            highligher.Ranges.Add(new Windows.UI.Xaml.Documents.TextRange { StartIndex = 1, Length = result.Query.Length });
 
                             subtitle.TextHighlighters.Add(highligher);
                         }
@@ -674,7 +742,7 @@ namespace Amugram.Views.Popups
             {
                 DialogsSearchListView.Visibility = Visibility.Visible;
 
-                if (string.IsNullOrEmpty(SearchField.Text))
+                if (string.IsNullOrEmpty(SearchField.Text) && ViewModel.SwitchInlineChatTypes == null && ViewModel.ChatPredicate == null)
                 {
                     var top = ViewModel.TopChats = new TopChatsCollection(ViewModel.ProtoService, new TopChatCategoryUsers(), 30);
                     await top.LoadMoreItemsAsync(0);
@@ -684,7 +752,8 @@ namespace Amugram.Views.Popups
                     ViewModel.TopChats = null;
                 }
 
-                var items = ViewModel.Search = new SearchChatsCollection(ViewModel.ProtoService, SearchField.Text, null, ViewModel.SearchType);
+                var items = ViewModel.Search = new SearchChatsCollection(ViewModel.ProtoService, SearchField.Text, null, ViewModel.SearchType,
+                    inlineSwitchChatTypes: ViewModel.SwitchInlineChatTypes, chatPredicate: ViewModel.ChatPredicate);
                 await items.LoadMoreItemsAsync(0);
                 await items.LoadMoreItemsAsync(1);
             }
@@ -750,6 +819,7 @@ namespace Amugram.Views.Popups
 
         private async void ListView_ItemClick(object sender, ItemClickEventArgs e)
         {
+            var selectionVersion = ++_selectionVersion;
             var item = e.ClickedItem;
             if (item is SearchResult result)
             {
@@ -766,10 +836,22 @@ namespace Amugram.Views.Popups
 
             if (item is User user)
             {
-                var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
-                if (response is Chat)
+                try
                 {
+                    var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
+                    if (_closing || selectionVersion != _selectionVersion) return;
+                    if (response is Error error)
+                    {
+                        await MessagePopup.ShowAsync(error.Message, Strings.Resources.ShareSendTo, Strings.Resources.OK);
+                        return;
+                    }
                     item = response as Chat;
+                }
+                catch (Exception ex)
+                {
+                    if (!_closing && selectionVersion == _selectionVersion)
+                        await MessagePopup.ShowAsync(ex.Message, Strings.Resources.ShareSendTo, Strings.Resources.OK);
+                    return;
                 }
             }
 
@@ -823,11 +905,14 @@ namespace Amugram.Views.Popups
 
         private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
+            _closing = false;
             Window.Current.CoreWindow.CharacterReceived += OnCharacterReceived;
         }
 
         private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
         {
+            _closing = true;
+            ++_selectionVersion;
             ViewModel.PropertyChanged -= OnPropertyChanged;
             Window.Current.CoreWindow.CharacterReceived -= OnCharacterReceived;
         }

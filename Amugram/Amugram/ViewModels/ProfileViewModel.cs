@@ -52,6 +52,7 @@ namespace Amugram.ViewModels
         private readonly UserCommonChatsViewModel _userCommonChatsViewModel;
         private readonly SupergroupMembersViewModel _supergroupMembersVieModel;
         private int _chatGeneration;
+        private int _linkedChatOpeningGeneration = -1;
         private int _reportGeneration;
         private bool _reportInProgress;
 
@@ -125,7 +126,9 @@ namespace Amugram.ViewModels
         public override Task OnNavigatedToAsync(object parameter, NavigationMode mode, IDictionary<string, object> state)
         {
             ++_chatGeneration;
-            var chatId = (long)parameter;
+            var chatId = parameter is string route && route.StartsWith("current-chat:", StringComparison.Ordinal)
+                ? long.Parse(route.Substring("current-chat:".Length), System.Globalization.CultureInfo.InvariantCulture)
+                : (long)parameter;
             Chat = ProtoService.GetChat(chatId);
             // A profile route is keyed by a chat ID, while the self identity is a
             // user ID. They are usually numerically equal, but Saved Messages is
@@ -213,7 +216,9 @@ namespace Amugram.ViewModels
                 }
             }
 
-            return base.OnNavigatedToAsync(parameter, mode, state);
+            // Child profile models expect a chat ID, not the route context used
+            // by the profile's navigation actions.
+            return base.OnNavigatedToAsync(chatId, mode, state);
         }
 
         public override Task OnNavigatedFromAsync(IDictionary<string, object> pageState, bool suspending)
@@ -385,7 +390,7 @@ namespace Amugram.ViewModels
         }
 
         public RelayCommand SendMessageCommand { get; }
-        private void SendMessageExecute()
+        private async void SendMessageExecute()
         {
             var chat = _chat;
             if (chat == null)
@@ -395,12 +400,12 @@ namespace Amugram.ViewModels
 
             if (chat.Type is ChatTypeSupergroup super && super.IsChannel)
             {
-                var fullInfo = CacheService.GetSupergroupFull(chat);
-                if (fullInfo != null && fullInfo.LinkedChatId != 0)
-                {
-                    NavigationService.NavigateToChat(fullInfo.LinkedChatId);
-                    return;
-                }
+                await OpenLinkedChatAsync(chat, super.SupergroupId);
+
+                // This action represents the linked discussion chat for a
+                // channel. If the channel has no linked chat, there is no
+                // meaningful destination; the profile hides the action too.
+                return;
             }
 
             NavigationService.NavigateToChat(chat);
@@ -1074,23 +1079,39 @@ namespace Amugram.ViewModels
         }
 
         public RelayCommand DiscussCommand { get; }
-        private void DiscussExecute()
+        private async void DiscussExecute()
         {
             var chat = _chat;
-            if (chat == null)
-            {
-                return;
-            }
+            if (chat?.Type is ChatTypeSupergroup super && super.IsChannel)
+                await OpenLinkedChatAsync(chat, super.SupergroupId);
+        }
 
-            if (chat.Type is ChatTypeSupergroup)
+        private async Task OpenLinkedChatAsync(Chat chat, long supergroupId)
+        {
+            var generation = _chatGeneration;
+            if (_linkedChatOpeningGeneration == generation) return;
+            _linkedChatOpeningGeneration = generation;
+            try
             {
                 var fullInfo = CacheService.GetSupergroupFull(chat);
                 if (fullInfo == null)
-                {
-                    return;
-                }
+                    fullInfo = await ProtoService.SendAsync(new GetSupergroupFullInfo(supergroupId)) as SupergroupFullInfo;
+
+                // A late response must never open a discussion over another profile.
+                if (generation != _chatGeneration || _chat?.Id != chat.Id ||
+                    fullInfo == null || fullInfo.LinkedChatId == 0) return;
 
                 NavigationService.NavigateToChat(fullInfo.LinkedChatId);
+            }
+            catch (Exception)
+            {
+                if (generation == _chatGeneration && _chat?.Id == chat.Id)
+                    await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                if (_linkedChatOpeningGeneration == generation)
+                    _linkedChatOpeningGeneration = -1;
             }
         }
 
@@ -1349,9 +1370,19 @@ namespace Amugram.ViewModels
 
 
 
+        public void OpenPersonalChat(Chat chat)
+        {
+            if (chat != null) NavigationService.NavigateToChat(chat);
+        }
+
+        private int _profileLinkNavigationVersion;
+
         public async void OpenUsername(string username)
         {
+            if (string.IsNullOrWhiteSpace(username)) return;
+            var version = ++_profileLinkNavigationVersion;
             var response = await ProtoService.SendAsync(new SearchPublicChat(username));
+            if (version != _profileLinkNavigationVersion) return;
             if (response is Chat chat)
             {
                 if (chat.Type is ChatTypePrivate privata)
@@ -1375,7 +1406,10 @@ namespace Amugram.ViewModels
 
         public async void OpenUser(long userId)
         {
+            if (userId == 0) return;
+            var version = ++_profileLinkNavigationVersion;
             var response = await ProtoService.SendAsync(new CreatePrivateChat(userId, false));
+            if (version != _profileLinkNavigationVersion) return;
             if (response is Chat chat)
             {
                 var user = ProtoService.GetUser(userId);
@@ -1396,7 +1430,7 @@ namespace Amugram.ViewModels
             {
                 if (MessageHelper.IsTelegramUrl(uri))
                 {
-                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
                 }
                 else
                 {

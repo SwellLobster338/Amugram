@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM"><Configuration>Debug</Configuration><Platform>ARM</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM"><Configuration>Release</Configuration><Platform>ARM</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Preview|ARM"><Configuration>Preview</Configuration><Platform>ARM</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Preview|x64"><Configuration>Preview</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A531C716-24BE-4F39-AE62-972DD6B41706}</ProjectGuid>
+    <Keyword>WindowsRuntimeComponent</Keyword><RootNamespace>Amugram.Venetium</RootNamespace>
+    <TargetName>Amugram.Venetium</TargetName><AppContainerApplication>true</AppContainerApplication>
+    <ApplicationType>Windows Store</ApplicationType><ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion>10.0.18362.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.14393.0</WindowsTargetPlatformMinVersion>
+    <DefaultLanguage>en</DefaultLanguage>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType><PlatformToolset>v141</PlatformToolset>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'!='Debug'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" Condition="'$(Platform)'=='ARM'">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\marmasm.props" />
+  </ImportGroup>
+  <ItemDefinitionGroup>
+    <ClCompile><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp17</LanguageStandard><PrecompiledHeader>NotUsing</PrecompiledHeader><CompileAsWinRT>false</CompileAsWinRT>
+    </ClCompile>
+    <Link><AdditionalDependencies>windowsapp.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(AmugramDiagnosticsEnabled)'=='true'">
+    <ClCompile><PreprocessorDefinitions>AMUGRAM_NATIVE_DIAGNOSTICS;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(StoreUpload)'=='true'">
+    <ClCompile><PreprocessorDefinitions>AMUGRAM_STORE_UPLOAD;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(AmugramLocalJitlessProbe)'=='true'">
+    <ClCompile><PreprocessorDefinitions>AMUGRAM_LOCAL_JITLESS_PROBE;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+  </ItemDefinitionGroup>
+  <Target Name="ValidateAmugramNativeDiagnosticsMode" BeforeTargets="ClCompile" Condition="'$(StoreUpload)'=='true'">
+    <Error Condition="'$(AmugramDiagnosticsEnabled)'=='true'" Text="Store uploads must not compile native Amugram diagnostics." />
+  </Target>
+  <ItemGroup>
+    <MARMASM Include="MiniDiagnosticArmSp.asm" Condition="'$(Platform)'=='ARM'" />
+    <ClCompile Include="MiniAppView.cpp"><CompileAsWinRT>true</CompileAsWinRT><PreprocessorDefinitions>_WINRT_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+    <ClCompile Include="MiniHost.cpp" /><ClCompile Include="MiniAllocationSummary.cpp" /><ClCompile Include="client\EngineView.cpp" />
+    <ClCompile Include="client\Log.cpp" /><ClCompile Include="engine\EngineHost.cpp" />
+    <ClInclude Include="MiniAppView.h" /><ClInclude Include="MiniHost.h" /><ClInclude Include="MiniAllocationSummary.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" Condition="'$(Platform)'=='ARM'">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\marmasm.targets" />
+  </ImportGroup>
+</Project>

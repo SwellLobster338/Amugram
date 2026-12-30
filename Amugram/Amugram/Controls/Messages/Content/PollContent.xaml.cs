@@ -19,7 +19,30 @@ namespace Amugram.Controls.Messages.Content
         private MessageViewModel _message;
         public MessageViewModel Message => _message;
 
-        private DispatcherTimer _timeoutTimer;
+        // One UI timer for all loaded polls. Unloaded rows unregister immediately.
+        private static DispatcherTimer _timeoutTimer;
+        private static readonly List<PollContent> TimedPolls = new List<PollContent>();
+
+        private void StartTimeoutTimer()
+        {
+            if (!TimedPolls.Contains(this)) TimedPolls.Add(this);
+            if (_timeoutTimer == null)
+            {
+                _timeoutTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                _timeoutTimer.Tick += (sender, args) =>
+                {
+                    for (int i = TimedPolls.Count - 1; i >= 0; i--)
+                        TimedPolls[i].TimeoutTimer_Tick();
+                };
+            }
+            if (!_timeoutTimer.IsEnabled) _timeoutTimer.Start();
+        }
+
+        private void StopTimeoutTimer()
+        {
+            TimedPolls.Remove(this);
+            if (TimedPolls.Count == 0) _timeoutTimer?.Stop();
+        }
 
         public PollContent(MessageViewModel message)
         {
@@ -34,8 +57,7 @@ namespace Amugram.Controls.Messages.Content
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _timeoutTimer?.Stop();
-            _timeoutTimer = null;
+            StopTimeoutTimer();
             UpdatePollBodyMedia(null);
         }
 
@@ -182,26 +204,18 @@ namespace Amugram.Controls.Messages.Content
                     // don't schedule UI wakeups until the control is visible again.
                     if (IsLoaded)
                     {
-                        if (_timeoutTimer == null)
-                        {
-                            _timeoutTimer = new DispatcherTimer();
-                            _timeoutTimer.Interval = TimeSpan.FromSeconds(1);
-                            _timeoutTimer.Tick += TimeoutTimer_Tick;
-                        }
-
-                        _timeoutTimer.Stop();
-                        _timeoutTimer.Start();
+                        StartTimeoutTimer();
                     }
                 }
                 else
                 {
-                    _timeoutTimer?.Stop();
+                    StopTimeoutTimer();
                     TimeoutLabel.Visibility = Visibility.Collapsed;
                 }
             }
             else
             {
-                _timeoutTimer?.Stop();
+                StopTimeoutTimer();
                 TimeoutLabel.Visibility = Visibility.Collapsed;
             }
 
@@ -284,12 +298,12 @@ namespace Amugram.Controls.Messages.Content
             }
         }
 
-        private void TimeoutTimer_Tick(object sender, object e)
+        private void TimeoutTimer_Tick()
         {
             var poll = _message?.Content as MessagePoll;
             if (poll == null)
             {
-                _timeoutTimer?.Stop();
+                StopTimeoutTimer();
                 return;
             }
 
@@ -302,7 +316,7 @@ namespace Amugram.Controls.Messages.Content
             }
             else
             {
-                _timeoutTimer?.Stop();
+                StopTimeoutTimer();
                 TimeoutLabel.Visibility = Visibility.Collapsed;
             }
         }
@@ -321,7 +335,7 @@ namespace Amugram.Controls.Messages.Content
             }
 
             var button = sender as PollOptionControl;
-            if (button.IsChecked == null)
+            if (button == null || button.IsChecked == null)
             {
                 return;
             }
@@ -389,7 +403,13 @@ namespace Amugram.Controls.Messages.Content
                 if (await dialog.ShowQueuedAsync() != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(dialog.Text)) return;
                 var response = await message.ProtoService.SendAsync(new AddPollOption(message.ChatId, message.Id,
                     new InputPollOption(new FormattedText(dialog.Text.Trim(), new TextEntity[0]), null)));
-                if (response is Error error) await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                if (response is Error error && ReferenceEquals(_message, message))
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            catch (Exception ex)
+            {
+                if (ReferenceEquals(_message, message))
+                    await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
             finally { _addingOption = false; }
         }

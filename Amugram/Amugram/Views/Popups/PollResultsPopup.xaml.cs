@@ -107,6 +107,7 @@ namespace Amugram.Views.Popups
 
         private int _offset;
         private int _remaining;
+        private readonly HashSet<(bool IsChat, long Id)> _seenVoters = new HashSet<(bool, long)>();
 
         public PollResultViewModel(long chatId, long messageId, Poll poll, PollOption option, IProtoService protoService, ICacheService cacheService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(protoService, cacheService, settingsService, aggregator)
@@ -144,6 +145,7 @@ namespace Amugram.Views.Popups
             _hasLoadError = false;
             RaisePropertyChanged(() => LoadingVisibility);
             RaisePropertyChanged(() => LoadErrorVisibility);
+            RaisePropertyChanged(() => LoadMoreLabel);
             try
             {
                 var limit = _option.VoterCount <= 15 ? 15 : 10;
@@ -152,21 +154,48 @@ namespace Amugram.Views.Popups
                 var response = await ProtoService.SendAsync(new GetPollVoters(_chatId, _messageId, PollPresentation.AnswerIndex(_poll, _option), _offset, limit));
                 if (response is PollVoters voters)
                 {
-                    foreach (var voter in voters.Voters) Items.Add(voter);
+                    if (voters.Voters == null || (voters.Voters.Count == 0 && voters.TotalCount > _offset))
+                        throw new System.InvalidOperationException();
+                    foreach (var voter in voters.Voters)
+                    {
+                        if (voter.VoterId is MessageSenderUser user)
+                        {
+                            if (_seenVoters.Add((false, user.UserId))) Items.Add(voter);
+                        }
+                        else if (voter.VoterId is MessageSenderChat chat)
+                        {
+                            if (_seenVoters.Add((true, chat.ChatId))) Items.Add(voter);
+                        }
+                        else if (voter.VoterId != null)
+                        {
+                            Items.Add(voter);
+                        }
+                    }
                     _offset += voters.Voters.Count;
                     _remaining = voters.Voters.Count == 0 ? 0 : System.Math.Max(0, voters.TotalCount - _offset);
                     RaisePropertyChanged(() => LoadMoreLabel);
                     RaisePropertyChanged(() => LoadMoreVisibility);
                 }
-                else if (response is Error error)
+                else if (response is Error)
                 {
                     _remaining = System.Math.Max(1, _option.VoterCount - _offset);
                     _hasLoadError = true;
                     RaisePropertyChanged(() => LoadMoreLabel);
                     RaisePropertyChanged(() => LoadMoreVisibility);
                     RaisePropertyChanged(() => LoadErrorVisibility);
-                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.PollResults, Strings.Resources.OK);
                 }
+                else
+                {
+                    throw new System.InvalidOperationException();
+                }
+            }
+            catch (System.Exception)
+            {
+                _remaining = System.Math.Max(1, _option.VoterCount - _offset);
+                _hasLoadError = true;
+                RaisePropertyChanged(() => LoadMoreLabel);
+                RaisePropertyChanged(() => LoadMoreVisibility);
+                RaisePropertyChanged(() => LoadErrorVisibility);
             }
             finally
             {
@@ -179,6 +208,7 @@ namespace Amugram.Views.Popups
         {
             get
             {
+                if (_hasLoadError) return Strings.Resources.Retry;
                 if (_remaining > 0)
                 {
                     return Locale.Declension("ShowVotes", _remaining);

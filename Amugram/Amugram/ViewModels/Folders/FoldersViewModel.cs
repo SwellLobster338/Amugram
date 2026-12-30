@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Collections;
@@ -126,10 +127,26 @@ namespace Amugram.ViewModels.Folders
         }
 
         public RelayCommand<RecommendedChatFolder> RecommendCommand { get; }
-        private void RecommendExecute(RecommendedChatFolder filter)
+        private readonly HashSet<RecommendedChatFolder> _creatingFolders = new HashSet<RecommendedChatFolder>();
+        private async void RecommendExecute(RecommendedChatFolder filter)
         {
-            Recommended.Remove(filter);
-            ProtoService.Send(new CreateChatFolder(filter.Folder));
+            if (filter?.Folder == null || !_creatingFolders.Add(filter)) return;
+            try
+            {
+                var result = await ProtoService.SendAsync(new CreateChatFolder(filter.Folder));
+                if (result is ChatFolderInfo)
+                    Recommended.Remove(filter);
+                else if (result is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            catch (System.Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _creatingFolders.Remove(filter);
+            }
         }
 
         public RelayCommand<ChatFolderInfo> EditCommand { get; }
@@ -139,15 +156,50 @@ namespace Amugram.ViewModels.Folders
         }
 
         public RelayCommand<ChatFolderInfo> DeleteCommand { get; }
+        private bool _reorderingFolders;
+        public async Task MoveFolderAsync(ChatFolderInfo folder, int direction)
+        {
+            if (_reorderingFolders || folder == null || (direction != -1 && direction != 1)) return;
+            var ids = Items.Select(item => item.Id).ToList();
+            var index = ids.IndexOf(folder.Id);
+            var target = index + direction;
+            if (index < 0 || target < 0 || target >= ids.Count) return;
+            var previous = ids[target];
+            ids[target] = ids[index];
+            ids[index] = previous;
+            _reorderingFolders = true;
+            try
+            {
+                var result = await ProtoService.SendAsync(new ReorderChatFolders(ids.ToArray(), 0));
+                if (result is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            catch (System.Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally { _reorderingFolders = false; }
+        }
+        private readonly HashSet<int> _deletingFolders = new HashSet<int>();
         private async void DeleteExecute(ChatFolderInfo filter)
         {
-            var confirm = await MessagePopup.ShowAsync(Strings.Resources.FilterDeleteAlert, Strings.Resources.FilterDelete, Strings.Resources.Delete, Strings.Resources.Cancel);
-            if (confirm != ContentDialogResult.Primary)
+            if (filter == null || !_deletingFolders.Add(filter.Id)) return;
+            try
             {
-                return;
+                var confirm = await MessagePopup.ShowAsync(Strings.Resources.FilterDeleteAlert, Strings.Resources.FilterDelete, Strings.Resources.Delete, Strings.Resources.Cancel);
+                if (confirm != ContentDialogResult.Primary) return;
+                var result = await ProtoService.SendAsync(new DeleteChatFolder(filter.Id, new long[0]));
+                if (result is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
-
-            ProtoService.Send(new DeleteChatFolder(filter.Id, new long[0]));
+            catch (System.Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _deletingFolders.Remove(filter.Id);
+            }
         }
 
         public RelayCommand CreateCommand { get; }

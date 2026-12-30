@@ -235,12 +235,16 @@ namespace Amugram.Services
                 var incoming = ReceiveServerAsync(connected);
                 try
                 {
-                    var deadline = Task.Delay(TimeSpan.FromSeconds(15), _cancel.Token);
-                    var first = await Task.WhenAny(_firstResponse.Task, outgoing, incoming, deadline);
-                    if (first == deadline && !_receivedServerData && !_cancel.IsCancellationRequested)
+                    using (var deadlineCancellation = CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token))
                     {
-                        TgWsRoutes.Rejected(_protocol, selectedRoute);
-                        throw new TimeoutException("WebSocket connected but MTProto server did not reply");
+                        var deadline = Task.Delay(TimeSpan.FromSeconds(15), deadlineCancellation.Token);
+                        var first = await Task.WhenAny(_firstResponse.Task, outgoing, incoming, deadline);
+                        deadlineCancellation.Cancel();
+                        if (first == deadline && !_receivedServerData && !_cancel.IsCancellationRequested)
+                        {
+                            TgWsRoutes.Rejected(_protocol, selectedRoute);
+                            throw new TimeoutException("WebSocket connected but MTProto server did not reply");
+                        }
                     }
                     var completed = await Task.WhenAny(outgoing, incoming);
                     if (ReferenceEquals(completed, incoming) && !_receivedServerData && !_cancel.IsCancellationRequested)

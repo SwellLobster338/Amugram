@@ -5360,6 +5360,15 @@
   <data name="InstantView" xml:space="preserve">
     <value>ПОСМОТРЕТЬ</value>
   </data>
+  <data name="InstantViewUnavailable" xml:space="preserve">
+    <value>Не удалось загрузить эту страницу. Откройте ссылку в браузере или попробуйте позже.</value>
+  </data>
+  <data name="MiniAppMemoryLimit" xml:space="preserve">
+    <value>Для Mini App не хватает памяти. Закройте другие приложения и повторите попытку.</value>
+  </data>
+  <data name="MiniAppLoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить Mini App. Проверьте подключение и повторите попытку.</value>
+  </data>
   <data name="InstantViewNightMode" xml:space="preserve">
     <value>Тёмная тема будет автоматически включаться в ночное время</value>
   </data>
@@ -5557,6 +5566,33 @@
   <data name="KeyboardShortcuts" xml:space="preserve">
     <value>Сочетания клавиш</value>
   </data>
+  <data name="ShortcutPressCombination" xml:space="preserve">
+    <value>Нажмите нужную комбинацию клавиш</value>
+  </data>
+  <data name="ShortcutCategoryApp" xml:space="preserve"><value>Приложение</value></data>
+  <data name="ShortcutCategoryChats" xml:space="preserve"><value>Чаты</value></data>
+  <data name="ShortcutCategoryFolders" xml:space="preserve"><value>Папки</value></data>
+  <data name="ShortcutClose" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="ShortcutLock" xml:space="preserve"><value>Заблокировать</value></data>
+  <data name="ShortcutMinimize" xml:space="preserve"><value>Свернуть</value></data>
+  <data name="ShortcutQuit" xml:space="preserve"><value>Выйти</value></data>
+  <data name="ShortcutSearch" xml:space="preserve"><value>Поиск</value></data>
+  <data name="ShortcutPreviousChat" xml:space="preserve"><value>Предыдущий чат</value></data>
+  <data name="ShortcutNextChat" xml:space="preserve"><value>Следующий чат</value></data>
+  <data name="ShortcutFirstChat" xml:space="preserve"><value>Первый чат</value></data>
+  <data name="ShortcutLastChat" xml:space="preserve"><value>Последний чат</value></data>
+  <data name="ShortcutSelfChat" xml:space="preserve"><value>Избранное</value></data>
+  <data name="ShortcutPreviousFolder" xml:space="preserve"><value>Предыдущая папка</value></data>
+  <data name="ShortcutNextFolder" xml:space="preserve"><value>Следующая папка</value></data>
+  <data name="ShortcutAllChats" xml:space="preserve"><value>Все чаты</value></data>
+  <data name="ShortcutFolder1" xml:space="preserve"><value>Папка 1</value></data>
+  <data name="ShortcutFolder2" xml:space="preserve"><value>Папка 2</value></data>
+  <data name="ShortcutFolder3" xml:space="preserve"><value>Папка 3</value></data>
+  <data name="ShortcutFolder4" xml:space="preserve"><value>Папка 4</value></data>
+  <data name="ShortcutFolder5" xml:space="preserve"><value>Папка 5</value></data>
+  <data name="ShortcutFolder6" xml:space="preserve"><value>Папка 6</value></data>
+  <data name="ShortcutLastFolder" xml:space="preserve"><value>Последняя папка</value></data>
+  <data name="ShortcutArchive" xml:space="preserve"><value>Архив</value></data>
   <data name="KickFromBroadcast" xml:space="preserve">
     <value>Удалить из списка рассылки</value>
   </data>
@@ -8714,7 +8750,7 @@
     <value>Пользовательское соглашение и конфиденциальность</value>
   </data>
   <data name="PrivacyPolicyUrl" xml:space="preserve">
-    <value>https://github.com/SwellLobster338/Amugram/blob/main/PRIVACY-POLICY.md</value>
+    <value>https://swelllobster338.github.io/Amugram-Privacy/</value>
   </data>
   <data name="PrivacyProfilePhoto" xml:space="preserve">
     <value>Фотография профиля</value>
@@ -9300,6 +9336,24 @@
   </data>
   <data name="SaveToDownloads" xml:space="preserve">
     <value>Сохранить в загрузки</value>
+  </data>
+  <data name="WebAppDownloadTitle" xml:space="preserve">
+    <value>Скачать файл?</value>
+  </data>
+  <data name="WebAppDownloadPrompt" xml:space="preserve">
+    <value>Mini App «{1}» просит сохранить файл «{0}».</value>
+  </data>
+  <data name="WebAppDownloadCompleteTitle" xml:space="preserve">
+    <value>Файл скачан</value>
+  </data>
+  <data name="WebAppDownloadCompletePrompt" xml:space="preserve">
+    <value>Файл сохранён в выбранную папку.</value>
+  </data>
+  <data name="WebAppDownloadFailedTitle" xml:space="preserve">
+    <value>Не удалось скачать файл</value>
+  </data>
+  <data name="WebAppDownloadFailedPrompt" xml:space="preserve">
+    <value>Проверьте подключение и свободное место.</value>
   </data>
   <data name="SaveToGallery" xml:space="preserve">
     <value>Сохранить в галерею</value>
@@ -11955,4 +12009,11 @@
   <data name="StoryReactionRemove" xml:space="preserve"><value>Убрать реакцию</value></data>
   <data name="StoryReactionUnavailable" xml:space="preserve"><value>Нет доступных реакций для этой истории.</value></data>
   <data name="StoryReactionFailed" xml:space="preserve"><value>Не удалось поставить реакцию: </value></data>
+  <data name="VideoChatStarted" xml:space="preserve"><value>Видеочат начался</value></data>
+  <data name="VideoChatStartedByYou" xml:space="preserve"><value>Вы начали видеочат</value></data>
+  <data name="VideoChatStartedBy" xml:space="preserve"><value>{0} начал(а) видеочат</value></data>
+  <data name="VideoChatEndedByYou" xml:space="preserve"><value>Вы завершили видеочат · {0}</value></data>
+  <data name="VideoChatEndedBy" xml:space="preserve"><value>{0} завершил(а) видеочат · {1}</value></data>
+  <data name="VideoChatScheduled" xml:space="preserve"><value>Видеочат запланирован на {0}</value></data>
+  <data name="MiniAppLocationPrompt" xml:space="preserve"><value>Разрешить {0} доступ к вашему местоположению?</value></data>
 </root>

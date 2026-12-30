@@ -40,11 +40,20 @@ namespace Amugram.Views.Settings
         {
             if (args.InRecycleQueue)
             {
+                if (args.ItemContainer.ContentTemplateRoot is Grid recycled)
+                {
+                    recycled.Tag = null;
+                    if (recycled.Children.Count > 0 && recycled.Children[0] is Image image)
+                    {
+                        image.Source = null;
+                    }
+                }
                 return;
             }
 
             var wallpaper = args.Item as Background;
             var root = args.ItemContainer.ContentTemplateRoot as Grid;
+            root.Tag = wallpaper;
 
             var check = root.Children[1] as UIElement;
             check.Visibility = wallpaper.Id == ViewModel.SelectedItem?.Id ? Visibility.Visible : Visibility.Collapsed;
@@ -63,6 +72,11 @@ namespace Amugram.Views.Settings
                 {
                     var bitmap = new BitmapImage();
                     await bitmap.SetSourceAsync(stream);
+
+                    if (!ReferenceEquals(root.Tag, wallpaper))
+                    {
+                        return;
+                    }
 
                     var content = root.Children[0] as Image;
                     content.Source = bitmap;

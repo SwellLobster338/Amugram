@@ -14,6 +14,7 @@ namespace Amugram.Services
         private readonly Dictionary<long, List<OrderedChat>> _recordedChatPositions = new Dictionary<long, List<OrderedChat>>();
         private readonly DefaultDictionary<int, bool> _haveFullChatList = new DefaultDictionary<int, bool>();
         private readonly HashSet<int> _initializedChatLists = new HashSet<int>();
+        private readonly Dictionary<int, int> _loadedChatListCounts = new Dictionary<int, int>();
         private readonly Dictionary<int, TaskCompletionSource<BaseObject>> _loadingChatLists = new Dictionary<int, TaskCompletionSource<BaseObject>>();
 
         private void SetChatPositions(Chat chat, IList<ChatPosition> positions)
@@ -23,6 +24,30 @@ namespace Amugram.Services
             {
                 // The old position belongs to the index, not to the mutable Chat.
                 // Rehydrating a Chat or mutating a ChatPosition must not strand rows.
+                if (_recordedChatPositions.TryGetValue(chat.Id, out var indexed))
+                {
+                    int i = 0;
+                    bool unchanged = true;
+                    foreach (var position in positions)
+                    {
+                        if (position.Order == 0) continue;
+                        if (i >= indexed.Count || indexed[i].Order != position.Order ||
+                            indexed[i].ListId != position.List.ToId())
+                        {
+                            unchanged = false;
+                            break;
+                        }
+                        i++;
+                    }
+                    if (unchanged && i == indexed.Count)
+                    {
+                        // Metadata such as pin/source can still change. Keep the
+                        // latest TDLib positions without removing and reinserting
+                        // identical entries in every sorted chat index.
+                        chat.Positions = positions;
+                        return;
+                    }
+                }
                 if (_recordedChatPositions.TryGetValue(chat.Id, out var previous))
                     foreach (var item in previous) _chatList[item.ListId].Remove(item);
 
@@ -50,6 +75,23 @@ namespace Amugram.Services
             {
                 var id = GetIdFromChatList(chatList);
                 return SliceKnownChats(_chatList[id], 0, limit, _haveFullChatList[id], limit);
+            }
+        }
+
+        public bool IsChatListLoaded(ChatList chatList)
+        {
+            lock (_chatList)
+            {
+                var id = GetIdFromChatList(chatList);
+                return _initializedChatLists.Contains(id) || _haveFullChatList[id];
+            }
+        }
+
+        public bool IsChatListLoading(ChatList chatList)
+        {
+            lock (_chatList)
+            {
+                return _loadingChatLists.ContainsKey(GetIdFromChatList(chatList));
             }
         }
 
@@ -90,7 +132,14 @@ namespace Amugram.Services
                 // Cached chats can arrive from unrelated updates before LoadChats.
                 // Their count does not establish that the ordered prefix is loaded.
                 initialized = _initializedChatLists.Contains(listId) || haveFullList;
-                missing = haveFullList ? 0 : initialized ? Math.Max(0, requestedCount - sorted.Count) : requestedCount;
+                var loadedCount = _loadedChatListCounts.TryGetValue(listId, out var loaded) ? loaded : 0;
+                // LoadChats may return Ok before all UpdateNewChat positions have
+                // reached this cache. Count the successful request as covered so
+                // another caller cannot immediately issue the same load and get
+                // TDLib's 404 for a list it has already started loading.
+                missing = haveFullList ? 0 : initialized
+                    ? Math.Max(0, requestedCount - Math.Max(sorted.Count, loadedCount))
+                    : requestedCount;
 
                 hasKnownSlice = sorted.Count > offset;
                 if (hasKnownSlice || haveFullList)
@@ -139,8 +188,11 @@ namespace Amugram.Services
 
         private async Task LoadChatListAsync(ChatList chatList, int listId, int count, TaskCompletionSource<BaseObject> pendingLoad)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var started = System.Diagnostics.Stopwatch.StartNew();
-            StartupDiagnostics.Stage($"Chats.load.begin:list={listId}:count={count}");
+            var diagnosticInstance = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+            StartupDiagnostics.Stage($"Chats.load.begin:session={_session}:instance={diagnosticInstance}:list={listId}:count={count}");
+#endif
             BaseObject response;
             try
             {
@@ -157,7 +209,11 @@ namespace Amugram.Services
                 if (response is Ok)
                 {
                     lock (_chatList)
+                    {
                         _initializedChatLists.Add(listId);
+                        var loadedCount = _loadedChatListCounts.TryGetValue(listId, out var previous) ? previous : 0;
+                        _loadedChatListCounts[listId] = Math.Max(loadedCount, count);
+                    }
                 }
                 ApplyLoadChatsResult(listId, response);
             }
@@ -168,10 +224,12 @@ namespace Amugram.Services
                     if (_loadingChatLists.TryGetValue(listId, out var current) && ReferenceEquals(current, pendingLoad))
                         _loadingChatLists.Remove(listId);
                 }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 var result = response is Error error
                     ? $"Error:{error.Code}:{error.Message?.Replace('\r', ' ').Replace('\n', ' ')}"
                     : response?.GetType().Name;
-                StartupDiagnostics.Stage($"Chats.load.end:list={listId}:ms={started.ElapsedMilliseconds}:result={result}");
+                StartupDiagnostics.Stage($"Chats.load.end:session={_session}:instance={diagnosticInstance}:list={listId}:ms={started.ElapsedMilliseconds}:result={result}");
+#endif
                 pendingLoad.TrySetResult(response);
             }
         }

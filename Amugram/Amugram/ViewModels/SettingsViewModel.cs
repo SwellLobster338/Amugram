@@ -62,9 +62,21 @@ namespace Amugram.ViewModels
         }
 
         private Task _accountRefresh;
+        private int _accountRefreshGeneration;
+
+        public override Task OnNavigatedFromAsync(IDictionary<string, object> pageState, bool suspending)
+        {
+            if (!suspending)
+            {
+                _accountRefreshGeneration++;
+                _accountRefresh = null;
+            }
+            return base.OnNavigatedFromAsync(pageState, suspending);
+        }
+
         public Task RefreshAccountAsync()
         {
-            return _accountRefresh == null || _accountRefresh.IsCompleted ? (_accountRefresh = LoadAccountAsync()) : _accountRefresh;
+            return _accountRefresh == null || _accountRefresh.IsCompleted ? (_accountRefresh = LoadAccountAsync(_accountRefreshGeneration)) : _accountRefresh;
         }
 
         public Task<BaseObject> SetEmojiStatusAsync(EmojiStatus emojiStatus)
@@ -94,13 +106,13 @@ namespace Amugram.ViewModels
             return ProtoService.SendAsync(new SetProfileAccentColor(profileAccentColorId, user.ProfileBackgroundCustomEmojiId));
         }
 
-        private async Task LoadAccountAsync()
+        private async Task LoadAccountAsync(int generation)
         {
             // Don't make Settings depend on the timing of the legacy option/user caches.
             // GetMe is authoritative and CreatePrivateChat(force:true) is explicitly
             // allowed to construct the self chat without another network round-trip.
             var me = await ProtoService.SendAsync(new GetMe()) as User;
-            if (me == null)
+            if (generation != _accountRefreshGeneration || me == null)
             {
                 return;
             }
@@ -114,6 +126,7 @@ namespace Amugram.ViewModels
             RaisePropertyChanged(nameof(ProfileAccentColorButtonVisibility));
 
             var response = await ProtoService.SendAsync(new CreatePrivateChat(me.Id, true));
+            if (generation != _accountRefreshGeneration) return;
             if (response is Chat chat)
             {
                 Chat = chat;
@@ -126,7 +139,7 @@ namespace Amugram.ViewModels
                     full = await ProtoService.SendAsync(new GetUserFullInfo(me.Id)) as UserFullInfo;
                 }
 
-                if (full != null)
+                if (generation == _accountRefreshGeneration && full != null)
                 {
                     Delegate?.UpdateUserFullInfo(chat, me, full, false, false);
                 }
@@ -258,16 +271,17 @@ namespace Amugram.ViewModels
         public RelayCommand AskCommand { get; }
         private async void AskExecute()
         {
+            var generation = _accountRefreshGeneration;
             var text = Regex.Replace(Strings.Resources.AskAQuestionInfo, "<!\\[CDATA\\[(.*?)\\]\\]>", "$1");
 
             var confirm = await MessagePopup.ShowAsync(text, Strings.Resources.AskAQuestion, Strings.Resources.AskButton, Strings.Resources.Cancel);
-            if (confirm == ContentDialogResult.Primary)
+            if (confirm == ContentDialogResult.Primary && generation == _accountRefreshGeneration)
             {
                 var response = await ProtoService.SendAsync(new GetSupportUser());
-                if (response is User user)
+                if (generation == _accountRefreshGeneration && response is User user)
                 {
                     response = await ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
-                    if (response is Chat chat)
+                    if (generation == _accountRefreshGeneration && response is Chat chat)
                     {
                         NavigationService.NavigateToChat(chat);
                     }

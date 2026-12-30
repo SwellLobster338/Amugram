@@ -53,7 +53,7 @@ namespace Amugram.Controls.Messages.Content
                 previous.ChatId == message.ChatId && previous.Id == message.Id &&
                 big?.Photo != null && _textureFileId == big.Photo.Id &&
                 string.Equals(_textureFilePath, big.Photo.Local?.Path, StringComparison.Ordinal) &&
-                Texture.Source != null;
+                HasTextureImage();
             if (!keepCurrentTexture)
             {
                 ResetTexture();
@@ -203,7 +203,7 @@ namespace Amugram.Controls.Messages.Content
             _textureGeneration++;
             _textureFileId = 0;
             _textureFilePath = null;
-            Texture.Source = null;
+            Texture.Background = null;
         }
 
         private void SetPhotoSource(File file, uint sourceWidth, uint sourceHeight, bool fileUri)
@@ -217,7 +217,7 @@ namespace Amugram.Controls.Messages.Content
 
             if (_textureFileId == file.Id &&
                 string.Equals(_textureFilePath, path, StringComparison.Ordinal) &&
-                Texture.Source != null)
+                HasTextureImage())
             {
                 return;
             }
@@ -240,7 +240,7 @@ namespace Amugram.Controls.Messages.Content
                 var generation = ++_textureGeneration;
                 bitmap.ImageFailed += (sender, args) =>
                 {
-                    if (generation == _textureGeneration && ReferenceEquals(Texture.Source, bitmap))
+                    if (generation == _textureGeneration && IsTextureImage(bitmap))
                     {
                         ResetTexture();
                     }
@@ -248,12 +248,28 @@ namespace Amugram.Controls.Messages.Content
 
                 _textureFileId = file.Id;
                 _textureFilePath = path;
-                Texture.Source = bitmap;
+                Texture.Background = new ImageBrush
+                {
+                    ImageSource = bitmap,
+                    Stretch = Stretch.UniformToFill,
+                    AlignmentX = AlignmentX.Center,
+                    AlignmentY = AlignmentY.Center
+                };
             }
             catch
             {
                 ResetTexture();
             }
+        }
+
+        private bool HasTextureImage()
+        {
+            return Texture.Background is ImageBrush brush && brush.ImageSource != null;
+        }
+
+        private bool IsTextureImage(BitmapImage bitmap)
+        {
+            return Texture.Background is ImageBrush brush && ReferenceEquals(brush.ImageSource, bitmap);
         }
 
         private static uint ToDecodeDimension(int dimension)
@@ -278,10 +294,21 @@ namespace Amugram.Controls.Messages.Content
 
         private void UpdateThumbnail(MessageViewModel message, File file)
         {
+            // A late thumbnail update must not replace the full image already
+            // assigned to this recycled message. ResetTexture clears the id
+            // whenever the message or its full-size file changes.
+            if (_textureFileId != 0 && HasTextureImage()) return;
             if (file.Local.IsDownloadingCompleted)
             {
                 //Background = new ImageBrush { ImageSource = new BitmapImage(new Uri("file:///" + file.Local.Path)), Stretch = Stretch.UniformToFill };
-                Background = new ImageBrush { ImageSource = PlaceholderHelper.GetBlurred(file.Local.Path, message.IsSecret() ? 15 : 3), Stretch = Stretch.UniformToFill };
+                Background = null;
+                Texture.Background = new ImageBrush
+                {
+                    ImageSource = PlaceholderHelper.GetBlurred(file.Local.Path, message.IsSecret() ? 15 : 3),
+                    Stretch = Stretch.UniformToFill,
+                    AlignmentX = AlignmentX.Center,
+                    AlignmentY = AlignmentY.Center
+                };
             }
             else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
             {

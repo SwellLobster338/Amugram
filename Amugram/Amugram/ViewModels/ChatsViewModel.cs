@@ -1147,7 +1147,19 @@ namespace Amugram.ViewModels
 
                 if (scheduleFlush)
                 {
-                    _viewModel.BeginOnUIThread(FlushPendingChatPositionUpdates);
+                    // Chat-position bursts can arrive while the first chat-list
+                    // frame is still being laid out. Let input and rendering
+                    // work run first, then apply the coalesced latest state.
+                    // Removals still cancel their queued entry before this flush.
+                    var dispatcher = _viewModel.Dispatcher ?? Amugram.Navigation.WindowContext.Default()?.Dispatcher;
+                    if (dispatcher != null)
+                    {
+                        dispatcher.Dispatch(FlushPendingChatPositionUpdates, Windows.UI.Core.CoreDispatcherPriority.Low);
+                    }
+                    else
+                    {
+                        _viewModel.BeginOnUIThread(FlushPendingChatPositionUpdates);
+                    }
                 }
             }
 

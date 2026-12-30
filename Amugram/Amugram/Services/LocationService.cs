@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Controls;
 using Amugram.Common;
-using Windows.ApplicationModel.ExtendedExecution;
 using Windows.Devices.Enumeration;
 using Windows.Devices.Geolocation;
 using Windows.System;
@@ -14,9 +13,6 @@ namespace Amugram.Services
 {
     public interface ILocationService
     {
-        Task<Geolocator> StartTrackingAsync();
-        void StopTracking();
-
         Task<Location> GetPositionAsync();
 
         Task<List<Venue>> GetVenuesAsync(long chatId, double latitude, double longitude, string query = null);
@@ -31,135 +27,6 @@ namespace Amugram.Services
         {
             _protoService = protoService;
             _cacheService = cacheService;
-        }
-
-        private Geolocator _locator;
-        private ExtendedExecutionSession _session;
-        private bool _liveLocationTracking;
-        private readonly System.Threading.SemaphoreSlim _trackingLock = new System.Threading.SemaphoreSlim(1, 1);
-        private int _trackingGeneration;
-
-        public async Task<Geolocator> StartTrackingAsync()
-        {
-            _liveLocationTracking = true;
-            return await EnsureTrackingAsync();
-        }
-
-        private async Task<Geolocator> EnsureTrackingAsync()
-        {
-            await _trackingLock.WaitAsync();
-            try { return await EnsureTrackingCoreAsync(); }
-            finally { _trackingLock.Release(); }
-        }
-
-        private async Task<Geolocator> EnsureTrackingCoreAsync()
-        {
-            if (!_liveLocationTracking) return null;
-            if (_session != null && _locator != null)
-                return _locator;
-            var generation = _trackingGeneration;
-
-            GeolocationAccessStatus accessStatus;
-            try
-            {
-                accessStatus = await Geolocator.RequestAccessAsync();
-            }
-            catch
-            {
-                return null;
-            }
-
-            if (accessStatus != GeolocationAccessStatus.Allowed)
-            {
-                StartupDiagnostics.Trace("notifications.location.access=" + accessStatus);
-                return null;
-            }
-            if (generation != _trackingGeneration || !_liveLocationTracking) return null;
-
-            if (_locator == null)
-            {
-                try
-                {
-                    _locator = new Geolocator { DesiredAccuracy = PositionAccuracy.Default, ReportInterval = 60000, MovementThreshold = 0 };
-                    _locator.StatusChanged += Location_StatusChanged;
-                }
-                catch
-                {
-                    _locator = null;
-                    return null;
-                }
-            }
-
-            try
-            {
-                var session = new ExtendedExecutionSession
-                {
-                    Description = "Live Location",
-                    Reason = ExtendedExecutionReason.LocationTracking
-                };
-                session.Revoked += ExtendedExecutionSession_Revoked;
-                _session = session;
-
-                var result = await session.RequestExtensionAsync();
-                StartupDiagnostics.Trace("notifications.location.request=" + result);
-                if (result == ExtendedExecutionResult.Allowed && ReferenceEquals(_session, session)
-                    && generation == _trackingGeneration && _liveLocationTracking)
-                {
-                    return _locator;
-                }
-                if (ReferenceEquals(_session, session)) ReleaseTracking();
-            }
-            catch (Exception error)
-            {
-                StartupDiagnostics.Trace("notifications.location.error=" + error.HResult.ToString("X8") + " " + error.Message);
-                ReleaseTracking();
-            }
-
-            return _liveLocationTracking ? _locator : null;
-        }
-
-        public void StopTracking()
-        {
-            _liveLocationTracking = false;
-            StopIfUnused();
-        }
-
-        private void StopIfUnused()
-        {
-            if (!_liveLocationTracking)
-            {
-                ReleaseTracking();
-            }
-        }
-
-        private void ExtendedExecutionSession_Revoked(object sender, ExtendedExecutionRevokedEventArgs args)
-        {
-            // A late callback from an old session must not dispose its replacement.
-            if (!ReferenceEquals(sender, _session)) return;
-            StartupDiagnostics.Trace("notifications.location.revoked=" + args.Reason);
-            ReleaseTracking();
-        }
-
-        private void Location_StatusChanged(Geolocator sender, StatusChangedEventArgs args)
-        {
-            StartupDiagnostics.Trace("location.status=" + args.Status);
-        }
-
-        private void ReleaseTracking()
-        {
-            System.Threading.Interlocked.Increment(ref _trackingGeneration);
-            if (_session != null)
-            {
-                _session.Revoked -= ExtendedExecutionSession_Revoked;
-                _session.Dispose();
-                _session = null;
-            }
-
-            if (_locator != null)
-            {
-                _locator.StatusChanged -= Location_StatusChanged;
-                _locator = null;
-            }
         }
 
         public async Task<Location> GetPositionAsync()

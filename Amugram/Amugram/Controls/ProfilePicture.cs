@@ -27,6 +27,7 @@ namespace Amugram.Controls
         private bool _visible, _settingSource;
         private CancellationTokenSource _retry;
         private bool _fileReady;
+        internal event System.Action<IProtoService, File> AvatarFileReady;
 
         private void Unsubscribe()
         {
@@ -127,6 +128,12 @@ namespace Amugram.Controls
             public void Handle(UpdateFile update) => _owner.ReceiveFile(update.File, _version);
         }
 
+        internal void RefreshFile(IProtoService proto, File file)
+        {
+            if (ReferenceEquals(_proto, proto) && file != null)
+                ReceiveFile(file, _version);
+        }
+
         private void ReceiveFile(File file, int version)
         {
             if (file.Id != Volatile.Read(ref _fileId) || !file.Local.IsDownloadingCompleted) return;
@@ -136,6 +143,7 @@ namespace Amugram.Controls
                 _fileReady = true;
                 _retry?.Cancel();
                 SetBoundSource(PlaceholderHelper.GetAvatarFile(file, _side));
+                AvatarFileReady?.Invoke(_proto, file);
                 MediaTrace.Write("avatar.ready", "file=" + file.Id + " side=" + _side);
             });
         }

@@ -551,11 +551,18 @@ int VideoAnimation::RenderSync(CanvasBitmap^ bitmap, bool preview)
             // alpha-capable VP9 isn't silently ignored by the old YUV420-only
             // branch. Keep an aligned per-animation output buffer so 25-fps
             // playback doesn't allocate/free the full RGBA image every frame.
+            // The caller can request a smaller story bitmap matching its actual
+            // display size. Convert directly into that size instead of uploading
+            // a full-resolution frame and scaling it again in the compositor.
+            const auto bitmapSize = bitmap->SizeInPixels;
+            const auto outputWidth = bitmapSize.Width;
+            const auto outputHeight = bitmapSize.Height;
             if (info->frame->format > AV_PIX_FMT_NONE && info->frame->format < AV_PIX_FMT_NB &&
-                info->pixelWidth > 0 && info->pixelHeight > 0 &&
-                info->pixelWidth <= std::numeric_limits<int32_t>::max() / 4) {
-                const size_t width = static_cast<size_t>(info->pixelWidth);
-                const size_t height = static_cast<size_t>(info->pixelHeight);
+                outputWidth > 0 && outputHeight > 0 &&
+                outputWidth <= std::numeric_limits<int32_t>::max() / 4 &&
+                outputHeight <= std::numeric_limits<int32_t>::max()) {
+                const size_t width = static_cast<size_t>(outputWidth);
+                const size_t height = static_cast<size_t>(outputHeight);
                 const size_t maxSize = std::numeric_limits<size_t>::max();
                 if (width <= maxSize / 4 && height <= maxSize / (width * 4)) {
                     const size_t requiredBytes = width * height * 4;
@@ -571,31 +578,46 @@ int VideoAnimation::RenderSync(CanvasBitmap^ bitmap, bool preview)
 
                     if (info->renderPixels != nullptr && info->renderPixelsCapacity >= requiredBytes) {
                         // Frame format/size may change after decoder reconfigure.
-                        // sws_getCachedContext safely reuses or replaces the scaler.
-                        info->sws_ctx = sws_getCachedContext(
-                            info->sws_ctx,
-                            info->frame->width,
-                            info->frame->height,
-                            (AVPixelFormat)info->frame->format,
-                            info->pixelWidth,
-                            info->pixelHeight,
-                            AV_PIX_FMT_RGBA,
-                            SWS_BILINEAR,
-                            NULL,
-                            NULL,
-                            NULL);
+                        // Avoid entering swscale for each frame when the conversion
+                        // parameters are unchanged. Recreate on any shape change.
+                        if (!info->sws_ctx ||
+                            info->swsSourceWidth != info->frame->width ||
+                            info->swsSourceHeight != info->frame->height ||
+                            info->swsSourceFormat != info->frame->format ||
+                            info->swsOutputWidth != static_cast<int>(outputWidth) ||
+                            info->swsOutputHeight != static_cast<int>(outputHeight)) {
+                            info->sws_ctx = sws_getCachedContext(
+                                info->sws_ctx,
+                                info->frame->width,
+                                info->frame->height,
+                                (AVPixelFormat)info->frame->format,
+                                static_cast<int>(outputWidth),
+                                static_cast<int>(outputHeight),
+                                AV_PIX_FMT_RGBA,
+                                SWS_BILINEAR,
+                                NULL,
+                                NULL,
+                                NULL);
+                            if (info->sws_ctx != nullptr) {
+                                info->swsSourceWidth = info->frame->width;
+                                info->swsSourceHeight = info->frame->height;
+                                info->swsSourceFormat = info->frame->format;
+                                info->swsOutputWidth = static_cast<int>(outputWidth);
+                                info->swsOutputHeight = static_cast<int>(outputHeight);
+                            }
+                        }
 
                         if (info->sws_ctx != nullptr) {
-                            info->dst_data[0] = info->renderPixels;
-                            info->dst_linesize[0] = info->pixelWidth * 4;
+                            uint8_t* outputData[4] = { info->renderPixels, nullptr, nullptr, nullptr };
+                            int outputLines[4] = { static_cast<int>(outputWidth) * 4, 0, 0, 0 };
                             const int scaled = sws_scale(
                                 info->sws_ctx,
                                 info->frame->data,
                                 info->frame->linesize,
                                 0,
                                 info->frame->height,
-                                info->dst_data,
-                                info->dst_linesize);
+                                outputData,
+                                outputLines);
 
                             if (scaled > 0) {
                                 ComPtr<ABI::Microsoft::Graphics::Canvas::ICanvasBitmap> bitmapAbi;

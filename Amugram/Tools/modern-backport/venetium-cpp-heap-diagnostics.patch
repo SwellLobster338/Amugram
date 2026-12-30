@@ -1,0 +1,30 @@
+--- a/venetium_w10m/renderer/vw_webapp_frame_observer.cc
++++ b/venetium_w10m/renderer/vw_webapp_frame_observer.cc
+@@ -27,6 +27,7 @@
+ #include "url/gurl.h"
+ #include "url/origin.h"
+ #include "v8/include/v8.h"
++#include "v8/include/v8-cppgc.h"
+ 
+ namespace venetium_w10m {
+ namespace {
+@@ -428,6 +429,19 @@ void VwWebAppFrameObserver::SampleMemory(unsigned sample) {
+   }
+ #endif
+   v8::Isolate::Scope isolate_scope(isolate_);
++  // Brief statistics read counters only. Do not request GC or detailed
++  // per-object statistics on the renderer thread.
++  if (v8::CppHeap* cpp_heap = isolate_->GetCppHeap()) {
++    const auto stats = cpp_heap->CollectStatistics(cppgc::HeapStatistics::kBrief);
++    NoteF("webapp: memory cpp_sample=%u present=1 committed=%llu "
++          "resident=%llu used=%llu pooled=%llu", sample,
++          static_cast<unsigned long long>(stats.committed_size_bytes),
++          static_cast<unsigned long long>(stats.resident_size_bytes),
++          static_cast<unsigned long long>(stats.used_size_bytes),
++          static_cast<unsigned long long>(stats.pooled_memory_size_bytes));
++  } else {
++    NoteF("webapp: memory cpp_sample=%u present=0 committed=0 resident=0 used=0 pooled=0", sample);
++  }
+   v8::HeapStatistics heap;
+   isolate_->GetHeapStatistics(&heap);
+   v8::HeapCodeStatistics code;

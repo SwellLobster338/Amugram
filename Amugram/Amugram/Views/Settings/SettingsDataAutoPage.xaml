@@ -49,7 +49,6 @@
                         FontSize="{StaticResource AmugramMobileTypeBody}"
                         Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                         Style="{StaticResource CheckButtonStyle}"/>
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                     <ToggleSwitch
                         IsOn="{x:Bind ViewModel.PrivateChats, Mode=TwoWay}"
                         Header="{CustomResource AutodownloadPrivateChats}"
@@ -57,7 +56,6 @@
                         FontSize="{StaticResource AmugramMobileTypeBody}"
                         Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                         Style="{StaticResource CheckButtonStyle}"/>
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                     <ToggleSwitch
                         IsOn="{x:Bind ViewModel.Groups, Mode=TwoWay}"
                         Header="{CustomResource AutodownloadGroupChats}"
@@ -65,7 +63,6 @@
                         FontSize="{StaticResource AmugramMobileTypeBody}"
                         Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                         Style="{StaticResource CheckButtonStyle}"/>
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                     <ToggleSwitch
                         IsOn="{x:Bind ViewModel.Channels, Mode=TwoWay}"
                         Header="{CustomResource AutoDownloadChannels}"
@@ -116,7 +113,6 @@
                                    TextAlignment="Right"
                                    HorizontalAlignment="Right"/>
                     </Grid>
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                 </controls:HeaderedControl>
             </StackPanel>
         </ScrollViewer>

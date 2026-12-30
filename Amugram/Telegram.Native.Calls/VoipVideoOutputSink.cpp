@@ -7,7 +7,7 @@
 #include <initguid.h>
 
 #include "VoipVideoOutputSink.h"
-#if defined(_M_ARM)
+#if defined(_M_ARM) || defined(_M_X64)
 #include <d3d11.h>
 #include <dxgi.h>
 #include <d2d1_3.h>
@@ -19,7 +19,7 @@
 
 namespace winrt::Telegram::Native::Calls::implementation
 {
-#if defined(_M_ARM)
+#if defined(_M_ARM) || defined(_M_X64)
     static CompositionGraphicsDevice CreateW10mCompositionGraphicsDevice(Compositor const& compositor)
     {
         UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;

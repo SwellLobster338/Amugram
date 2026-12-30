@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -132,7 +132,7 @@ namespace Amugram.Controls
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                FontFamily = Application.Current.Resources["EmojiThemeFontFamily"] as FontFamily
+                FontFamily = Application.Current.Resources["SelectedEmojiFontFamily"] as FontFamily
             };
 
             var holder = new ContentControl
@@ -367,7 +367,7 @@ namespace Amugram.Controls
             return new string(characters);
         }
 
-        public static void UpdateNameStatus(IProtoService protoService, object owner, RichTextBlock target, string name, double size)
+        public static void UpdateNameStatus(IProtoService protoService, object owner, RichTextBlock target, string name, double size, bool includeStatus = true)
         {
             if (target == null)
             {
@@ -394,6 +394,11 @@ namespace Amugram.Controls
             var paragraph = new Paragraph();
             paragraph.Inlines.Add(new Run { Text = name ?? string.Empty });
             target.Blocks.Add(paragraph);
+
+            if (!includeStatus)
+            {
+                return;
+            }
 
             var id = GetEmojiStatusCustomEmojiId(owner);
             if (protoService == null || id == 0)
@@ -698,7 +703,7 @@ namespace Amugram.Controls
                 }
                 else
                 {
-                    var bitmap = PlaceholderHelper.GetWebPFrame(file.Local.Path);
+                    var bitmap = PlaceholderHelper.GetWebPFrame(file.Local.Path, Math.Max(1, (int)Math.Ceiling(size)));
                     element = new Image
                     {
                         Width = size,
@@ -800,7 +805,7 @@ namespace Amugram.Controls
                         finally { animation.Dispose(); }
                     }
                 }
-                else if (poster == null) poster = PlaceholderHelper.GetWebPFrame(file.Local.Path);
+                else if (poster == null) poster = PlaceholderHelper.GetWebPFrame(file.Local.Path, Math.Max(1, (int)Math.Ceiling(size)));
                 if (poster == null) return null;
                 lock (_cacheLock)
                 {
@@ -822,9 +827,9 @@ namespace Amugram.Controls
                 if (source == null)
                 {
                     if (thumbnail.Format is ThumbnailFormatWebp)
-                        source = PlaceholderHelper.GetWebPFrame(file.Local.Path);
+                        source = PlaceholderHelper.GetWebPFrame(file.Local.Path, Math.Max(1, (int)Math.Ceiling(size)));
                     else if (thumbnail.Format is ThumbnailFormatJpeg || thumbnail.Format is ThumbnailFormatPng)
-                        source = new BitmapImage(UriEx.GetLocal(file.Local.Path));
+                        source = new BitmapImage { DecodePixelWidth = Math.Max(1, (int)Math.Ceiling(size)), DecodePixelHeight = Math.Max(1, (int)Math.Ceiling(size)), DecodePixelType = DecodePixelType.Logical, UriSource = UriEx.GetLocal(file.Local.Path) };
                     if (source == null) return null;
                     lock (_cacheLock)
                     {

@@ -29,6 +29,31 @@ namespace Amugram.Common
 {
     public class MessageHelper
     {
+        // TDLib wraps user-side bot menu URLs in menu:// and represents the
+        // inherited default as menu://default. Resolve the default separately.
+        internal static bool TryGetBotMenuWebAppUri(BotMenuButton menu, out Uri uri)
+        {
+            uri = null;
+            var value = menu?.Url;
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            const string prefix = "menu://";
+            if (value.StartsWith(prefix, StringComparison.Ordinal)) value = value.Substring(prefix.Length);
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var candidate) || candidate.Scheme != "https" ||
+                !string.IsNullOrEmpty(candidate.UserInfo)) return false;
+            uri = candidate;
+            return true;
+        }
+
+        internal static async Task<BotMenuButton> GetBotWebAppMenuAsync(IProtoService service, long botId)
+        {
+            if (service == null || botId <= 0) return null;
+            // getMenuButton is a bot-account method. User clients obtain the
+            // configured button from the bot's full user information.
+            var full = service.GetUserFull(botId) ?? await service.SendAsync(new GetUserFullInfo(botId)) as UserFullInfo;
+            var menu = full?.BotInfo?.MenuButton;
+            return TryGetBotMenuWebAppUri(menu, out _) ? menu : null;
+        }
+
         public static bool IsAnyCharacterRightToLeft(string s)
         {
             if (s == null)
@@ -383,8 +408,14 @@ namespace Amugram.Common
             }
         }
 
-        public static void OpenTelegramUrl(IProtoService protoService, INavigationService navigation, Uri uri)
+        public static async void OpenTelegramUrl(IProtoService protoService, INavigationService navigation, Uri uri, long sourceChatId = 0)
         { //TODO: Refactor / use new TDlib functions, see "Rewritten links parsing"
+            if (protoService != null && navigation != null &&
+                (IsTelegramScheme(uri) || uri.Segments.Length >= 3 ||
+                 uri.Query.IndexOf("startapp", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                if (await TryOpenMiniAppLinkAsync(protoService, navigation, uri, sourceChatId)) return;
+            }
             if (IsTelegramScheme(uri))
             {
                 OpenTelegramScheme(protoService, navigation, uri);
@@ -520,6 +551,76 @@ namespace Amugram.Common
                         }
                     }
                 }
+            }
+        }
+
+        private static async Task<bool> TryOpenMiniAppLinkAsync(IProtoService service, INavigationService navigation, Uri uri, long sourceChatId)
+        {
+            var origin = navigation.Content;
+            var recognized = false;
+            try
+            {
+                var link = await service.SendAsync(new GetInternalLinkType(uri.AbsoluteUri));
+                string username, start;
+                string shortName = null;
+                WebAppOpenMode mode;
+                if (link is InternalLinkTypeMainWebApp main)
+                {
+                    username = main.BotUsername;
+                    start = main.StartParameter;
+                    mode = main.Mode;
+                }
+                else if (link is InternalLinkTypeWebApp app)
+                {
+                    username = app.BotUsername;
+                    start = app.StartParameter;
+                    shortName = app.WebAppShortName;
+                    mode = app.Mode;
+                }
+                else return false;
+
+                recognized = true;
+                if (!string.IsNullOrEmpty(uri.UserInfo) || string.IsNullOrEmpty(username) ||
+                    (link is InternalLinkTypeWebApp && string.IsNullOrEmpty(shortName))) return true;
+
+                var chat = await service.SendAsync(new SearchPublicChat(username)) as Chat;
+                if (!ReferenceEquals(origin, navigation.Content)) return true;
+                var user = chat?.Type is ChatTypePrivate peer ? service.GetUser(peer.UserId) : null;
+                if (!(user?.Type is UserTypeBot bot) || (shortName == null && !bot.HasMainWebApp))
+                {
+                    await MessagePopup.ShowAsync(Strings.Resources.LinkNotFound, Strings.Resources.AppName, Strings.Resources.OK);
+                    return true;
+                }
+                var parameters = new WebAppOpenParameters { ApplicationName = "Amugram", Mode = mode, Theme = MiniAppTheme.Create() };
+                var response = shortName == null
+                    ? await service.SendAsync(new GetMainWebApp(0, user.Id, start ?? string.Empty, parameters))
+                    : await service.SendAsync(new GetWebAppLinkUrl(0, user.Id, shortName, start ?? string.Empty, false, parameters));
+                if (!ReferenceEquals(origin, navigation.Content)) return true;
+                var address = response is MainWebApp mainApp ? mainApp.Url?.Url : (response as WebAppUrl)?.Url;
+                if (Uri.TryCreate(address, UriKind.Absolute, out var opened) && opened.Scheme == "https" &&
+                    string.IsNullOrEmpty(opened.UserInfo))
+                {
+                    navigation.Navigate(typeof(MiniAppPage), new Dictionary<string, object>
+                    {
+                        ["service"] = service, ["url"] = opened.AbsoluteUri, ["launchId"] = 0L,
+                        ["botId"] = user.Id, ["buttonText"] = string.Empty, ["keyboard"] = false,
+                        ["sourceChatId"] = sourceChatId,
+                        ["canonicalLink"] = MiniAppHomeScreen.IsCanonicalLink(uri) ? uri.AbsoluteUri : null
+                    });
+                }
+                else await MessagePopup.ShowAsync(Strings.Resources.LinkNotFound, Strings.Resources.AppName, Strings.Resources.OK);
+                return true;
+            }
+            catch (Exception)
+            {
+                // Once classified as a Mini App, do not hand the link to the
+                // generic URL opener if resolution or authorization fails.
+                if (recognized && ReferenceEquals(origin, navigation.Content))
+                {
+                    try { await MessagePopup.ShowAsync(Strings.Resources.LinkNotFound, Strings.Resources.AppName, Strings.Resources.OK); }
+                    catch (Exception) { }
+                }
+                return recognized;
             }
         }
 

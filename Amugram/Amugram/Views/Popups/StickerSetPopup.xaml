@@ -79,6 +79,48 @@
             </GridView.ItemsPanel>
         </GridView>
 
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Visibility="{x:Bind ViewModel.IsLoadingStickerSet, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+            IsHitTestVisible="False">
+            <ProgressRing
+                Width="28"
+                Height="28"
+                HorizontalAlignment="Center"
+                IsActive="{x:Bind ViewModel.IsLoadingStickerSet, Mode=OneWay}"
+                AutomationProperties.Name="{CustomResource Loading}"/>
+            <TextBlock
+                Text="{CustomResource Loading}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                TextAlignment="Center"
+                Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <StackPanel
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+            Margin="20,12">
+            <TextBlock
+                Text="{CustomResource ChooseStickerSetNotFound}"
+                Style="{StaticResource BaseTextBlockStyle}"
+                TextAlignment="Center"
+                TextWrapping="Wrap"/>
+            <TextBlock
+                Text="{CustomResource ChooseStickerSetNotFoundInfo}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                TextAlignment="Center"
+                TextWrapping="Wrap"
+                Margin="0,6,0,0"/>
+            <Button Content="{CustomResource Retry}"
+                    Click="Retry_Click"
+                    HorizontalAlignment="Center"
+                    MinHeight="44"
+                    Margin="0,12,0,0"/>
+        </StackPanel>
+
         <Border x:Name="LineBottom" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}" IsHitTestVisible="False" Grid.Row="1"/>
     </Grid>
 </controls:ContentPopup>

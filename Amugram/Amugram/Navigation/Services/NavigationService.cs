@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -251,7 +251,46 @@ namespace Amugram.Navigation.Services
 
             if (!Amugram.Common.DesktopPowerSavingPolicy.AreSmoothTransitionsEnabled) infoOverride = new SuppressNavigationTransitionInfo();
             if (traceFeaturePage) MediaTrace.WriteImmediate("feature.navigation-service.frame.begin", "page=ModernFeaturePage");
-            var result = FrameFacade.Navigate(page, parameter, infoOverride);
+            if (page == typeof(MiniAppPage)) MiniAppPage.PrepareMemoryForNavigation();
+            // A cached chat retains its message visuals while the web engine
+            // is running. On low-memory phones recreate that page on return.
+            var chatPage = page == typeof(MiniAppPage) ? FrameFacade.Frame.Content as ChatPage : null;
+            var previousCacheMode = chatPage?.NavigationCacheMode;
+            var oldChatViewModel = chatPage?.ViewModel;
+            var frame = FrameFacade.Frame;
+            var cacheSize = frame.CacheSize;
+            var trimCache = page == typeof(MiniAppPage) && MiniAppPage.NeedsMemoryRelief();
+            if (trimCache)
+            {
+                frame.CacheSize = 0;
+                // A transition keeps the outgoing chat's visual surface alive
+                // while Chromium is starting on phones with a small quota.
+                infoOverride = new SuppressNavigationTransitionInfo();
+            }
+            if (chatPage != null && Windows.System.MemoryManager.AppMemoryUsageLimit > 0 &&
+                Windows.System.MemoryManager.AppMemoryUsageLimit <= 512UL * 1024 * 1024)
+                chatPage.NavigationCacheMode = NavigationCacheMode.Disabled;
+            bool result;
+            try { result = FrameFacade.Navigate(page, parameter, infoOverride); }
+            finally
+            {
+                if (trimCache) frame.CacheSize = cacheSize;
+                if (chatPage != null && FrameFacade.Frame.Content == chatPage && previousCacheMode.HasValue)
+                    chatPage.NavigationCacheMode = previousCacheMode.Value;
+            }
+            // A cancelled navigation must leave the current chat untouched.
+            if (result && trimCache && chatPage != null &&
+                chatPage.NavigationCacheMode == NavigationCacheMode.Disabled &&
+                FrameFacade.Frame.Content != chatPage)
+            {
+                oldChatViewModel?.Items.ReleaseForMiniApp();
+                // The disabled page cannot be reused on back navigation. Drop
+                // its XAML roots as well as its messages so the outgoing chat
+                // does not retain image surfaces during engine startup.
+                chatPage.Header = null;
+                chatPage.Content = null;
+                chatPage.DataContext = null;
+            }
             if (traceFeaturePage) MediaTrace.WriteImmediate("feature.navigation-service.frame.returned", "result=" + result);
             return result;
         }

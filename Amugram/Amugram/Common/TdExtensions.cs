@@ -721,6 +721,16 @@ namespace Amugram.Common
                 : (InputMessageReplyTo)new InputMessageReplyToMessage(messageId, quote, 0, string.Empty);
         }
 
+        public static InputMessageReplyTo CreateReplyTo(long chatId, long sourceChatId, long messageId, InputTextQuote quote)
+        {
+            if (messageId == 0)
+                return null;
+
+            return sourceChatId != 0 && sourceChatId != chatId
+                ? (InputMessageReplyTo)new InputMessageReplyToExternalMessage(sourceChatId, messageId, quote, 0, string.Empty)
+                : CreateLegacyReplyTo(messageId, quote);
+        }
+
         public static MessageTopic CreateLegacyTopic(long messageThreadId, bool isForumTopic = false)
         {
             if (messageThreadId == 0)

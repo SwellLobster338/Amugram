@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -201,16 +201,25 @@ namespace Amugram.ViewModels
 
         #region Ephemeral content
 
-        public void RevertMessage(MessageViewModel message)
+        private readonly HashSet<(long ChatId, long MessageId)> _pendingEphemeralUndo = new HashSet<(long, long)>();
+
+        public async void RevertMessage(MessageViewModel message)
         {
-            if (message == null || !message.IsOutgoing || message.EphemeralContent == null)
+            if (message == null || !message.IsOutgoing || message.EphemeralContent == null || message.Id == 0) return;
+            var key = (ChatId: message.ChatId, MessageId: message.Id);
+            if (!_pendingEphemeralUndo.Add(key)) return;
+            try
             {
-                return;
+                var response = await ProtoService.SendAsync(new DeleteMessageEphemeralContent(key.ChatId, key.MessageId));
+                if (response is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
-
-            ProtoService.Send(new DeleteMessageEphemeralContent(message.ChatId, message.Id));
+            catch (Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally { _pendingEphemeralUndo.Remove(key); }
         }
-
         #endregion
 
         #region Forward
@@ -603,11 +612,34 @@ namespace Amugram.ViewModels
         #region Retry
 
         public RelayCommand<MessageViewModel> MessageRetryCommand { get; }
+        private readonly HashSet<(long ChatId, long MessageId)> _pendingMessageRetries = new HashSet<(long, long)>();
         private async void MessageRetryExecute(MessageViewModel message)
         {
-            var options = await PreparePaidSendAsync(Chat, null);
-            if (options != null && Chat?.Id == message.ChatId)
-                ProtoService.Send(new ResendMessages(message.ChatId, new[] { message.Id }, null, options.PaidMessageStarCount));
+            if (message == null || Chat?.Id != message.ChatId)
+                return;
+
+            var key = (ChatId: message.ChatId, MessageId: message.Id);
+            if (!_pendingMessageRetries.Add(key)) return;
+            try
+            {
+                var options = await PreparePaidSendAsync(Chat, null);
+                if (options != null && Chat?.Id == message.ChatId)
+                {
+                    var result = await ProtoService.SendAsync(new ResendMessages(message.ChatId, new[] { message.Id }, null, options.PaidMessageStarCount));
+                    if (result is Error error && Chat?.Id == message.ChatId)
+                        await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                }
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.TraceImmediate("message.retry.exception type=" + ex.GetType().Name);
+                if (Chat?.Id == message.ChatId)
+                    await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _pendingMessageRetries.Remove(key);
+            }
         }
 
         #endregion
@@ -738,7 +770,17 @@ namespace Amugram.ViewModels
                 return;
             }
 
-            var response = await ProtoService.SendAsync(new GetMessageLink(chat.Id, message.Id, 0, 0, string.Empty, false, _threadId != 0));
+            BaseObject response;
+            try
+            {
+                response = await ProtoService.SendAsync(new GetMessageLink(chat.Id, message.Id, 0, 0, string.Empty, false, _threadId != 0));
+            }
+            catch (Exception ex)
+            {
+                if (Chat?.Id == chat.Id) await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                return;
+            }
+            if (Chat?.Id != chat.Id) return;
             if (response is MessageLink link)
             {
                 var dataPackage = new DataPackage();
@@ -749,6 +791,10 @@ namespace Amugram.ViewModels
                 {
                     await MessagePopup.ShowAsync(Strings.Resources.LinkCopiedPrivate, Strings.Resources.AppName, Strings.Resources.OK);
                 }
+            }
+            else if (response is Error error)
+            {
+                await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
         }
 
@@ -1008,6 +1054,237 @@ namespace Amugram.ViewModels
 
         #region Keyboard button
 
+        private async System.Threading.Tasks.Task OpenMiniAppAsync(MessageViewModel message, string url, string buttonText, bool keyboard = false)
+        {
+            var origin = NavigationService.Content;
+            var bot = message.GetViaBotUser();
+            if (keyboard && bot == null && CacheService.TryGetUser(message.SenderId, out Telegram.Td.Api.User sender))
+                bot = sender;
+            if (bot == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
+                !string.IsNullOrEmpty(uri.UserInfo))
+                return;
+
+            var parameters = new WebAppOpenParameters { ApplicationName = "Amugram", Theme = MiniAppTheme.Create() };
+            string openedUrl = null;
+            long launchId = 0;
+            try
+            {
+                if (keyboard)
+                {
+                    StartupDiagnostics.Trace("miniapp.keyboard request.begin");
+                    var response = await ProtoService.SendAsync(new GetWebAppUrl(bot.Id, url, parameters));
+                    StartupDiagnostics.Trace("miniapp.keyboard request.complete type=" + (response?.GetType().Name ?? "null"));
+                    if (response is WebAppUrl webAppUrl)
+                        openedUrl = webAppUrl.Url;
+                }
+                else
+                {
+                    var service = ProtoService;
+                    var chatId = Chat?.Id;
+                    bool IsCurrent() => ReferenceEquals(origin, NavigationService.Content) &&
+                        ReferenceEquals(service, ProtoService) && Chat?.Id == chatId;
+                    if (!await ConfirmMiniAppLaunchAsync(service, bot, IsCurrent) || !IsCurrent()) return;
+                    var response = await ProtoService.SendAsync(new OpenWebApp
+                    {
+                        ChatId = message.ChatId,
+                        BotUserId = bot.Id,
+                        Url = url,
+                        Parameters = parameters
+                    });
+                    if (response is WebAppInfo info)
+                    {
+                        openedUrl = info.Url?.Url;
+                        launchId = info.LaunchId;
+                    }
+                }
+                if (!ReferenceEquals(origin, NavigationService.Content))
+                {
+                    StartupDiagnostics.Trace("miniapp.navigation.stale");
+                    return;
+                }
+                if (Uri.TryCreate(openedUrl, UriKind.Absolute, out var opened) && opened.Scheme == "https" &&
+                    string.IsNullOrEmpty(opened.UserInfo))
+                {
+                    StartupDiagnostics.Trace("miniapp.response.valid");
+                    StartupDiagnostics.Trace("miniapp.navigation.begin");
+                    NavigationService.Navigate(typeof(MiniAppPage), new Dictionary<string, object>
+                    {
+                        ["service"] = ProtoService, ["url"] = openedUrl, ["launchId"] = launchId,
+                        ["botId"] = bot.Id, ["buttonText"] = buttonText, ["keyboard"] = keyboard,
+                        ["sourceChatId"] = Chat?.Id ?? 0L
+                    });
+                    StartupDiagnostics.Trace("miniapp.navigation.complete");
+                }
+                else
+                {
+                    StartupDiagnostics.Trace("miniapp.response.invalid");
+                    await MessagePopup.ShowAsync(LocaleService.Current.GetString("Additional.RichUnsupportedAction"), Strings.Resources.AppName, Strings.Resources.OK);
+                }
+            }
+            catch (Exception exception)
+            {
+                StartupDiagnostics.Trace("miniapp.open.failed type=" + exception.GetType().Name);
+                try
+                {
+                    await MessagePopup.ShowAsync(LocaleService.Current.GetString("Additional.RichUnsupportedAction"), Strings.Resources.AppName, Strings.Resources.OK);
+                }
+                catch (Exception popupException)
+                {
+                    StartupDiagnostics.Trace("miniapp.error_dialog.failed type=" + popupException.GetType().Name);
+                }
+            }
+        }
+
+        private bool _openingBotMenuWebApp;
+        private bool _openingBotMainWebApp;
+        private static int _miniAppDisclaimerOpen;
+
+        private static async System.Threading.Tasks.Task<bool> ConfirmMiniAppLaunchAsync(
+            IProtoService service, Telegram.Td.Api.User bot, Func<bool> isCurrent)
+        {
+            if (service == null || bot == null || bot.Id <= 0 || isCurrent == null || !isCurrent()) return false;
+            var myId = service.Options?.MyId ?? 0;
+            bool SameAccount() => (service.Options?.MyId ?? 0) == myId && isCurrent();
+            var key = "miniapp.disclaimer." + myId.ToString(CultureInfo.InvariantCulture) + "." +
+                bot.Id.ToString(CultureInfo.InvariantCulture);
+            try
+            {
+                var values = ApplicationData.Current.LocalSettings.Values;
+                if (myId > 0 && values.TryGetValue(key, out var value) && value is bool accepted && accepted) return SameAccount();
+            }
+            catch (Exception) { }
+
+            if (System.Threading.Interlocked.CompareExchange(ref _miniAppDisclaimerOpen, 1, 0) != 0) return false;
+            try
+            {
+                if (!SameAccount()) return false;
+                var text = string.Format(Strings.Resources.BotPermissionGameAlert, bot.GetFullName());
+                var result = await MessagePopup.ShowAsync(text, Strings.Resources.AppName, Strings.Resources.OK, Strings.Resources.Cancel);
+                if (result != ContentDialogResult.Primary || !SameAccount()) return false;
+                // Remember only an explicit acceptance for this account and bot.
+                try { if (myId > 0) ApplicationData.Current.LocalSettings.Values[key] = true; }
+                catch (Exception) { }
+                return true;
+            }
+            catch (Exception) { return false; }
+            finally { System.Threading.Interlocked.Exchange(ref _miniAppDisclaimerOpen, 0); }
+        }
+
+        public async System.Threading.Tasks.Task<bool> OpenBotMainWebAppAsync()
+        {
+            if (_openingBotMainWebApp) return true;
+            var chat = Chat;
+            if (!(chat?.Type is ChatTypePrivate peer)) return false;
+            var service = ProtoService;
+            var user = service.GetUser(peer.UserId);
+            if (!(user?.Type is UserTypeBot bot) || !bot.HasMainWebApp) return false;
+
+            var origin = NavigationService.Content;
+            bool IsCurrent() => Chat?.Id == chat.Id && ReferenceEquals(service, ProtoService) &&
+                ReferenceEquals(origin, NavigationService.Content);
+            _openingBotMainWebApp = true;
+            try
+            {
+                var response = await service.SendAsync(new GetMainWebApp(chat.Id, user.Id, string.Empty,
+                    new WebAppOpenParameters { ApplicationName = "Amugram", Theme = MiniAppTheme.Create() }));
+                if (!IsCurrent()) return true;
+                if (response is MainWebApp app && Uri.TryCreate(app.Url?.Url, UriKind.Absolute, out var uri) &&
+                    uri.Scheme == "https" && string.IsNullOrEmpty(uri.UserInfo))
+                {
+                    NavigationService.Navigate(typeof(MiniAppPage), new Dictionary<string, object>
+                    {
+                        ["service"] = service, ["url"] = uri.AbsoluteUri, ["launchId"] = 0L,
+                        ["botId"] = user.Id, ["buttonText"] = string.Empty, ["keyboard"] = false,
+                        ["sourceChatId"] = chat.Id
+                    });
+                }
+                else await ShowBotMenuOpenErrorAsync();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                StartupDiagnostics.Trace("miniapp.bot_main.open.failed type=" + exception.GetType().Name);
+                if (IsCurrent()) await ShowBotMenuOpenErrorAsync();
+                return true;
+            }
+            finally { _openingBotMainWebApp = false; }
+        }
+
+        public async System.Threading.Tasks.Task<bool> OpenBotMenuWebAppAsync()
+        {
+            if (_openingBotMenuWebApp) return true;
+            var chat = Chat;
+            if (!(chat?.Type is ChatTypePrivate peer)) return false;
+            var bot = ProtoService.GetUser(peer.UserId);
+            if (!(bot?.Type is UserTypeBot)) return false;
+
+            var origin = NavigationService.Content;
+            _openingBotMenuWebApp = true;
+            try
+            {
+                var menu = await MessageHelper.GetBotWebAppMenuAsync(ProtoService, bot.Id);
+                if (Chat?.Id != chat.Id || !ReferenceEquals(origin, NavigationService.Content)) return true;
+                if (!MessageHelper.TryGetBotMenuWebAppUri(menu, out var menuUri)) return false;
+                if (Chat?.Id != chat.Id || !ReferenceEquals(origin, NavigationService.Content)) return true;
+
+                var service = ProtoService;
+                bool IsCurrent() => Chat?.Id == chat.Id && ReferenceEquals(service, ProtoService) &&
+                    ReferenceEquals(origin, NavigationService.Content);
+                if (!await ConfirmMiniAppLaunchAsync(service, bot, IsCurrent) || !IsCurrent()) return true;
+
+                var linkType = await ProtoService.SendAsync(new GetInternalLinkType(menuUri.OriginalString));
+                StartupDiagnostics.Trace("miniapp.bot_menu.link type=" + (linkType?.GetType().Name ?? "null"));
+                if (Chat?.Id != chat.Id || !ReferenceEquals(origin, NavigationService.Content)) return true;
+                // Ordinary HTTPS app URLs are not Telegram internal links. Open them
+                // through OpenWebApp even when classification returns an error.
+                if (linkType is InternalLinkTypeWebApp || linkType is InternalLinkTypeMainWebApp)
+                {
+                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, menuUri, Chat?.Id ?? 0L);
+                    return true;
+                }
+
+                var opened = await ProtoService.SendAsync(new OpenWebApp
+                {
+                    ChatId = chat.Id,
+                    BotUserId = bot.Id,
+                    // TDLib uses menu:// to set from_bot_menu on the request.
+                    Url = "menu://" + menuUri.OriginalString,
+                    Parameters = new WebAppOpenParameters { ApplicationName = "Amugram", Theme = MiniAppTheme.Create() }
+                }) as WebAppInfo;
+                StartupDiagnostics.Trace("miniapp.bot_menu.open result=" + (opened == null ? "unavailable" : "available"));
+                if (Chat?.Id != chat.Id || !ReferenceEquals(origin, NavigationService.Content)) return true;
+                if (opened?.Url != null && Uri.TryCreate(opened.Url.Url, UriKind.Absolute, out var authorized) &&
+                    authorized.Scheme == "https" && string.IsNullOrEmpty(authorized.UserInfo))
+                {
+                    NavigationService.Navigate(typeof(MiniAppPage), new Dictionary<string, object>
+                    {
+                        ["service"] = ProtoService, ["url"] = authorized.AbsoluteUri, ["launchId"] = opened.LaunchId,
+                        ["botId"] = bot.Id, ["buttonText"] = menu.Text ?? string.Empty, ["keyboard"] = false,
+                        ["sourceChatId"] = chat.Id
+                    });
+                }
+                else await ShowBotMenuOpenErrorAsync();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                StartupDiagnostics.Trace("miniapp.bot_menu.open.failed type=" + exception.GetType().Name);
+                await ShowBotMenuOpenErrorAsync();
+                return true;
+            }
+            finally { _openingBotMenuWebApp = false; }
+        }
+        private async System.Threading.Tasks.Task ShowBotMenuOpenErrorAsync()
+        {
+            try
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.MiniAppLoadFailed, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            catch (Exception popupException)
+            {
+                StartupDiagnostics.Trace("miniapp.bot_menu.error_dialog.failed type=" + popupException.GetType().Name);
+            }
+        }
         public async void KeyboardButtonExecute(MessageViewModel message, object button)
         {
             if (button is InlineKeyboardButton inline)
@@ -1024,7 +1301,11 @@ namespace Amugram.ViewModels
                     return;
                 }
 
-                if (inline.Type is InlineKeyboardButtonTypeBuy buy)
+                if (inline.Type is InlineKeyboardButtonTypeWebApp webApp)
+                {
+                    await OpenMiniAppAsync(message, webApp.Url, inline.Text);
+                }
+                else if (inline.Type is InlineKeyboardButtonTypeBuy buy)
                 {
                     if (message.Content is MessageInvoice invoice && invoice.ReceiptMessageId != 0)
                     {
@@ -1100,7 +1381,7 @@ namespace Amugram.ViewModels
                     {
                         if (MessageHelper.IsTelegramUrl(uri))
                         {
-                            MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                            MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
                         }
                         else
                         {
@@ -1149,7 +1430,7 @@ namespace Amugram.ViewModels
                             {
                                 if (MessageHelper.IsTelegramUrl(uri))
                                 {
-                                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
                                 }
                                 else
                                 {
@@ -1199,7 +1480,11 @@ namespace Amugram.ViewModels
             }
             else if (button is KeyboardButton keyboardButton)
             {
-                if (keyboardButton.Type is KeyboardButtonTypeRequestPhoneNumber)
+                if (keyboardButton.Type is KeyboardButtonTypeWebApp webApp)
+                {
+                    await OpenMiniAppAsync(message, webApp.Url, keyboardButton.Text, true);
+                }
+                else if (keyboardButton.Type is KeyboardButtonTypeRequestPhoneNumber)
                 {
                     var response = await ProtoService.SendAsync(new GetMe());
                     if (response is Telegram.Td.Api.User cached)
@@ -1541,8 +1826,7 @@ namespace Amugram.ViewModels
             }
 
             if (!poll.Poll.AllowsRevoting || poll.Poll.IsClosed) return;
-            var response = await ProtoService.SendAsync(new SetPollAnswer(message.ChatId, message.Id, new int[0]));
-            if (response is Error error) await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            await SetPollAnswerAsync(message, new int[0]);
         }
 
         #endregion
@@ -1550,21 +1834,32 @@ namespace Amugram.ViewModels
         #region Stop poll
 
         public RelayCommand<MessageViewModel> MessageStopPollCommand { get; }
+        private readonly HashSet<(long ChatId, long MessageId)> _stoppingPolls = new HashSet<(long, long)>();
         private async void MessageStopPollExecute(MessageViewModel message)
         {
-            var poll = message.Content as MessagePoll;
-            if (poll == null)
+            var poll = message?.Content as MessagePoll;
+            if (poll == null || poll.Poll.IsClosed)
             {
                 return;
             }
-
-            var confirm = await MessagePopup.ShowAsync(Strings.Resources.StopPollAlertText, Strings.Resources.StopPollAlertTitle, Strings.Resources.Stop, Strings.Resources.Cancel);
-            if (confirm != ContentDialogResult.Primary)
+            var key = (ChatId: message.ChatId, MessageId: message.Id);
+            if (!_stoppingPolls.Add(key)) return;
+            try
             {
-                return;
+                var confirm = await MessagePopup.ShowAsync(Strings.Resources.StopPollAlertText, Strings.Resources.StopPollAlertTitle, Strings.Resources.Stop, Strings.Resources.Cancel);
+                if (confirm != ContentDialogResult.Primary) return;
+                var response = await ProtoService.SendAsync(new StopPoll(message.ChatId, message.Id, null));
+                if (response is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
             }
-
-            ProtoService.Send(new StopPoll(message.ChatId, message.Id, null));
+            catch (Exception ex)
+            {
+                await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _stoppingPolls.Remove(key);
+            }
         }
 
         #endregion

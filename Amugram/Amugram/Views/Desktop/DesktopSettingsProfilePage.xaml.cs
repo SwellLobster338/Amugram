@@ -33,9 +33,10 @@ namespace Amugram.Views.Desktop
         {
             var user = ViewModel.User; var full = ViewModel.FullInfo;
             if (user == null || full == null) return;
-            var self = ViewModel.ProtoService.GetChat(user.Id);
-            if (self != null) Photo.SetChat(ViewModel.ProtoService, self, 96);
-            else Photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, user, 96);
+            // The self chat uses a bookmark avatar for Saved Messages. The profile
+            // editor represents the user, so always render the user's actual photo
+            // or the regular user placeholder when no photo exists.
+            Photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, user, 96);
             PhoneNumber.Badge = ViewModel.Settings.UseTestDC ? "+42 --- --- ----" : Common.PhoneNumber.Format(user.PhoneNumber);
             Username.Badge = string.IsNullOrEmpty(user.GetActiveUsername()) ? Strings.Resources.UsernameEmpty : user.GetActiveUsername();
             var birthday = full.Birthdate;
@@ -84,6 +85,10 @@ namespace Amugram.Views.Desktop
             await RunAsync(async () =>
             {
                 if (ViewModel.FullInfo?.Birthdate == null) return;
+                var confirmation = await MessagePopup.ShowAsync(
+                    Label("EditProfileBirthdayRemove"), Label("EditProfileBirthdayTitle"),
+                    Strings.Resources.Delete, Strings.Resources.Cancel);
+                if (confirmation != ContentDialogResult.Primary || !_active || ViewModel.FullInfo?.Birthdate == null) return;
                 var result = await ViewModel.ProtoService.SendAsync(new SetBirthdate(null));
                 if (result is Error error) await ViewModel.ShowErrorAsync(error.Message);
                 else if (_active && result is Ok) await ViewModel.RefreshAsync(true);

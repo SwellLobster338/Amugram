@@ -17,7 +17,7 @@
     Unloaded="OnUnloaded">
 
     <Grid Background="{ThemeResource PageBackgroundDarkBrush}" Padding="8,4,8,16">
-        <controls:HeaderedControl Header="Press desired key combination" Radius="12" Padding="0,10,0,0">
+        <controls:HeaderedControl Header="{CustomResource ShortcutPressCombination}" Radius="12" Padding="0,10,0,0">
             <TextBox
                 x:Name="TextField"
                 Loaded="TextField_Loaded"

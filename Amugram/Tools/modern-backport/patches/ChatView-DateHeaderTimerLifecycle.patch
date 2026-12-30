@@ -1,0 +1,11 @@
+diff --git a/Amugram/Amugram/Views/ChatView.xaml.cs b/Amugram/Amugram/Views/ChatView.xaml.cs
+--- a/Amugram/Amugram/Views/ChatView.xaml.cs
++++ b/Amugram/Amugram/Views/ChatView.xaml.cs
+@@ -980,5 +980,7 @@ namespace Amugram.Views
+         private void OnUnloaded(object sender, RoutedEventArgs e)
+         {
+             _isLoaded = false;
++            _dateHeaderTimer?.Stop();
++            _stickersTimer?.Stop();
+             _elapsedTimer.Stop();
+             _slowModeTimer.Stop();

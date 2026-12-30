@@ -156,6 +156,15 @@ namespace Amugram.Common
 
     public static partial class Emoji
     {
+        internal static IEnumerable<string> GetAllEmojiSequences()
+        {
+            // Items contains fully qualified picker sequences. _rawEmojis is a
+            // legacy lookup table that strips variation selectors and must not
+            // make text-default symbols such as © or ™ look like emoji.
+            return Items.SelectMany(group => group.Items ?? new string[0])
+                .Concat(EmojiGroupInternal._skinEmojis);
+        }
+
         partial class EmojiGroupInternal
         {
             public string Title { get; set; }

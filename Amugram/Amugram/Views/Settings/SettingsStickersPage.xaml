@@ -146,8 +146,9 @@
                             </Border>
 
                             <Border Grid.Row="1"
-                                    Grid.Column="1"
-                                    Margin="4,0,0,0"
+                                    Grid.Column="{x:Bind MasksColumn(ViewModel.ArchivedStickersCount), Mode=OneWay}"
+                                    Grid.ColumnSpan="{x:Bind MasksColumnSpan(ViewModel.ArchivedStickersCount), Mode=OneWay}"
+                                    Margin="{x:Bind MasksCardMargin(ViewModel.ArchivedStickersCount), Mode=OneWay}"
                                     Style="{StaticResource AmugramMobileSurfaceCardStyle}">
                                 <controls:BadgeButton
                                     MinHeight="104"
@@ -167,7 +168,7 @@
                                     <controls:BadgeButton.ContentTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="4,8,4,4">
-                                                <FontIcon Glyph="&#xE997;"
+                                                <FontIcon Glyph="&#xE76E;"
                                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
                                                           FontSize="24"
                                                           Foreground="{StaticResource AmugramMobileAccentBrush}"
@@ -202,7 +203,6 @@
                             Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                             Padding="{StaticResource AmugramMobileListRowPadding}"
                             HorizontalAlignment="Stretch" />
-                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
                         <ToggleSwitch
                             MinHeight="{StaticResource AmugramMobileRowMinimum}"
                             IsOn="{x:Bind ViewModel.PlayStickers, Mode=TwoWay}"
@@ -210,7 +210,6 @@
                             Style="{StaticResource CheckButtonStyle}"
                             FontSize="{StaticResource AmugramMobileTypeBody}"
                             Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" />
-                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="16,0,16,0"/>
                         <ToggleSwitch
                             MinHeight="{StaticResource AmugramMobileRowMinimum}"
                             IsOn="{x:Bind ViewModel.IsLoopingEnabled, Mode=TwoWay}"

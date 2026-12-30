@@ -76,7 +76,7 @@ namespace Amugram.Services
         void Show();
     }
 
-    public class VoIPService : TLViewModelBase, IVoIPService
+    public class VoIPService : TLViewModelBase, IVoIPService, IHandle<UpdateWindowActivated>
     {
         private readonly IViewService _viewService;
 
@@ -84,7 +84,9 @@ namespace Amugram.Services
 
         private Call _call;
         private int _incomingToastCallId;
+        private bool _windowIsActive;
         private DateTime _callStarted;
+        private DeviceWatcher _callAudioDeviceWatcher;
         private VoipManager _controller;
         private VoipVideoCapture _privateVideoCapture;
         private readonly DisposableMutex _privateVideoOperationLock = new DisposableMutex();
@@ -161,8 +163,41 @@ namespace Amugram.Services
             StartupDiagnostics.Stage("VoIPService.constructor.begin");
             _viewService = viewService;
 
+            EnsureCallAudioDeviceWatcher();
+
+            try { _windowIsActive = Window.Current != null && Window.Current.Visible; }
+            catch { _windowIsActive = false; }
+
             aggregator.Subscribe(this);
             StartupDiagnostics.Stage("VoIPService.constructor.done");
+        }
+
+        private void EnsureCallAudioDeviceWatcher()
+        {
+            if (!ApiInfo.IsPhoneContractPresent || _callAudioDeviceWatcher != null) return;
+            try
+            {
+                var watcher = DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector());
+                watcher.Added += OnCallAudioDeviceChanged;
+                watcher.Removed += OnCallAudioDeviceRemoved;
+                watcher.Updated += OnCallAudioDeviceUpdated;
+                watcher.EnumerationCompleted += OnCallAudioDeviceEnumerationCompleted;
+                _callAudioDeviceWatcher = watcher;
+                watcher.Start();
+            }
+            catch (Exception error) { StartupDiagnostics.Trace("call.audioRoute.watcherError=" + error.Message); }
+        }
+
+        private void OnCallAudioDeviceChanged(DeviceWatcher sender, DeviceInformation device) => QueueCallAudioDeviceRefresh("added");
+        private void OnCallAudioDeviceRemoved(DeviceWatcher sender, DeviceInformationUpdate device) => QueueCallAudioDeviceRefresh("removed");
+        private void OnCallAudioDeviceUpdated(DeviceWatcher sender, DeviceInformationUpdate device) => QueueCallAudioDeviceRefresh("updated");
+        private void OnCallAudioDeviceEnumerationCompleted(DeviceWatcher sender, object args) => QueueCallAudioDeviceRefresh("enumerated");
+
+        private void QueueCallAudioDeviceRefresh(string reason)
+        {
+            if (_call == null && _groupController == null) return;
+            StartupDiagnostics.Trace("call.audioRoute.deviceChanged=" + reason);
+            BeginOnUIThread(async () => await RefreshCallAudioOutputsAsync());
         }
 
         private MediaPlayer EnsureMediaPlayer()
@@ -423,10 +458,13 @@ namespace Amugram.Services
             foreach (var device in devices.Where(x => x.IsEnabled))
             {
                 var route = ClassifyCallAudioDevice(device.Name);
-                StartupDiagnostics.Trace("call.audioRoute.device=" + device.Name + " route=" + route + " id=" + device.Id);
-                // Unknown connected/OEM endpoints remain selectable with a
-                // localized generic label; never relabel them as a receiver.
-                var kind = route ?? AudioRoutingEndpoint.Default;
+                StartupDiagnostics.Trace("call.audioRoute.deviceClass=" + route);
+                // Only expose endpoints whose role is known. In particular,
+                // never turn an arbitrary OEM output into the visible Headset
+                // option; that option is reserved for an enabled headphone
+                // endpoint, while Bluetooth is listed separately.
+                if (!route.HasValue) continue;
+                var kind = route.Value;
                 var output = new CallAudioOutput { Id = device.Id, Route = kind,
                     Key = kind == AudioRoutingEndpoint.Earpiece ? "CallAudioEarpiece"
                         : kind == AudioRoutingEndpoint.Speakerphone ? "CallAudioSpeaker"
@@ -437,7 +475,9 @@ namespace Amugram.Services
             }
             var selected = outputs.FirstOrDefault(x => x.Id == CurrentAudioOutput);
             if (selected == null && (string.IsNullOrEmpty(CurrentAudioOutput) || CurrentAudioOutput == "default"))
-                selected = outputs.FirstOrDefault(x => x.Route == AudioRoutingEndpoint.Speakerphone) ?? outputs.FirstOrDefault();
+                selected = outputs.FirstOrDefault(x => x.Route == AudioRoutingEndpoint.Earpiece)
+                    ?? outputs.FirstOrDefault(x => x.Route != AudioRoutingEndpoint.Speakerphone)
+                    ?? outputs.FirstOrDefault();
             if (selected != null) _callAudioRoute = selected.Route;
             CallAudioOutputChanged?.Invoke(this, EventArgs.Empty);
             return outputs.OrderBy(x => x.Route == AudioRoutingEndpoint.Earpiece ? 0
@@ -451,6 +491,10 @@ namespace Amugram.Services
             try
             {
                 var manager = AudioRoutingManager.GetDefault();
+                // Re-enumerate outputs every time the route picker opens so a
+                // disconnected headset disappears immediately and an active
+                // stale route falls back to the phone receiver.
+                await RefreshCallAudioOutputsAsync();
                 var outputs = await GetCallAudioOutputsAsync();
                 if (outputs.Count == 0) return;
                 if (toggleWhenNoHeadset && outputs.Count == 2
@@ -491,8 +535,46 @@ namespace Amugram.Services
                     var fallback = outputs.FirstOrDefault(x => x.Route == AudioRoutingEndpoint.Earpiece) ?? outputs[0];
                     await SelectCallAudioOutputAsync(AudioRoutingManager.GetDefault(), fallback.Route, fallback.Id);
                 }
+                else if (outputs.Count > 0 && (string.IsNullOrEmpty(CurrentAudioOutput) || CurrentAudioOutput == "default"))
+                {
+                    // Apply the earpiece as a real endpoint selection, not just
+                    // a UI glyph. The system communications default can be the
+                    // loudspeaker on some Lumia drivers.
+                    var fallback = outputs.FirstOrDefault(x => x.Route == AudioRoutingEndpoint.Earpiece)
+                        ?? outputs.FirstOrDefault(x => x.Route != AudioRoutingEndpoint.Speakerphone)
+                        ?? outputs[0];
+                    await SelectCallAudioOutputAsync(AudioRoutingManager.GetDefault(), fallback.Route, fallback.Id);
+                }
             }
             catch (Exception error) { StartupDiagnostics.Trace("call.audioRoute.refreshError=" + error.Message); }
+        }
+
+        public void Handle(UpdateWindowActivated update)
+        {
+            if (update == null) return;
+            _windowIsActive = update.IsActive;
+
+            var call = _call;
+            if (call == null || call.IsOutgoing || !(call.State is CallStatePending)) return;
+
+            if (_windowIsActive)
+            {
+                ClearIncomingCallNotification(call.Id);
+                if (SessionId == SettingsService.Current.ActiveSession)
+                {
+                    BeginOnUIThread(() => Show(call, null, _callStarted));
+                }
+            }
+            else if (SessionId == SettingsService.Current.ActiveSession)
+            {
+                try
+                {
+                    Toast.ShowIncomingCall(SessionId, call, CacheService.GetUser(call.UserId));
+                    _incomingToastCallId = call.Id;
+                    TraceCall("incoming call system notification shown after backgrounding");
+                }
+                catch (Exception ex) { TraceCall("incoming call notification failed: " + ex.Message); }
+            }
         }
 
         private async Task SelectCallAudioOutputAsync(AudioRoutingManager manager, AudioRoutingEndpoint? endpoint, string deviceId)
@@ -508,7 +590,7 @@ namespace Amugram.Services
                 // Phone routing state can disagree with the physical endpoint.
                 // The UI follows the ID passed to the working native selector.
                 CallAudioOutputChanged?.Invoke(this, EventArgs.Empty);
-                StartupDiagnostics.Trace("call.audioRoute.selected=" + _callAudioRoute + " system=" + manager.GetAudioEndpoint() + " id=" + deviceId);
+                StartupDiagnostics.Trace("call.audioRoute.selected=" + _callAudioRoute + " system=" + manager.GetAudioEndpoint());
             }
             catch (Exception error) { StartupDiagnostics.Trace("call.audioRoute.error=" + error.HResult.ToString("X8") + " " + error.Message); }
             finally { _audioRouteGate.Release(); }
@@ -819,9 +901,6 @@ namespace Amugram.Services
                         back = back ?? (front == null ? devices[0] : null);
                     }
 
-                    _groupVideoFrontDeviceId = front?.Id ?? string.Empty;
-                    _groupVideoBackDeviceId = back?.Id ?? string.Empty;
-
                     // Keep every distinct camera id. Lumia firmware is inconsistent about
                     // EnclosureLocation, so switching must not depend on front/back labels.
                     var ids = devices
@@ -829,25 +908,32 @@ namespace Amugram.Services
                         .Where(x => !string.IsNullOrEmpty(x))
                         .Distinct(StringComparer.Ordinal)
                         .ToList();
+                    bool hasFront;
+                    bool hasBack;
+                    bool usingFront;
                     lock (_groupControllerLock)
                     {
+                        _groupVideoFrontDeviceId = front?.Id ?? string.Empty;
+                        _groupVideoBackDeviceId = back?.Id ?? string.Empty;
                         _groupVideoDeviceIds.Clear();
                         _groupVideoDeviceIds.AddRange(ids);
+                        // Telegram-style default: selfie/front camera first when firmware tells us.
+                        _groupVideoDeviceId = !string.IsNullOrEmpty(_groupVideoFrontDeviceId)
+                            ? _groupVideoFrontDeviceId
+                            : devices[0].Id ?? string.Empty;
+                        _groupVideoUsingFront = string.Equals(
+                            _groupVideoDeviceId,
+                            _groupVideoFrontDeviceId,
+                            StringComparison.Ordinal);
+                        hasFront = !string.IsNullOrEmpty(_groupVideoFrontDeviceId);
+                        hasBack = !string.IsNullOrEmpty(_groupVideoBackDeviceId);
+                        usingFront = _groupVideoUsingFront;
                     }
 
-                    // Telegram-style default: selfie/front camera first when firmware tells us.
-                    _groupVideoDeviceId = !string.IsNullOrEmpty(_groupVideoFrontDeviceId)
-                        ? _groupVideoFrontDeviceId
-                        : devices[0].Id ?? string.Empty;
-                    _groupVideoUsingFront = string.Equals(
-                        _groupVideoDeviceId,
-                        _groupVideoFrontDeviceId,
-                        StringComparison.Ordinal);
-
                     TraceCall("camera devices=" + devices.Count +
-                        " front=" + (!string.IsNullOrEmpty(_groupVideoFrontDeviceId)) +
-                        " back=" + (!string.IsNullOrEmpty(_groupVideoBackDeviceId)) +
-                        " usingFront=" + _groupVideoUsingFront);
+                        " front=" + hasFront +
+                        " back=" + hasBack +
+                        " usingFront=" + usingFront);
 
                     completion.TrySetResult("OK");
                 }
@@ -909,6 +995,13 @@ namespace Amugram.Services
 
         public async void Handle(UpdateCall update)
         {
+            if (update == null || update.Call == null) return;
+
+            // TDLib services are session-scoped, but multiple sessions can emit
+            // call updates in this process. Never surface a call UI/notification
+            // for a session other than the account currently selected by the user.
+            var isSelectedSession = SessionId == SettingsService.Current.ActiveSession;
+
             // Proximity enumeration is only needed for a private call. Keep the
             // TDLib subscription eager for incoming-call delivery, but start the
             // hardware watcher on TDLib's callback instead of blocking MainPage
@@ -933,7 +1026,7 @@ namespace Amugram.Services
 
             // Send through the OS immediately, before queuing any foreground UI.
             // The app's overlay cannot alert the user while the phone is on Start.
-            if (!update.Call.IsOutgoing && update.Call.State is CallStatePending)
+            if (!update.Call.IsOutgoing && update.Call.State is CallStatePending && isSelectedSession && !_windowIsActive)
             {
                 if (_incomingToastCallId != update.Call.Id)
                 {
@@ -946,6 +1039,13 @@ namespace Amugram.Services
                     }
                     catch (Exception ex) { TraceCall("incoming call notification failed: " + ex.Message); }
                 }
+            }
+            else if (!update.Call.IsOutgoing && update.Call.State is CallStatePending && isSelectedSession && _windowIsActive)
+            {
+                // The activation event may have arrived before TDLib delivered
+                // the pending call. Present it in the already-open client now.
+                ClearIncomingCallNotification(update.Call.Id);
+                BeginOnUIThread(() => Show(update.Call, null, _callStarted));
             }
             else if (_incomingToastCallId == update.Call.Id)
             {
@@ -970,6 +1070,17 @@ namespace Amugram.Services
             }
             if (update.Call.State is CallStateReady ready)
             {
+                if (!isSelectedSession)
+                {
+                    TraceCall("call UI/native start skipped for inactive session=" + SessionId);
+                    return;
+                }
+
+                // Persist an explicit receiver route before tgcalls receives its
+                // descriptor. An unset communications default can map to the
+                // loudspeaker on Lumia audio drivers.
+                await RefreshCallAudioOutputsAsync();
+
                 var user = CacheService.GetUser(update.Call.UserId);
                 if (user == null)
                 {
@@ -1075,7 +1186,14 @@ namespace Amugram.Services
 
                 BeginOnUIThread(() =>
                 {
-                    Show(update.Call, manager, _callStarted);
+                    if (SessionId == SettingsService.Current.ActiveSession)
+                    {
+                        Show(update.Call, manager, _callStarted);
+                    }
+                    else
+                    {
+                        TraceCall("call UI skipped after account changed during setup");
+                    }
                     if (update.Call.IsVideo)
                     {
                         _ = SetPrivateCallVideoEnabledAsync(true);
@@ -1347,9 +1465,16 @@ namespace Amugram.Services
         {
             get
             {
+                bool hasCapture;
                 lock (_controllerLock)
                 {
-                    return _privateVideoCapture != null && _groupVideoDeviceIds.Count > 1;
+                    hasCapture = _privateVideoCapture != null;
+                }
+
+                if (!hasCapture) return false;
+                lock (_groupControllerLock)
+                {
+                    return _groupVideoDeviceIds.Count > 1;
                 }
             }
         }
@@ -1532,7 +1657,7 @@ namespace Amugram.Services
 
             string deviceId;
             bool usingFront;
-            lock (_controllerLock)
+            lock (_groupControllerLock)
             {
                 deviceId = !string.IsNullOrEmpty(_groupVideoFrontDeviceId)
                     ? _groupVideoFrontDeviceId
@@ -1633,23 +1758,35 @@ namespace Amugram.Services
             string currentId;
             string targetId;
             bool targetUsingFront;
+            bool currentUsingFront;
 
             lock (_controllerLock)
             {
-                if (_privateVideoSwitchInProgress || _privateVideoCapture == null || _groupVideoDeviceIds.Count < 2)
+                if (_privateVideoSwitchInProgress || _privateVideoCapture == null)
                 {
                     return false;
                 }
 
                 capture = _privateVideoCapture;
-                currentId = _privateVideoUsingFront ? _groupVideoFrontDeviceId : _groupVideoBackDeviceId;
+                currentUsingFront = _privateVideoUsingFront;
+                currentId = null;
+            }
 
-                if (_privateVideoUsingFront && !string.IsNullOrEmpty(_groupVideoBackDeviceId))
+            lock (_groupControllerLock)
+            {
+                if (_groupVideoDeviceIds.Count < 2)
+                {
+                    return false;
+                }
+
+                currentId = currentUsingFront ? _groupVideoFrontDeviceId : _groupVideoBackDeviceId;
+
+                if (currentUsingFront && !string.IsNullOrEmpty(_groupVideoBackDeviceId))
                 {
                     targetId = _groupVideoBackDeviceId;
                     targetUsingFront = false;
                 }
-                else if (!_privateVideoUsingFront && !string.IsNullOrEmpty(_groupVideoFrontDeviceId))
+                else if (!currentUsingFront && !string.IsNullOrEmpty(_groupVideoFrontDeviceId))
                 {
                     targetId = _groupVideoFrontDeviceId;
                     targetUsingFront = true;
@@ -1664,20 +1801,71 @@ namespace Amugram.Services
                 {
                     return false;
                 }
+            }
 
+            lock (_controllerLock)
+            {
+                if (_privateVideoCapture != capture || _privateVideoSwitchInProgress)
+                {
+                    return false;
+                }
                 _privateVideoSwitchInProgress = true;
             }
 
             try
             {
+                var beforeFrames = capture.CapturedFrameCount;
+                TraceCall("private camera switch begin front=" + currentUsingFront + "->" + targetUsingFront
+                    + " frames=" + beforeFrames);
                 DetachPrivateVideoOrientationTracking();
                 capture.SetRotation(GetDisplayCameraRotationDegrees(targetUsingFront));
                 capture.SwitchToDevice(targetId);
-                await Task.Delay(450);
+                await Task.Delay(1500);
 
                 lock (_controllerLock)
                 {
-                    if (_privateVideoCapture != capture)
+                    if (_controller == null || _privateVideoCapture != capture || _privateVideoFailed)
+                    {
+                        return false;
+                    }
+                }
+
+                var targetFrames = capture.CapturedFrameCount;
+                if (targetFrames < beforeFrames + 4)
+                {
+                    TraceCall("private camera switch no frames target=" + targetUsingFront
+                        + " before=" + beforeFrames + " after=" + targetFrames + "; rollback");
+
+                    var rollbackBeforeFrames = capture.CapturedFrameCount;
+                    capture.SetRotation(GetDisplayCameraRotationDegrees(currentUsingFront));
+                    capture.SwitchToDevice(currentId ?? string.Empty);
+                    await Task.Delay(1500);
+
+                    var rollbackFrames = capture.CapturedFrameCount;
+                    lock (_controllerLock)
+                    {
+                        if (_privateVideoCapture != capture || _privateVideoFailed)
+                        {
+                            return false;
+                        }
+                    }
+
+                    if (rollbackFrames >= rollbackBeforeFrames + 4)
+                    {
+                        AttachPrivateVideoOrientationTracking(capture);
+                        TraceCall("private camera switch rolled back frames=" + rollbackBeforeFrames + "->" + rollbackFrames);
+                        return false;
+                    }
+
+                    TraceCall("private camera rollback failed frames=" + rollbackBeforeFrames + "->" + rollbackFrames
+                        + "; disabling local video");
+                    await SetPrivateCallVideoEnabledCoreAsync(false);
+                    return false;
+                }
+
+                lock (_controllerLock)
+                {
+                    if (_privateVideoCapture != capture || _privateVideoFailed)
                     {
                         return false;
                     }
@@ -1685,7 +1873,9 @@ namespace Amugram.Services
                 }
 
                 AttachPrivateVideoOrientationTracking(capture);
-                TraceCall("private camera switched front=" + targetUsingFront);
+                TraceCall("private camera switched front=" + targetUsingFront
+                    + " frames=" + beforeFrames + "->" + targetFrames
+                    + " size=" + capture.CapturedWidth + "x" + capture.CapturedHeight);
                 return true;
             }
             catch (Exception ex)
@@ -2928,9 +3118,9 @@ namespace Amugram.Services
                 ? groupCall.Title
                 : chat?.Title ?? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText415");
 
-            var panel = new StackPanel
+            var panel = new Amugram.Controls.MobileStackPanel
             {
-                Spacing = 12
+                ItemSpacing = 12
             };
 
             panel.Children.Add(new TextBlock
@@ -3550,6 +3740,12 @@ namespace Amugram.Services
 
         private async void Show(Call call, VoipManager controller, DateTime started)
         {
+            if (call == null || SessionId != SettingsService.Current.ActiveSession)
+            {
+                TraceCall("call UI skipped for inactive session=" + SessionId);
+                return;
+            }
+
             if (_callPage == null)
             {
                 if (ApplicationView.GetForCurrentView().IsViewModeSupported(ApplicationViewMode.CompactOverlay))

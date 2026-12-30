@@ -1,0 +1,63 @@
+--- a/venetium_w10m/renderer/vw_webapp_frame_observer.h
++++ b/venetium_w10m/renderer/vw_webapp_frame_observer.h
+@@ -44,6 +44,7 @@
+   void DetachDiagnostics();
+   bool IsCurrentDocument() const;
+   void SnapshotCapabilities();
++  void SampleMemory(unsigned sample);
+   void Send(const std::string& event_type, const std::string& event_data);
+   void Dispatch(const std::string& event_type, const std::string& event_data);
+ 
+--- a/venetium_w10m/renderer/vw_webapp_frame_observer.cc
++++ b/venetium_w10m/renderer/vw_webapp_frame_observer.cc
+@@ -16,6 +16,7 @@
+ #include "third_party/blink/public/web/web_document.h"
+ #include "third_party/blink/public/web/web_element.h"
+ #include "third_party/blink/public/web/web_local_frame.h"
++#include "third_party/skia/include/core/SkGraphics.h"
+ #include "url/gurl.h"
+ #include "url/origin.h"
+ #include "v8/include/v8.h"
+@@ -158,6 +159,16 @@
+           context, V8String(isolate, "TelegramWebviewProxy"), proxy,
+           static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete))
+       .FromMaybe(false);
++
++  // Four bounded samples on the owning renderer sequence. Weak pointers
++  // cancel them on navigation, revocation or frame destruction.
++  for (unsigned sample = 0; sample < 4; ++sample) {
++    constexpr int delays[] = {2, 5, 10, 20};
++    frame->GetTaskRunner(blink::TaskType::kInternalDefault)->PostDelayedTask(
++        FROM_HERE, base::BindOnce(&VwWebAppFrameObserver::SampleMemory,
++                                  weak_factory_.GetWeakPtr(), sample),
++        base::Seconds(delays[sample]));
++  }
+ 
+   frame->GetTaskRunner(blink::TaskType::kInternalDefault)->PostDelayedTask(
+       FROM_HERE, base::BindOnce(&VwWebAppFrameObserver::SnapshotCapabilities,
+@@ -355,6 +366,25 @@
+   NoteF("webapp: runtime kind=%s category=%s", kinds[kind], categories[category]);
+ }
+ 
++// Runs on the renderer sequence owning the isolate. Report only fixed labels
++// and numeric byte counts. These categories overlap and must not be summed.
++void VwWebAppFrameObserver::SampleMemory(unsigned sample) {
++  if (!IsCurrentDocument() || !isolate_ ||
++      context_.IsEmpty())
++    return;
++  v8::Isolate::Scope isolate_scope(isolate_);
++  v8::HeapStatistics heap;
++  isolate_->GetHeapStatistics(&heap);
++  NoteF("webapp: memory sample=%u v8_used=%llu v8_total=%llu "
++        "v8_physical=%llu v8_external=%llu skia_resource=%llu skia_font=%llu",
++        sample, static_cast<unsigned long long>(heap.used_heap_size()),
++        static_cast<unsigned long long>(heap.total_heap_size()),
++        static_cast<unsigned long long>(heap.total_physical_size()),
++        static_cast<unsigned long long>(heap.external_memory()),
++        static_cast<unsigned long long>(SkGraphics::GetResourceCacheTotalBytesUsed()),
++        static_cast<unsigned long long>(SkGraphics::GetFontCacheUsed()));
++}
++
+ // One read-only sample per authorized document. Do not execute page script,
+ // read text/attributes, create GPU contexts, or emit URLs or identifiers.
+ void VwWebAppFrameObserver::SnapshotCapabilities() {

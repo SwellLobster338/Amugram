@@ -38,6 +38,7 @@ namespace Amugram.Controls.Drawers
         private int _customEmojiPackLoadVersion;
         private int _emojiSearchVersion;
         private bool _customEmojiBatchScheduled;
+        private string _lastEmojiFontSetId;
         private readonly Dictionary<string, EmojiLoadBatch> _pendingEmojiLoads = new Dictionary<string, EmojiLoadBatch>();
 
         private sealed class EmojiLoadBatch
@@ -137,6 +138,15 @@ namespace Amugram.Controls.Drawers
                 : "NarrowState", false);
 
             var microsoft = string.Equals(SettingsService.Current.Appearance.EmojiSet.Id, "microsoft");
+            var emojiFontSetId = SettingsService.Current.Appearance.EmojiSet.Id;
+            if (!string.Equals(_lastEmojiFontSetId, emojiFontSetId, StringComparison.Ordinal))
+            {
+                _lastEmojiFontSetId = emojiFontSetId;
+                // Font selection can change between visits while the drawer
+                // keeps its grouped data source. Rebuild once so per-item
+                // fallback families are recalculated for recycled cells.
+                _needUpdate = true;
+            }
             var tone = SettingsService.Current.Stickers.SkinTone;
 
             if (Toolbar.ItemsSource is List<EmojiGroup> groups)

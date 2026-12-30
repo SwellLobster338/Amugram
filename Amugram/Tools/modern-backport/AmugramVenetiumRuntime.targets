@@ -1,0 +1,37 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Opt in with an absolute runtime directory containing the built engine and its data. -->
+  <PropertyGroup>
+    <AmugramVenetiumEnabled Condition="'$(AmugramVenetiumEnabled)' == '' and '$(AmugramVenetiumRuntimeDir)' != ''">true</AmugramVenetiumEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AmugramVenetiumEnabled)' == 'true'">
+    <DefineConstants>$(DefineConstants);VENETIUM_MINIAPP</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AmugramDiagnosticsEnabled)' == 'true'">
+    <DefineConstants>$(DefineConstants);AMUGRAM_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AmugramVenetiumEnabled)' == 'true' and '$(AmugramVenetiumCompileOnly)' != 'true'">
+    <Content Include="$(MSBuildThisFileDirectory)venetium-miniapp\THIRD_PARTY_NOTICES.txt">
+      <Link>Assets\Venetium\THIRD_PARTY_NOTICES.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="$(AmugramVenetiumRuntimeDir)\**\*">
+      <Link>%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AmugramVenetiumEnabled)' == 'true'">
+    <ProjectReference Include="..\Amugram.Native.Venetium\Amugram.Venetium.vcxproj">
+      <Project>{A531C716-24BE-4F39-AE62-972DD6B41706}</Project>
+      <Name>Amugram.Venetium</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="ValidateAmugramVenetiumRuntime" BeforeTargets="PrepareForBuild" Condition="'$(AmugramVenetiumEnabled)' == 'true'">
+    <Error Condition="'$(Platform)' != 'ARM'" Text="Venetium runtime must match the ARM build platform." />
+    <Error Condition="'$(AmugramVenetiumRuntimeDir)' == '' or !Exists('$(AmugramVenetiumRuntimeDir)\venetium_engine.dll')" Text="Venetium engine DLL missing from runtime directory." />
+    <Error Condition="!Exists('$(AmugramVenetiumRuntimeDir)\venetium_engine.pak') or !Exists('$(AmugramVenetiumRuntimeDir)\icudtl.dat')" Text="Venetium engine data missing from runtime directory." />
+  </Target>
+  <Target Name="ValidateAmugramStoreDiagnostics" BeforeTargets="PrepareForBuild" Condition="'$(StoreUpload)' == 'true'">
+    <Error Condition="'$(AmugramDiagnosticsEnabled)' == 'true' or $([System.String]::Copy('$(DefineConstants)').Contains('AMUGRAM_DIAGNOSTICS'))" Text="Store uploads must not compile opt-in Amugram diagnostics." />
+  </Target>
+</Project>

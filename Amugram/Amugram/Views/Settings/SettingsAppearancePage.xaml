@@ -277,6 +277,8 @@
                 <Button Padding="{StaticResource EllipsisButtonPadding}"
                         Style="{StaticResource EllipsisButton}"
                         Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                        MinWidth="{StaticResource AmugramMobileTouchPreferred}"
+                        MinHeight="{StaticResource AmugramMobileTouchPreferred}"
                         AutomationProperties.Name="{CustomResource AccDescrMoreOptions}"
                         ToolTipService.ToolTip="{CustomResource AccDescrMoreOptions}"
                         Grid.Column="1">
@@ -383,6 +385,7 @@
                                             </Rectangle.Fill>
                                         </Rectangle>
                                         <TextBlock Text="{x:Bind Name}"
+                                                   Foreground="{x:Bind PreviewForegroundBrush}"
                                                    Grid.Row="2"
                                                    Margin="0,2,0,0"
                                                    TextAlignment="Center"
@@ -502,8 +505,8 @@
                             Maximum="6"
                             SmallChange="1"
                             LargeChange="1"
-                            TickFrequency="1"
-                            TickPlacement="Outside"
+                            StepFrequency="1"
+                            TickPlacement="None"
                             IsThumbToolTipEnabled="False"
                             Style="{StaticResource AmugramMobileSliderStyle}"
                             Margin="12,4,12,4"/>
@@ -519,8 +522,8 @@
                         Maximum="15"
                         SmallChange="1"
                         LargeChange="1"
-                        TickFrequency="1"
-                        TickPlacement="Outside"
+                        StepFrequency="1"
+                        TickPlacement="None"
                         IsThumbToolTipEnabled="False"
                         Style="{StaticResource AmugramMobileSliderStyle}"
                         Margin="12,4,12,4"/>
@@ -659,6 +662,7 @@
                         Content="{CustomResource DistanceUnits}"
                         Command="{x:Bind ViewModel.DistanceUnitsCommand}"
                         Badge="{x:Bind ConvertDistanceUnits(ViewModel.DistanceUnits), Mode=OneWay}"
+                        SeparatorVisibility="Collapsed"
                         MinHeight="{StaticResource AmugramMobileRowMinimum}"
                         Padding="{StaticResource AmugramMobileListRowPadding}"
                         Margin="4,2"/>
@@ -701,6 +705,7 @@
                 <controls:HeaderedControl>
                     <controls:BadgeButton
                         Content="{CustomResource StickersAndMasks}"
+                        SeparatorVisibility="Collapsed"
                         MinHeight="{StaticResource AmugramMobileRowMinimum}"
                         Padding="{StaticResource AmugramMobileListRowPadding}"
                         Margin="4,2"
@@ -708,5 +713,23 @@
                 </controls:HeaderedControl>
             </StackPanel>
         </ScrollViewer>
+        <Border x:Name="AppearanceLoading"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,12,0,0"
+                Padding="12,8"
+                Background="{StaticResource AmugramMobileSurfaceBrush}"
+                CornerRadius="{StaticResource AmugramMobileRadiusCard}"
+                Visibility="Visible"
+                IsHitTestVisible="False"
+                AutomationProperties.Name="{CustomResource Loading}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ProgressRing Width="20" Height="20" IsActive="True" IsHitTestVisible="False"/>
+                <TextBlock Text="{CustomResource Loading}"
+                           Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                           VerticalAlignment="Center"
+                           Margin="8,0,0,0"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </local:HostedPage>

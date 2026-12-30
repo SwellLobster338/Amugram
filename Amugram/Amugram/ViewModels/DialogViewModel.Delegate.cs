@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Net;
 using Telegram.Td.Api;
 using Amugram.Common;
@@ -284,7 +285,7 @@ namespace Amugram.ViewModels
                      string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_channel", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(LinkPreview.Type.GetLegacyTypeName(), "telegram_message", StringComparison.OrdinalIgnoreCase)))
             {
-                MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
             }
         }
 
@@ -326,26 +327,51 @@ namespace Amugram.ViewModels
             CallCommand.Execute();
         }
 
+        private readonly HashSet<(long ChatId, long MessageId)> _pendingPollAnswers = new HashSet<(long, long)>();
+
+        private async Task<bool> SetPollAnswerAsync(MessageViewModel message, int[] ids)
+        {
+            var key = (message.ChatId, message.Id);
+            if (!_pendingPollAnswers.Add(key)) return false;
+            try
+            {
+                var response = await ProtoService.SendAsync(new SetPollAnswer(message.ChatId, message.Id, ids));
+                if (response is Error error)
+                {
+                    if (Chat?.Id == message.ChatId)
+                        await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                    return false;
+                }
+                return response is Ok && Chat?.Id == message.ChatId;
+            }
+            catch (Exception ex)
+            {
+                if (Chat?.Id == message.ChatId)
+                    await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                return false;
+            }
+            finally
+            {
+                _pendingPollAnswers.Remove(key);
+            }
+        }
+
         public async void VotePoll(MessageViewModel message, IList<PollOption> options)
         {
-            var poll = message.Content as MessagePoll;
+            var poll = message?.Content as MessagePoll;
             if (poll == null)
             {
                 return;
             }
 
+            if (options == null || !PollPresentation.CanVote(poll.Poll)) return;
             var ids = options.Select(x => PollPresentation.AnswerIndex(poll.Poll, x)).Where(x => x >= 0).Distinct().ToArray();
             if (ids.IsEmpty())
             {
                 return;
             }
 
-            var response = await ProtoService.SendAsync(new SetPollAnswer(message.ChatId, message.Id, ids));
-            if (response is Error error)
-            {
-                await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
-                return;
-            }
+            if (!await SetPollAnswerAsync(message, ids)) return;
 
             var updated = message.Content as MessagePoll;
             if (updated?.Poll.Type is PollTypeQuiz quiz)
@@ -477,7 +503,7 @@ namespace Amugram.ViewModels
             {
                 if (MessageHelper.IsTelegramUrl(uri))
                 {
-                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                    MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
                 }
                 else
                 {

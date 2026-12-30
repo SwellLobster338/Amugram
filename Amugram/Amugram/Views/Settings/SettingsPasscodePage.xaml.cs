@@ -8,6 +8,9 @@ namespace Amugram.Views.Settings
 {
     public sealed partial class SettingsPasscodePage : HostedPage
     {
+        private bool _initializing = true;
+        private bool _toggling;
+
         public SettingsPasscodeViewModel ViewModel => DataContext as SettingsPasscodeViewModel;
 
         public SettingsPasscodePage()
@@ -20,7 +23,7 @@ namespace Amugram.Views.Settings
         {
             Biometrics.Visibility = await KeyCredentialManager.IsSupportedAsync() ? Visibility.Visible : Visibility.Collapsed;
             IsEnabled.IsOn = ViewModel.IsEnabled;
-
+            _initializing = false;
         }
 
         #region Binding
@@ -34,10 +37,17 @@ namespace Amugram.Views.Settings
 
         private async void ToggleSwitch_ToggledAsync(object sender, RoutedEventArgs e)
         {
-            if (IsEnabled.IsOn != ViewModel.IsEnabled)
+            if (_initializing || _toggling || IsEnabled.IsOn == ViewModel.IsEnabled) return;
+            _toggling = true;
+            try
+            {
                 await ViewModel.TogglePasscode();
-            if (IsEnabled.IsOn != ViewModel.IsEnabled) // if canceled by user
+            }
+            finally
+            {
                 IsEnabled.IsOn = ViewModel.IsEnabled;
+                _toggling = false;
+            }
         }
     }
 }

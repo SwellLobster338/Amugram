@@ -16,7 +16,7 @@
 
     <!-- Two clear reading lines: peer + time, then the latest activity + status. -->
     <Grid x:Name="RowLayout" Width="{x:Bind Width, Mode=OneWay}"
-          MinHeight="64" Padding="0,4,12,4" Background="Transparent">
+          MinHeight="56" Margin="0,7,0,7" Padding="0,0,12,0" Background="Transparent">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualState x:Name="Normal"/>
@@ -71,7 +71,6 @@
                     <VisualState x:Name="Default"/>
                     <VisualState x:Name="ThreeLines">
                         <VisualState.Setters>
-                            <Setter Target="PhotoPanel.Margin" Value="12,0,0,-8"/>
                             <Setter Target="TitlePanel.Margin" Value="0,0,0,1"/>
                             <Setter Target="BriefInfo.Style" Value="{StaticResource CaptionTextBlockStyle}"/>
                             <Setter Target="BriefInfo.Margin" Value="2,0,4,0"/>
@@ -82,42 +81,72 @@
                 </VisualStateGroup>
             </VisualStateManager.VisualStateGroups>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="PhotoColumn" Width="60"/>
+                <ColumnDefinition x:Name="PhotoColumn" Width="80"/>
                 <ColumnDefinition Width="*" MinWidth="0"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Grid x:Name="PhotoPanel"
-                  Width="48"
-                  Height="48"
-                  Margin="12,0,0,0"
+                  Width="52"
+                  Height="52"
+                  HorizontalAlignment="Center"
+                  Margin="0"
                   VerticalAlignment="Center"
                   Grid.RowSpan="2">
-                <Ellipse x:Name="SelectionOutline" StrokeThickness="2" Stroke="{ThemeResource SystemControlBackgroundAccentBrush}"/>
+                <Ellipse x:Name="SelectionOutline"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         StrokeThickness="2"
+                         Stroke="{ThemeResource SystemControlBackgroundAccentBrush}"/>
                 <controls:ProfilePicture x:Name="Photo"
-                                         Width="48"
-                                         Height="48"
+                                         Width="52"
+                                         Height="52"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center"
                                          IsEnabled="False" />
                 <!-- Keep a native-XAML fallback visible if the DirectWrite
                      placeholder bitmap cannot be rendered on older Mobile builds. -->
                 <Border x:Name="AvatarFallback"
-                        Width="48" Height="48" CornerRadius="24"
+                        Width="52" Height="52" CornerRadius="26"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         Background="{ThemeResource SystemControlBackgroundAccentBrush}"
                         Visibility="Collapsed"
                         IsHitTestVisible="False">
-                    <TextBlock x:Name="AvatarFallbackLabel"
-                               Text="?"
-                               Foreground="White"
-                               FontFamily="Segoe UI"
-                               FontSize="20"
-                               FontWeight="SemiBold"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               TextAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
+                    <Grid>
+                        <Path x:Name="SavedMessagesBookmarkIcon"
+                              Width="20" Height="24"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Fill="Transparent"
+                              Stroke="White"
+                              StrokeThickness="2"
+                              StrokeLineJoin="Round"
+                              Stretch="Uniform"
+                              Data="M5,2 H15 C16.1,2 17,2.9 17,4 V22 L10,17 L3,22 V4 C3,2.9 3.9,2 5,2 Z"
+                              Visibility="Collapsed" />
+                        <Path x:Name="DeletedAccountIcon"
+                              Width="28" Height="28"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Fill="White"
+                              Stretch="Uniform"
+                              Data="M10,1 C5.9,1 2.5,4.4 2.5,8.5 V18 C2.5,18.8 3.5,19.3 4.1,18.8 L4.6,18.4 C5.5,17.6 6.9,17.6 7.8,18.3 C9,19.3 10.8,19.3 12,18.3 C13,17.6 14.3,17.6 15.2,18.4 L15.7,18.8 C16.4,19.3 17.3,18.9 17.3,18 V8.5 C17.5,4.4 14.1,1 10,1 Z M7.2,10.5 C6.6,10.5 6,9.7 6,8.8 C6,7.8 6.6,7 7.2,7 C7.8,7 8.4,7.8 8.4,8.8 C8.5,9.7 7.9,10.5 7.2,10.5 Z M12.8,10.5 C12.1,10.5 11.6,9.7 11.6,8.7 C11.6,7.7 12.2,6.9 12.8,6.9 C13.4,6.9 14,7.8 14,8.8 C14,9.7 13.4,10.5 12.8,10.5 Z"
+                              Visibility="Collapsed" />
+                        <TextBlock x:Name="AvatarFallbackLabel"
+                                   Text="?"
+                                   Foreground="White"
+                                   FontFamily="Segoe UI"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
                 </Border>
 
                 <Border x:Name="OnlineBadge"
@@ -148,8 +177,8 @@
                 </Grid.ColumnDefinitions>
                 <Grid x:Name="PeerIdentityPanel" Grid.Column="0" MinWidth="0" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*" MinWidth="0"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
@@ -164,13 +193,13 @@
                                Grid.Column="0"/>
                     <TextBlock x:Name="TitleLabel"
                                Grid.Column="1"
+                               MaxWidth="230"
                                MaxLines="1"
                                TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis"
                                Style="{StaticResource BodyTextBlockStyle}"
-                               FontSize="16"
-                               FontWeight="SemiBold"
-                               FontFamily="{ThemeResource EmojiThemeFontFamily}"/>
+                               FontSize="17"
+                               FontWeight="SemiBold"/>
                     <ContentControl x:Name="EmojiStatusIcon"
                                     Grid.Column="2"
                                     Width="18"
@@ -210,10 +239,10 @@
                               Margin="0,0,4,0"
                               VerticalAlignment="Center"/>
                     <TextBlock x:Name="TimeLabel"
-                               MaxWidth="128"
+                               MaxWidth="72"
                                TextTrimming="CharacterEllipsis"
                                Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}"
+                               Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                VerticalAlignment="Center"/>
                 </StackPanel>
             </Grid>
@@ -244,18 +273,18 @@
 
                     <TextBlock x:Name="BriefInfo"
                                Style="{StaticResource BodyTextBlockStyle}"
-                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                               Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                               FontSize="14"
+                               Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap"
                                MaxLines="1"
-                               Margin="2,0,4,0"
+                               Margin="0,0,4,0"
                                VerticalAlignment="Center"
                                Grid.Column="1">
                         <ToolTipService.ToolTip>
                             <ToolTip Opened="ToolTip_Opened"/>
                         </ToolTipService.ToolTip>
-                        <Run x:Name="FromLabel" Foreground="{ThemeResource ChatFromLabelBrush}"/><Run x:Name="DraftLabel" Foreground="{ThemeResource ChatDraftLabelBrush}"/><Run x:Name="BriefLabel" Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"/>
+                        <Run x:Name="FromLabel" Foreground="{ThemeResource ChatFromLabelBrush}"/><Run x:Name="DraftLabel" Foreground="{ThemeResource ChatDraftLabelBrush}"/><Run x:Name="BriefLabel" Foreground="{ThemeResource PageHeaderDisabledBrush}"/>
                     </TextBlock>
 
                     <RichTextBlock x:Name="BriefRichInfo"
@@ -263,12 +292,12 @@
                                    IsHitTestVisible="False"
                                    Visibility="Collapsed"
                                    Style="{StaticResource BodyRichTextBlockStyle}"
-                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                   Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                   FontSize="14"
+                                   Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    TextWrapping="NoWrap"
                                    MaxLines="1"
-                                   Margin="2,0,4,0"
+                                   Margin="0,0,4,0"
                                    VerticalAlignment="Center"
                                    Grid.Column="1">
                         <Paragraph>
@@ -294,8 +323,8 @@
                         <TextBlock x:Name="ForumBriefLabel"
                                    Margin="0,1,0,0"
                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                   Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}"
+                                   FontSize="14"
+                                   Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    TextWrapping="NoWrap"
                                    MaxLines="1"/>
@@ -304,15 +333,15 @@
                     <TextBlock x:Name="TypingLabel"
                                Visibility="Collapsed"
                                Style="{StaticResource BodyTextBlockStyle}"
-                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                               FontSize="14"
                                Foreground="{ThemeResource SystemControlHighlightAccentBrush}"
                                TextTrimming="CharacterEllipsis"
                                TextWrapping="NoWrap"
                                MaxLines="1"
                                Margin="0,0,4,0"
                                VerticalAlignment="Center"
-                               Grid.Column="0"
-                               Grid.ColumnSpan="2"/>
+                               HorizontalAlignment="Stretch"
+                               Grid.Column="1"/>
                 </Grid>
                 <Grid x:Name="PreviewStatusPanel" Grid.Column="1" HorizontalAlignment="Right">
                     <Grid.ColumnDefinitions>
@@ -357,12 +386,16 @@
                             Margin="4,0,0,0"
                             Visibility="Collapsed"
                             Grid.Column="1">
-                        <TextBlock x:Name="UnreadLabel"
+                        <Grid>
+                            <Border CornerRadius="11" Background="{ThemeResource ChatUnreadBadgeMutedBrush}"
+                                    Visibility="{Binding ElementName=MutedIcon, Path=Visibility}"/>
+                            <TextBlock x:Name="UnreadLabel"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource ChatUnreadLabelBrush}"
                                    TextAlignment="Center"
                                    Margin="6,0,6,0"
                                    VerticalAlignment="Center"/>
+                        </Grid>
                     </Border>
 
                     <Border x:Name="FailedBadge"
@@ -392,16 +425,7 @@
                        Grid.ColumnSpan="2"
                        Stroke="{ThemeResource SystemControlForegroundBaseHighBrush}"
                        StrokeThickness="2"
-                       Margin="0,-4,-12,0"
+                       Margin="0,0,-12,0"
                        Visibility="Collapsed"/>
-
-            <Rectangle x:Name="RowSeparator"
-                       Grid.Row="1"
-                       Grid.Column="1"
-                       Height="1"
-                       Margin="0,0,0,0"
-                       VerticalAlignment="Bottom"
-                       Fill="{ThemeResource TelegramSeparatorMediumBrush}"
-                       IsHitTestVisible="False"/>
     </Grid>
 </ToggleButton>

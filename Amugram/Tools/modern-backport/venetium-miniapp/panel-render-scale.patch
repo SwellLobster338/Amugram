@@ -1,0 +1,86 @@
+--- a/venetium_w10m/browser/vw_panel.cc
++++ b/venetium_w10m/browser/vw_panel.cc
+@@ -47,6 +47,10 @@
+ // How long the panel may be without a chain while one of the same kind is
+ // made to replace it, and still be said to show that kind.
+ constexpr int64_t kReplaceGraceMs = 1000;
++
++// The browser can render below the display composition scale on small-quota
++// phones. Its buffers still cover the same logical content area.
++std::atomic<float> g_render_scale{0.0f};
+ 
+ // Milliseconds on TimeTicks' clock, and never 0.
+ int64_t NowMs() {
+@@ -85,6 +89,10 @@
+ 
+ HRESULT ApplyScale(IDXGISwapChain2* chain, float scale_x, float scale_y) {
+   DXGI_MATRIX_3X2_F inverse = {};
++  const float render_scale = g_render_scale.load();
++  if (render_scale > 0.0f) {
++    scale_x = scale_y = render_scale;
++  }
+   inverse._11 = 1.0f / (scale_x > 0 ? scale_x : 1.0f);
+   inverse._22 = 1.0f / (scale_y > 0 ? scale_y : 1.0f);
+   return chain->SetMatrixTransform(&inverse);
+@@ -440,6 +448,21 @@
+   return reinterpret_cast<gfx::AcceleratedWidget>(&g_angle_window);
+ }
+ 
++void PanelHost::SetRenderScale(float scale) {
++  if (!(scale > 0.0f)) return;
++  g_render_scale.store(scale);
++  ComPtr<IDXGISwapChain2> chain;
++  float composition_x = 1.0f, composition_y = 1.0f;
++  {
++    State& state = GetState();
++    base::AutoLock hold(state.lock);
++    chain = state.current;
++    composition_x = state.scale_x;
++    composition_y = state.scale_y;
++  }
++  if (chain) ApplyScale(chain.Get(), composition_x, composition_y);
++}
++
+ void PanelHost::SetSize(const gfx::Size& pixels) {
+   ::InterlockedExchange(&g_angle_window.width, pixels.width());
+   ::InterlockedExchange(&g_angle_window.height, pixels.height());
+--- a/venetium_w10m/browser/vw_panel.h
++++ b/venetium_w10m/browser/vw_panel.h
+@@ -9,7 +9,8 @@
+ // and the caller waits -- briefly, since the XAML thread never waits on the
+ // engine. XAML shows a swap chain's pixels as logical units, which on a
+ // phone at 350% is a picture 3.5 times too big; the inverse of the panel's
+-// composition scale is applied to every chain it is given.
++// render scale is applied to every chain it is given. That is normally the
++// composition scale, but can be lower when the shell reduces buffer size.
+ //
+ // Ported from gecko-w10m's GeckoW10mPanelSwapChain, with the attach state
+ // kept on the heap (a wait that times out must not leave the UI thread
+@@ -79,6 +80,9 @@
+   // shown as kAngle. Its size is the content area's, in pixels.
+   gfx::AcceleratedWidget angle_window();
+   void SetSize(const gfx::Size& pixels);
++  // Browser UI thread. Pixels per logical unit used by the renderer. Keeps
++  // reduced-resolution buffers filling the panel at the original CSS size.
++  void SetRenderScale(float scale);
+   // Browser UI thread: a frame of the compositor's is on screen. True if it
+   // was ANGLE's -- its chain is the one in the panel -- and is counted.
+   bool CompositorPresented();
+--- a/venetium_w10m/browser/vw_platform.cc
++++ b/venetium_w10m/browser/vw_platform.cc
+@@ -315,6 +315,7 @@
+                        base::RepeatingClosure windows_changed)
+     : screen_pixels_(screen_pixels), scale_(scale) {
+   g_platform = this;
++  PanelHost::Get()->SetRenderScale(scale_);
+   // The screen first: the host asks it for the scale as soon as it is
+   // initialised.
+   const gfx::Size screen_size =
+@@ -495,6 +496,7 @@
+     return;
+   }
+   scale_ = scale;
++  PanelHost::Get()->SetRenderScale(scale_);
+   screen_->Update(screen_pixels_, scale_);
+   host_->RefreshScale();
+ }

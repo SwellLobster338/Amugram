@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Telegram.Td.Api;
@@ -81,38 +81,8 @@ namespace Amugram.Views
         private void SyncProfileAccentColorButton()
         {
             ProfileAccentColorButton.Visibility = ViewModel?.ProfileAccentColorButtonVisibility ?? Visibility.Collapsed;
-            UpdateAccountHeaderTitleWidth();
         }
 
-        private void AccountHeaderTitleGrid_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            UpdateAccountHeaderTitleWidth();
-        }
-
-        private void UpdateAccountHeaderTitleWidth()
-        {
-            if (AccountHeaderTitleGrid == null || AccountHeaderTitleGrid.ActualWidth <= 0) return;
-
-            var reserved = GetVisibleWidth(Verified)
-                + GetVisibleWidth(EmojiStatusButton)
-                + GetVisibleWidth(ProfileAccentColorButton)
-                + GetVisibleWidth(AccountExpandButton)
-                + AccountExpandButton.Margin.Left
-                + AccountExpandButton.Margin.Right
-                + Title.Margin.Left
-                + Title.Margin.Right
-                + 2;
-            var maxWidth = Math.Max(48, AccountHeaderTitleGrid.ActualWidth - reserved);
-            if (Math.Abs(Title.MaxWidth - maxWidth) > 1)
-                Title.MaxWidth = maxWidth;
-        }
-
-        private static double GetVisibleWidth(FrameworkElement element)
-        {
-            if (element == null || element.Visibility != Visibility.Visible) return 0;
-            if (element.ActualWidth > 0) return element.ActualWidth;
-            return double.IsNaN(element.Width) ? 0 : element.Width;
-        }
         private void ApplyNavigationService()
         {
             if (ViewModel != null && _masterDetail?.NavigationService != null)
@@ -520,9 +490,19 @@ namespace Amugram.Views
             MasterDetail.NavigationService.GoBackAt(0, false);
         }
 
-        private void PrivacyPolicy_Click(object sender, RoutedEventArgs e)
+        private async void PrivacyPolicy_Click(object sender, RoutedEventArgs e)
         {
-            MasterDetail.NavigationService.NavigateToInstant(Strings.Resources.PrivacyPolicyUrl);
+            // The policy is hosted as Markdown on GitHub, outside Telegram Instant View.
+            var uri = new Uri("https://swelllobster338.github.io/Amugram-Privacy/");
+            try
+            {
+                if (await Windows.System.Launcher.LaunchUriAsync(uri)) return;
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Failure(ex, "PrivacyPolicy.launch");
+            }
+            MasterDetail.NavigationService.NavigateToInstant(uri.AbsoluteUri);
             MasterDetail.NavigationService.GoBackAt(0, false);
         }
 
@@ -579,15 +559,14 @@ namespace Amugram.Views
         {
             Photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, user, 48);
             _accountHeaderAccountName = user.GetFullName();
-            CustomEmojiInlineHelper.UpdateNameStatus(ViewModel.ProtoService, user, Title, _accountHeaderAccountName, 14);
+            Title.Text = _accountHeaderAccountName;
             UpdateAccountHeaderAutomationName();
 
             var username = user.GetActiveUsername();
             var hasUsername = !string.IsNullOrWhiteSpace(username);
             AccountDetails.Text = hasUsername ? "@" + username : string.Empty;
             AccountDetails.Visibility = hasUsername ? Visibility.Visible : Visibility.Collapsed;
-            Grid.SetRow(Subtitle, hasUsername ? 2 : 1);
-            Subtitle.Margin = hasUsername ? new Thickness(0) : new Thickness(0, -12, 0, 0);
+            Subtitle.Margin = new Thickness(0);
 
             var statusEmojiId = CustomEmojiInlineHelper.GetEmojiStatusCustomEmojiId(user);
             EmojiStatusButton.Visibility = user.IsPremium || statusEmojiId != 0
@@ -597,7 +576,6 @@ namespace Amugram.Views
             CustomEmojiInlineHelper.UpdateEmojiStatus(ViewModel.ProtoService, user, EmojiStatusIcon, 20);
 
             Verified.Visibility = (user.VerificationStatus?.IsVerified == true) ? Visibility.Visible : Visibility.Collapsed;
-            UpdateAccountHeaderTitleWidth();
 
         }
 
@@ -734,7 +712,7 @@ namespace Amugram.Views
                 DefaultButton = ContentDialogButton.Primary;
                 MaxWidth = 480;
 
-                var content = new StackPanel { Spacing = 8 };
+                var content = new Amugram.Controls.MobileStackPanel { ItemSpacing = 8 };
                 _error = new TextBlock
                 {
                     Visibility = Visibility.Collapsed,

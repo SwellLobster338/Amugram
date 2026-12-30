@@ -21,6 +21,7 @@ namespace Amugram.ViewModels.SignIn
         private readonly INotificationsService _notificationsService;
         private bool _sendingPhoneNumber;
         private int _signInViewGeneration;
+        private bool _countryCodeRequested;
 
         public ISignInDelegate Delegate { get; set; }
 
@@ -38,15 +39,50 @@ namespace Amugram.ViewModels.SignIn
 
         public override Task OnNavigatedToAsync(object parameter, NavigationMode mode, IDictionary<string, object> state)
         {
-            ProtoService.Send(new GetCountryCode(), result =>
-            {
-                if (result is Text text)
-                {
-                    BeginOnUIThread(() => GotUserCountry(text.TextValue));
-                }
-            });
-
             var authState = ProtoService.GetAuthorizationState();
+            StartupDiagnostics.Stage("signin.auth.navigate:state=" + (authState?.GetType().Name ?? "null"));
+
+            // Match mobile login clients: show a locally known region immediately,
+            // then let TDLib's country lookup refine it after client initialization.
+            if (SelectedCountry == null && string.IsNullOrEmpty(PhoneNumber))
+            {
+                try
+                {
+                    var homeRegion = Windows.System.UserProfile.GlobalizationPreferences.HomeGeographicRegion;
+                    if (!string.IsNullOrWhiteSpace(homeRegion))
+                    {
+                        GotUserCountry(homeRegion);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    StartupDiagnostics.Failure(ex, "Sign-in home region");
+                }
+            }
+
+            // TDLib rejects ordinary requests until SetTdlibParameters completes.
+            // A new account briefly navigates here in WaitTdlibParameters, so defer
+            // country detection until the first usable authorization state arrives.
+            if (!_countryCodeRequested && authState != null
+                && !(authState is AuthorizationStateWaitTdlibParameters)
+                && !(authState is AuthorizationStateClosed))
+            {
+                _countryCodeRequested = true;
+                StartupDiagnostics.Stage("signin.country.request.begin:state=" + authState.GetType().Name);
+                ProtoService.Send(new GetCountryCode(), result =>
+                {
+                    StartupDiagnostics.Stage("signin.country.request.response:" + (result?.GetType().Name ?? "null"));
+                    if (result is Text text)
+                    {
+                        BeginOnUIThread(() => GotUserCountry(text.TextValue));
+                    }
+                });
+            }
+            else if (!_countryCodeRequested)
+            {
+                StartupDiagnostics.Stage("signin.country.request.deferred:state=" + (authState?.GetType().Name ?? "null"));
+            }
+
             var waitState = authState is AuthorizationStateWaitPhoneNumber
                 || authState is AuthorizationStateWaitPremiumPurchase
                 || authState is AuthorizationStateWaitEmailAddress
@@ -57,9 +93,13 @@ namespace Amugram.ViewModels.SignIn
             // A new account can reach the phone page while TDLib is still
             // accepting SetTdlibParameters. Keep the form visible but don't
             // allow a phone request until the client reaches an auth state.
-            if (authState is AuthorizationStateWaitTdlibParameters)
+            if (authState == null || authState is AuthorizationStateWaitTdlibParameters)
             {
-                IsLoading = true;
+                // The country list and local region are already available. Keep the
+                // form usable while TDLib finishes setup; command guards below still
+                // prevent requests until an authorization input state arrives.
+                IsLoading = false;
+                WatchTdlibInitializationFailure(_signInViewGeneration);
             }
 
             // Tokens rotate even while the phone form is selected. Keep the
@@ -104,6 +144,62 @@ namespace Amugram.ViewModels.SignIn
             }
         }
 
+        private string _shownTdlibStartupError;
+        private int _initializationWatchGeneration = -1;
+
+        private async void WatchTdlibInitializationFailure(int viewGeneration)
+        {
+            if (_initializationWatchGeneration == viewGeneration) return;
+            _initializationWatchGeneration = viewGeneration;
+            var key = $"TDLibStartupError_{ProtoService.SessionId}";
+            for (var attempt = 0; attempt < 60 && IsCurrentSignInView(viewGeneration); attempt++)
+            {
+                var state = ProtoService.GetAuthorizationState();
+                if (state != null && !(state is AuthorizationStateWaitTdlibParameters)) return;
+
+                var error = Windows.Storage.ApplicationData.Current.LocalSettings.Values[key] as string;
+                if (!string.IsNullOrWhiteSpace(error) && !string.Equals(error, "SetTdlibParameters: pending", StringComparison.Ordinal))
+                {
+                    if (!string.Equals(_shownTdlibStartupError, error, StringComparison.Ordinal))
+                    {
+                        _shownTdlibStartupError = error;
+                        StartupDiagnostics.Stage("signin.parameters.error.visible");
+                        try { await MessagePopup.ShowAsync(error, Strings.Resources.AppName, Strings.Resources.OK); }
+                        catch (Exception ex) { StartupDiagnostics.Failure(ex, "Sign-in TDLib initialization error dialog"); }
+                    }
+                    return;
+                }
+
+                await Task.Delay(500);
+            }
+
+            if (!IsCurrentSignInView(viewGeneration)) return;
+            var currentState = ProtoService.GetAuthorizationState();
+            if (currentState != null && !(currentState is AuthorizationStateWaitTdlibParameters)) return;
+
+            var finalError = Windows.Storage.ApplicationData.Current.LocalSettings.Values[key] as string;
+            if (!string.IsNullOrWhiteSpace(finalError) && !string.Equals(finalError, "SetTdlibParameters: pending", StringComparison.Ordinal))
+            {
+                if (!string.Equals(_shownTdlibStartupError, finalError, StringComparison.Ordinal))
+                {
+                    _shownTdlibStartupError = finalError;
+                    StartupDiagnostics.Stage("signin.parameters.error.visible");
+                    try { await MessagePopup.ShowAsync(finalError, Strings.Resources.AppName, Strings.Resources.OK); }
+                    catch (Exception ex) { StartupDiagnostics.Failure(ex, "Sign-in TDLib initialization error dialog"); }
+                }
+                return;
+            }
+
+            const string timeoutMessage = "Telegram initialization is still pending. Close this sign-in page and open Add Account again to retry.";
+            if (!string.Equals(_shownTdlibStartupError, timeoutMessage, StringComparison.Ordinal))
+            {
+                _shownTdlibStartupError = timeoutMessage;
+                StartupDiagnostics.Stage("signin.parameters.timeout.visible");
+                try { await MessagePopup.ShowAsync(timeoutMessage, Strings.Resources.AppName, Strings.Resources.OK); }
+                catch (Exception ex) { StartupDiagnostics.Failure(ex, "Sign-in TDLib initialization timeout dialog"); }
+            }
+        }
+
         public override Task OnNavigatedFromAsync(IDictionary<string, object> pageState, bool suspending)
         {
             if (!suspending)
@@ -145,6 +241,8 @@ namespace Amugram.ViewModels.SignIn
                 if (base.IsLoading != value)
                 {
                     base.IsLoading = value;
+                    StartupDiagnostics.Stage("signin.phone.loading:" + value
+                        + ":state=" + (ProtoService.GetAuthorizationState()?.GetType().Name ?? "null"));
                     SendCommand?.RaiseCanExecuteChanged();
                 }
             }
@@ -155,8 +253,16 @@ namespace Amugram.ViewModels.SignIn
         private bool _requestingQr;
         private async void SwitchExecute()
         {
+            var authorizationState = ProtoService.GetAuthorizationState();
+            if (!IsPhoneNumberAuthenticationState(authorizationState))
+            {
+                StartupDiagnostics.Stage("signin.qr.request.deferred:state=" + (authorizationState?.GetType().Name ?? "null"));
+                return;
+            }
+
             if (_requestingQr) return;
             _requestingQr = true;
+            var viewGeneration = _signInViewGeneration;
             try
             {
                 StartupDiagnostics.Stage("signin.qr.request.begin:state=" + ProtoService.GetAuthorizationState()?.GetType().Name);
@@ -170,6 +276,7 @@ namespace Amugram.ViewModels.SignIn
                     return;
                 }
                 var response = await ProtoService.SendAsync(new RequestQrCodeAuthentication(new long[0]));
+                if (!IsCurrentSignInView(viewGeneration)) return;
                 if (response is Error error)
                 {
                     StartupDiagnostics.Stage("signin.qr.request.error:code=" + error.Code);
@@ -184,6 +291,7 @@ namespace Amugram.ViewModels.SignIn
             catch (Exception ex)
             {
                 StartupDiagnostics.Failure(ex, "QR authentication");
+                if (!IsCurrentSignInView(viewGeneration)) return;
                 Delegate?.UpdateQrCodeMode(QrCodeMode.Secondary);
                 try { await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK); }
                 catch (Exception popupError) { StartupDiagnostics.Failure(popupError, "QR error dialog"); }
@@ -195,7 +303,23 @@ namespace Amugram.ViewModels.SignIn
         private bool CanSendPhoneNumber()
         {
             return !IsLoading && !_sendingPhoneNumber
-                && !(ProtoService.GetAuthorizationState() is AuthorizationStateWaitTdlibParameters);
+                && IsPhoneNumberAuthenticationState(ProtoService.GetAuthorizationState());
+        }
+
+        private static bool IsPhoneNumberAuthenticationState(AuthorizationState state)
+        {
+            // TDLib accepts setAuthenticationPhoneNumber only after parameters
+            // have been accepted and while authorization is waiting for input.
+            // In particular, null is not a ready state: a newly-created client
+            // reports it before the first updateAuthorizationState arrives.
+            return state is AuthorizationStateWaitPhoneNumber
+                || state is AuthorizationStateWaitOtherDeviceConfirmation
+                || state is AuthorizationStateWaitPremiumPurchase
+                || state is AuthorizationStateWaitEmailAddress
+                || state is AuthorizationStateWaitEmailCode
+                || state is AuthorizationStateWaitCode
+                || state is AuthorizationStateWaitRegistration
+                || state is AuthorizationStateWaitPassword;
         }
 
         private async void SendExecute()

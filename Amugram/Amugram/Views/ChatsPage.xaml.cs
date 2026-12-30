@@ -32,16 +32,20 @@ namespace Amugram.Views
                 args.ItemContainer = new ChatsListViewItem();
                 args.ItemContainer.Style = ChatsList.ItemContainerStyle;
                 args.ItemContainer.ContentTemplate = ChatsList.ItemTemplate;
-                args.ItemContainer.ContextRequested += Chat_ContextRequested;
             }
 
+            // ChoosingItemContainer also receives recycled containers. Attach the
+            // handler in both paths so every current row can open its own menu.
+            args.ItemContainer.ContextRequested -= Chat_ContextRequested;
+            args.ItemContainer.ContextRequested += Chat_ContextRequested;
             args.IsContainerPrepared = true;
         }
 
         #region Context menu
 
-        private async void Chat_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        private void Chat_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
         {
+            args.Handled = true;
             var viewModel = ViewModel;
             if (viewModel == null)
             {
@@ -51,7 +55,16 @@ namespace Amugram.Views
             var flyout = new MenuFlyout();
 
             var element = sender as FrameworkElement;
-            var chat = element.Tag as Chat;
+            var itemContainer = element as ListViewItem;
+            var chat = itemContainer?.Tag as Chat;
+            if (chat == null)
+            {
+                chat = ChatsList.ItemFromContainer(itemContainer) as Chat;
+            }
+            if (chat == null)
+            {
+                return;
+            }
 
             var position = chat.GetPosition(DisplayedChatList ?? ViewModel.Items.ChatList);
             if (position == null)
@@ -67,35 +80,6 @@ namespace Amugram.Views
             {
                 flyout.CreateFlyoutItem(viewModel.FolderRemoveCommand, (chatListFolder.ChatFolderId, chat), Strings.Resources.FilterRemoveFrom, new FontIcon { Glyph = "\uE92B", FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily });
             }
-            else
-            {
-                var response = await ViewModel.ProtoService.SendAsync(new GetChatListsToAddChat(chat.Id)) as ChatLists;
-                if (response != null && response.ChatListsValue.Count > 0)
-                {
-                    var filters = ViewModel.CacheService.ChatFilters;
-
-                    var item = new MenuFlyoutSubItem();
-                    item.Text = Strings.Resources.FilterAddTo;
-                    item.Icon = new FontIcon { Glyph = "\uE929", FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily };
-
-                    foreach (var chatList in response.ChatListsValue.OfType<ChatListFolder>())
-                    {
-                        var filter = filters.FirstOrDefault(x => x.Id == chatList.ChatFolderId);
-                        if (filter != null)
-                        {
-                            item.CreateFlyoutItem(ViewModel.FolderAddCommand, (filter.Id, chat), filter.Name.Text.Text, new FontIcon { Glyph = Icons.FromFilter(Icons.ParseFilter(filter.Icon.Name)), FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily });
-                        }
-                    }
-
-                    if (filters.Count < 10 && item.Items.Count > 0)
-                    {
-                        item.CreateFlyoutSeparator();
-                        item.CreateFlyoutItem(ViewModel.FolderCreateCommand, chat, Strings.Resources.CreateNewFilter, new FontIcon { Glyph = Icons.Add });
-                    }
-
-                    flyout.Items.Add(item);
-                }
-            }
 
             flyout.CreateFlyoutItem(DialogNotify_Loaded, viewModel.ChatNotifyCommand, chat, muted ? Strings.Resources.UnmuteNotifications : Strings.Resources.MuteNotifications, new FontIcon { Glyph = muted ? Icons.Unmute : Icons.Mute });
             flyout.CreateFlyoutItem(DialogMark_Loaded, viewModel.ChatMarkCommand, chat, chat.IsUnread() ? Strings.Resources.MarkAsRead : Strings.Resources.MarkAsUnread, new FontIcon { Glyph = chat.IsUnread() ? Icons.MarkAsRead : Icons.MarkAsUnread, FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily });
@@ -109,6 +93,47 @@ namespace Amugram.Views
             }
 
             args.ShowAt(flyout, element);
+            if (!(viewModel.Items.ChatList is ChatListFolder))
+            {
+                AppendFolderMenuAsync(flyout, chat, viewModel);
+            }
+        }
+
+        private async void AppendFolderMenuAsync(MenuFlyout flyout, Chat chat, ChatsViewModel viewModel)
+        {
+            var response = await viewModel.ProtoService.SendAsync(new GetChatListsToAddChat(chat.Id)) as ChatLists;
+            if (!flyout.IsOpen || response == null || response.ChatListsValue.Count == 0)
+            {
+                return;
+            }
+
+            var filters = viewModel.CacheService.ChatFilters;
+            var item = new MenuFlyoutSubItem
+            {
+                Text = Strings.Resources.FilterAddTo,
+                Icon = new FontIcon { Glyph = "\uE929", FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily }
+            };
+
+            foreach (var chatList in response.ChatListsValue.OfType<ChatListFolder>())
+            {
+                var filter = filters.FirstOrDefault(x => x.Id == chatList.ChatFolderId);
+                if (filter != null)
+                {
+                    item.CreateFlyoutItem(viewModel.FolderAddCommand, (filter.Id, chat), filter.Name.Text.Text,
+                        new FontIcon { Glyph = Icons.FromFilter(Icons.ParseFilter(filter.Icon.Name)), FontFamily = App.Current.Resources["TelegramThemeFontFamily"] as FontFamily });
+                }
+            }
+
+            if (filters.Count < 10 && item.Items.Count > 0)
+            {
+                item.CreateFlyoutSeparator();
+                item.CreateFlyoutItem(viewModel.FolderCreateCommand, chat, Strings.Resources.CreateNewFilter, new FontIcon { Glyph = Icons.Add });
+            }
+
+            if (flyout.IsOpen && item.Items.Count > 0)
+            {
+                flyout.Items.Insert(2, item);
+            }
         }
 
         private bool DialogMark_Loaded(Chat chat)

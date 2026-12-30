@@ -276,8 +276,8 @@ namespace Amugram.Services.Settings
                 if (_emojiSet == null)
                     _emojiSet = new InstalledEmojiSet
                     {
-                        Id = GetValueOrDefault(_container, "EmojiSetId", "apple"),
-                        Title = GetValueOrDefault(_container, "EmojiSet", "Apple"),
+                        Id = GetValueOrDefault(_container, "EmojiSetId", "noto"),
+                        Title = GetValueOrDefault(_container, "EmojiSet", "Google Noto"),
                         Version = GetValueOrDefault(_container, "EmojiSetVersion", 1),
                     };
 
@@ -286,8 +286,8 @@ namespace Amugram.Services.Settings
             set
             {
                 _emojiSet = value ?? GetDefaultEmojiSet();
-                AddOrUpdateValue(_container, "EmojiSetId", value?.Id ?? "apple");
-                AddOrUpdateValue(_container, "EmojiSet", value?.Title ?? "Apple");
+                AddOrUpdateValue(_container, "EmojiSetId", value?.Id ?? "noto");
+                AddOrUpdateValue(_container, "EmojiSet", value?.Title ?? "Google Noto");
                 AddOrUpdateValue(_container, "EmojiSetVersion", value?.Version ?? 1);
             }
         }
@@ -296,8 +296,8 @@ namespace Amugram.Services.Settings
         {
             return new InstalledEmojiSet
             {
-                Id = "apple",
-                Title = "Apple",
+                Id = "noto",
+                Title = "Google Noto",
                 Version = 1
             };
         }

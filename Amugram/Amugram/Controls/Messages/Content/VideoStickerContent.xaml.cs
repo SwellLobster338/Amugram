@@ -12,11 +12,15 @@ namespace Amugram.Controls.Messages.Content
     public sealed partial class VideoStickerContent : HyperlinkButton, IContentWithFile
     {
         private MessageViewModel _message;
+        private Uri _decoderSource;
+        private bool _decoderReleased;
         public MessageViewModel Message => _message;
 
         public VideoStickerContent(MessageViewModel message)
         {
             InitializeComponent();
+            InlineEmojiPlayback.Attach(Player, PlayDecoder, Player.Pause, stickerPlayback: true,
+                canPlay: CanAutoPlay, releaseDecoder: ReleaseVideoDecoder);
             UpdateMessage(message);
         }
 
@@ -67,11 +71,15 @@ namespace Amugram.Controls.Messages.Content
             {
                 MediaTrace.Write("sticker.bind", "type=WEBM,file=" + file.Id + ",player=" + Player.GetHashCode() + ",play=" + SettingsService.Current.Stickers.PlayStickers + ",loop=" + SettingsService.Current.Stickers.IsLoopingEnabled);
                 Player.IsLoopingEnabled = message.Content is MessageSticker && SettingsService.Current.Stickers.IsLoopingEnabled;
-                Player.Source = UriEx.GetLocal(file.Local.Path);
-                if (SettingsService.Current.Stickers.PlayStickers && (message.Content is MessageAnimatedEmoji ? DesktopPowerSavingPolicy.AutoPlayEmojiInChats : DesktopPowerSavingPolicy.AutoPlayStickersInChats))
+                var source = UriEx.GetLocal(file.Local.Path);
+                _decoderSource = source;
+                // Repeated file updates must not reopen the decoder.
+                if (!_decoderReleased && !Equals(Player.Source, source))
                 {
-                    Player.Play();
+                    Player.Source = source;
                 }
+                if (CanAutoPlay()) InlineEmojiPlayback.Refresh();
+                else Player.Pause();
             }
             else if (file.Local.CanBeDownloaded && !file.Local.IsDownloadingActive)
             {
@@ -131,6 +139,36 @@ namespace Amugram.Controls.Messages.Content
             }
 
             return null;
+        }
+
+        private bool CanAutoPlay()
+        {
+            var message = _message;
+            return message != null && SettingsService.Current.Stickers.PlayStickers &&
+                (message.Content is MessageAnimatedEmoji
+                    ? DesktopPowerSavingPolicy.AutoPlayEmojiInChats
+                    : DesktopPowerSavingPolicy.AutoPlayStickersInChats);
+        }
+
+        private void PlayDecoder()
+        {
+            if (_decoderReleased && _decoderSource != null)
+            {
+                _decoderReleased = false;
+                Player.Source = _decoderSource;
+            }
+            Player.Play();
+        }
+
+        private bool ReleaseVideoDecoder()
+        {
+            if (_decoderReleased) return true;
+            if (Player.Source != null) _decoderSource = Player.Source;
+            if (_decoderSource == null) return false;
+
+            _decoderReleased = true;
+            Player.Source = null;
+            return true;
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)

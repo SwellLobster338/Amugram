@@ -258,7 +258,8 @@ namespace Amugram.ViewModels.Chats
                 uint resultCount;
                 try
                 {
-                    var result = await collection.LoadMoreItemsAsync(100);
+                    // Display the first matches sooner on low-memory devices.
+                    var result = await collection.LoadMoreItemsAsync(30);
                     resultCount = result.Count;
                 }
                 catch (Exception error)
@@ -277,7 +278,7 @@ namespace Amugram.ViewModels.Chats
                     }
 
                     collection.Dispose();
-                    Items = collection;
+                    Items = null;
                     SelectedItem = null;
                     return;
                 }
@@ -364,6 +365,7 @@ namespace Amugram.ViewModels.Chats
                 return;
             }
 
+            Message target;
             using (await _loadMoreLock.WaitAsync())
             {
                 if (_disposed || Items != items)
@@ -373,24 +375,32 @@ namespace Amugram.ViewModels.Chats
 
                 if (SelectedIndex >= items.Count - 1)
                 {
-                    var result = await items.LoadMoreItemsAsync(100);
-                    if (result.Count < 1)
+                    try
                     {
+                        var result = await items.LoadMoreItemsAsync(100);
+                        if (result.Count < 1)
+                        {
+                            return;
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        StartupDiagnostics.Trace("chat.search.pagination.error type=" + error.GetType().Name);
                         return;
                     }
                 }
+                if (_disposed || Items != items || SelectedIndex + 1 >= items.Count)
+                {
+                    return;
+                }
+
+                target = items[SelectedIndex + 1];
+                SelectedItem = target;
             }
 
-            if (_disposed || Items != items || SelectedIndex + 1 >= items.Count)
+            if (!_disposed && Items == items && SelectedItem == target && target != null)
             {
-                return;
-            }
-
-            SelectedItem = items[SelectedIndex + 1];
-
-            if (_selectedItem != null)
-            {
-                await Dialog.LoadMessageSliceAsync(null, _selectedItem.Id);
+                await Dialog.LoadMessageSliceAsync(null, target.Id);
             }
         }
 

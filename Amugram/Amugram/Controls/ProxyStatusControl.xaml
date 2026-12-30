@@ -9,7 +9,7 @@
     d:DesignHeight="300"
     d:DesignWidth="400">
 
-    <TextBlock x:Name="Label" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+    <TextBlock x:Name="Label" TextWrapping="Wrap" TextTrimming="None">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup>
                 <VisualState x:Name="Connected"/>

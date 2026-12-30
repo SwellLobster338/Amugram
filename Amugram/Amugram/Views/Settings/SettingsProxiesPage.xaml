@@ -6,9 +6,6 @@
     xmlns:controls="using:Amugram.Controls"
     xmlns:selectors="using:Amugram.Selectors"
     xmlns:viewModels="using:Amugram.ViewModels.Settings"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d"
     Background="{StaticResource AmugramMobileCanvasBrush}">
 
     <Page.Transitions>
@@ -20,7 +17,7 @@
     </Page.Transitions>
 
     <local:HostedPage.Header>
-        <controls:PageHeader Text="{CustomResource ProxySettings}" />
+        <controls:PageHeader Text="{CustomResource ProxySettings}"/>
     </local:HostedPage.Header>
 
     <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
@@ -34,131 +31,117 @@
             SelectedItem="{x:Bind ViewModel.SelectedItem, Mode=TwoWay}"
             ChoosingItemContainer="OnChoosingItemContainer"
             VerticalContentAlignment="Top">
+            <!-- The stock panel paints its own background. Keep the canvas visible
+                 between cards in both themes and align it with the header/footer. -->
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Background="Transparent" Margin="12,0" MaxWidth="640"/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
             <ListView.Header>
-                <StackPanel>
-                    <controls:HeaderedControl Radius="{StaticResource AmugramMobileRadiusCard}" Padding="0,8,0,0">
-                        <controls:BadgeButton
-                            Content="{CustomResource AddProxy}"
-                            Command="{x:Bind ViewModel.AddCommand}"
-                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                            Padding="{StaticResource AmugramMobileButtonPadding}"
-                            AutomationProperties.Name="{CustomResource AddProxy}"/>
-                    </controls:HeaderedControl>
-
-                    <Border MaxWidth="640">
-                        <TextBlock
-                            Text="{CustomResource ProxyConnections}"
-                            Style="{StaticResource AmugramMobileSecondaryTextStyle}"
-                            Foreground="{StaticResource AmugramMobileAccentBrush}"
-                            FontWeight="SemiBold"
-                            Margin="16,20,16,8"/>
+                <StackPanel Margin="12,12,12,0" MaxWidth="640">
+                    <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}">
+                        <Button Command="{x:Bind ViewModel.AddCommand}"
+                                AutomationProperties.Name="{CustomResource AddProxy}"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                MinHeight="{StaticResource AmugramMobileRowMinimum}"
+                                Padding="12,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="36"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="32" Height="32"
+                                        CornerRadius="{StaticResource AmugramMobileRadiusPill}"
+                                        Background="{StaticResource AmugramMobilePressedBrush}"
+                                        VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE710;" FontSize="16"
+                                              Foreground="{StaticResource AmugramMobileAccentBrush}"/>
+                                </Border>
+                                <TextBlock Grid.Column="1" Text="{CustomResource AddProxy}"
+                                           Margin="8,0,0,0" VerticalAlignment="Center"
+                                           FontSize="{StaticResource AmugramMobileTypeBody}"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource AmugramMobileAccentBrush}"
+                                           TextWrapping="Wrap"/>
+                            </Grid>
+                        </Button>
                     </Border>
+                    <TextBlock Text="{CustomResource ProxyConnections}"
+                               Style="{StaticResource AmugramMobileSectionTextStyle}"
+                               Margin="12,20,12,8" TextWrapping="Wrap"/>
                 </StackPanel>
             </ListView.Header>
             <ListView.ItemTemplateSelector>
                 <selectors:ConnectionTemplateSelector>
                     <selectors:ConnectionTemplateSelector.ItemTemplate>
                         <DataTemplate x:DataType="viewModels:ConnectionViewModel">
-                            <Grid MinHeight="{StaticResource AmugramMobileRowMinimum}" Padding="{StaticResource AmugramMobileListRowPadding}" Background="Transparent">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock
-                                    Text="{CustomResource Additional.ConnectWithoutProxy}"
-                                    VerticalAlignment="Center"
-                                    Style="{StaticResource AmugramMobileBodyTextStyle}"
-                                    TextWrapping="Wrap"
-                                    TextTrimming="CharacterEllipsis"
-                                    MaxLines="2"/>
-                                <FontIcon
-                                    Grid.Column="1"
-                                    Glyph="&#xE73E;"
-                                    FontSize="{StaticResource AmugramMobileTypeSecondary}"
-                                    Foreground="{StaticResource AmugramMobileAccentBrush}"
-                                    VerticalAlignment="Center"
-                                    Visibility="{x:Bind IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    AutomationProperties.Name="{CustomResource Connected}"/>
-                                <controls:ProxyStatusControl
-                                    Status="{x:Bind Status, Mode=OneWay}"
-                                    VerticalAlignment="Top"
-                                    FontSize="{StaticResource AmugramMobileTypeCaption}"
-                                    Margin="0,3,0,0"
-                                    Grid.Row="1"
-                                    Grid.ColumnSpan="2"/>
-                                <Rectangle
-                                    Fill="{StaticResource AmugramMobileSeparatorBrush}"
-                                    Height="1"
-                                    Margin="0,8,0,0"
-                                    Grid.Row="2"/>
-                            </Grid>
+                            <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}" Padding="12,10">
+                                <Grid MinHeight="44">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="24"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="32" Height="32" CornerRadius="{StaticResource AmugramMobileRadiusPill}"
+                                            Background="{StaticResource AmugramMobileRaisedSurfaceBrush}" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE774;" FontSize="16"
+                                                  Foreground="{StaticResource AmugramMobileAccentBrush}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{CustomResource Additional.ConnectWithoutProxy}"
+                                                   Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <controls:ProxyStatusControl Status="{x:Bind Status, Mode=OneWay}"
+                                                   Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                                   FontSize="{StaticResource AmugramMobileTypeSecondary}" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <FontIcon Grid.Column="2" Glyph="&#xE73E;" FontSize="16"
+                                              Foreground="{StaticResource AmugramMobileAccentBrush}"
+                                              VerticalAlignment="Center"
+                                              Visibility="{x:Bind IsEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                              AutomationProperties.Name="{CustomResource Connected}"/>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </selectors:ConnectionTemplateSelector.ItemTemplate>
                     <selectors:ConnectionTemplateSelector.ProxyTemplate>
                         <DataTemplate x:DataType="viewModels:ProxyViewModel">
-                            <Grid MinHeight="{StaticResource AmugramMobileRowMinimum}" Padding="{StaticResource AmugramMobileListRowPadding}" Background="Transparent">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <TextBlock
-                                    Text="{x:Bind DisplayName}"
-                                    VerticalAlignment="Center"
-                                    Style="{StaticResource AmugramMobileBodyTextStyle}"
-                                    TextWrapping="Wrap"
-                                    TextTrimming="CharacterEllipsis"
-                                    MaxLines="2"/>
-
-                                <Border
-                                    Grid.Column="1"
-                                    Padding="8,3"
-                                    Margin="8,0,8,0"
-                                    CornerRadius="{StaticResource AmugramMobileRadiusPill}"
-                                    Background="{StaticResource AmugramMobileRaisedSurfaceBrush}"
-                                    VerticalAlignment="Center">
-                                    <TextBlock
-                                        Text="{x:Bind TypeLabel}"
-                                        Style="{StaticResource AmugramMobileSecondaryTextStyle}"
-                                        FontSize="{StaticResource AmugramMobileTypeCaption}"
-                                        FontWeight="SemiBold"/>
-                                </Border>
-
-                                <FontIcon
-                                    Grid.Column="2"
-                                    Glyph="&#xE73E;"
-                                    FontSize="{StaticResource AmugramMobileTypeSecondary}"
-                                    Foreground="{StaticResource AmugramMobileAccentBrush}"
-                                    VerticalAlignment="Center"
-                                    Visibility="{x:Bind IsEnabled, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    AutomationProperties.Name="{CustomResource Connected}"/>
-
-                                <controls:ProxyStatusControl
-                                    Status="{x:Bind Status, Mode=OneWay}"
-                                    VerticalAlignment="Top"
-                                    FontSize="{StaticResource AmugramMobileTypeCaption}"
-                                    Margin="0,3,0,0"
-                                    Grid.Row="1"
-                                    Grid.ColumnSpan="3"/>
-
-                                <Rectangle
-                                    Fill="{StaticResource AmugramMobileSeparatorBrush}"
-                                    Height="1"
-                                    Margin="0,8,0,0"
-                                    Grid.Row="2"
-                                    Grid.ColumnSpan="3"/>
-                            </Grid>
+                            <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}" Padding="12,10">
+                                <Grid MinHeight="44">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="32" Height="32" CornerRadius="{StaticResource AmugramMobileRadiusPill}"
+                                            Background="{StaticResource AmugramMobileRaisedSurfaceBrush}" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE968;" FontSize="16"
+                                                  Foreground="{StaticResource AmugramMobileAccentBrush}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource AmugramMobileBodyTextStyle}"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <controls:ProxyStatusControl Status="{x:Bind Status, Mode=OneWay}"
+                                               Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                               FontSize="{StaticResource AmugramMobileTypeSecondary}" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Margin="6,0,0,0" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+                                        <FontIcon Glyph="&#xE73E;" FontSize="16" HorizontalAlignment="Right"
+                                                  Foreground="{StaticResource AmugramMobileAccentBrush}"
+                                                  Visibility="{x:Bind IsEnabled, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                  AutomationProperties.Name="{CustomResource Connected}"/>
+                                        <Border Padding="6,3" CornerRadius="2"
+                                                Background="{StaticResource AmugramMobileRaisedSurfaceBrush}">
+                                            <TextBlock Text="{x:Bind TypeLabel}" FontSize="{StaticResource AmugramMobileTypeCaption}"
+                                                       Foreground="{StaticResource AmugramMobileTextSecondaryBrush}" FontWeight="SemiBold"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </selectors:ConnectionTemplateSelector.ProxyTemplate>
                 </selectors:ConnectionTemplateSelector>
@@ -167,24 +150,38 @@
                 <Style TargetType="ListViewItem">
                     <Setter Property="Background" Value="Transparent"/>
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Setter Property="MaxWidth" Value="640"/>
-                    <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}"/>
                     <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0,0,0,8"/>
+                    <Setter Property="UseSystemFocusVisuals" Value="False"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <Grid Background="Transparent">
+                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                        ContentTransitions="{TemplateBinding ContentTransitions}"
+                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.Footer>
-                <controls:HeaderedControl
-                    Footer="{CustomResource UseProxyForCallsInfo}"
-                    Radius="{StaticResource AmugramMobileRadiusCard}"
-                    Margin="0,0,0,24">
-                    <CheckBox
-                        x:Name="FieldCalls"
-                        Content="{CustomResource UseProxyForCalls}"
-                        IsEnabled="False"
-                        MinHeight="{StaticResource AmugramMobileTouchPreferred}"
-                        Margin="12,6,12,0"/>
-                    <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,6,0,0"/>
-                </controls:HeaderedControl>
+                <StackPanel Margin="12,8,12,24" MaxWidth="640">
+                    <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}" Padding="12,8">
+                        <CheckBox x:Name="FieldCalls" IsEnabled="False"
+                                  AutomationProperties.Name="{CustomResource UseProxyForCalls}"
+                                  MinHeight="{StaticResource AmugramMobileTouchPreferred}">
+                            <TextBlock Text="{CustomResource UseProxyForCalls}" TextWrapping="Wrap"
+                                       FontSize="{StaticResource AmugramMobileTypeBody}"/>
+                        </CheckBox>
+                    </Border>
+                    <TextBlock Text="{CustomResource Additional.UseProxyForCallsUnavailable}"
+                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                               TextWrapping="Wrap" TextTrimming="None" Margin="12,8,12,0"/>
+                </StackPanel>
             </ListView.Footer>
         </controls:TableListView>
     </Grid>

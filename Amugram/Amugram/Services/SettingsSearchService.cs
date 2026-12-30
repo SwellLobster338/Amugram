@@ -38,6 +38,10 @@ namespace Amugram.Services
                 return results;
             }
 
+            // A leading space makes the word-boundary regex fail on every entry;
+            // normalize accidental outer whitespace before searching.
+            query = query.Trim();
+
             foreach (var item in _searchIndex)
             {
                 var first = true;

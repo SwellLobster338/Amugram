@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Amugram.Common;
 using Windows.Graphics.Imaging;
 using Windows.Media.Editing;
 using Windows.Storage;
@@ -69,48 +70,52 @@ namespace Amugram.Controls
             _lastPosition = null;
             _isManipulating = false;
 
-            if (storageFile != null)
+            var generation = ++_thumbnailGeneration;
+            if (storageFile != null && IsLoaded)
+                _ = LoadThumbnailsAsync(storageFile, generation);
+        }
+
+        private int _thumbnailGeneration;
+
+        private async Task LoadThumbnailsAsync(StorageFile storageFile, int generation)
+        {
+            bool IsCurrent() => generation == _thumbnailGeneration && IsLoaded && ReferenceEquals(File, storageFile);
+            try
             {
-                Task.Delay(1000).ContinueWith(async (_) =>
+                // Debounce rapidly replaced files before opening a native decoder.
+                await Task.Delay(1000);
+                if (!IsCurrent()) return;
+                var properties = await storageFile.Properties.GetVideoPropertiesAsync();
+                if (!IsCurrent() || properties == null || properties.Width == 0 || properties.Height == 0) return;
+                var clip = await MediaClip.CreateFromFileAsync(storageFile);
+                if (!IsCurrent()) return;
+                var composition = new MediaComposition();
+                composition.Clips.Add(clip);
+                _videoProperties = properties;
+                _composition = composition;
+                Left.IsHitTestVisible = true;
+                Right.IsHitTestVisible = true;
+
+                var scaleFactor = 100.0 / Math.Min(properties.Width, properties.Height);
+                var normal = properties.Orientation == VideoOrientation.Normal || properties.Orientation == VideoOrientation.Rotate180;
+                var width = (int)((normal ? properties.Width : properties.Height) * scaleFactor);
+                var height = (int)((normal ? properties.Height : properties.Width) * scaleFactor);
+                for (var i = 0; i < 9 && IsCurrent(); i++)
                 {
-                    _videoProperties = storageFile.Properties.GetVideoPropertiesAsync().AsTask().Result;
-                    if (_videoProperties == null) return;
-
-                    await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                     {
-                         Left.IsHitTestVisible = true;
-                         Right.IsHitTestVisible = true;
-                     });
-
-                    _composition = new MediaComposition();
-                    var clip = await MediaClip.CreateFromFileAsync(storageFile);
-                    _composition.Clips.Add(clip);
-
-                    var scaleFactor = 100.0 / Math.Min(_videoProperties.Width, _videoProperties.Height);
-                    var thumbnailWidth = _videoProperties.Orientation == VideoOrientation.Normal || _videoProperties.Orientation == VideoOrientation.Rotate180 ? (int)(_videoProperties.Width * scaleFactor) : (int)(_videoProperties.Height * scaleFactor);
-                    var thumbnailHeight = _videoProperties.Orientation == VideoOrientation.Normal || _videoProperties.Orientation == VideoOrientation.Rotate180 ? (int)(_videoProperties.Height * scaleFactor) : (int)(_videoProperties.Width * scaleFactor);
-                    for (var i = 0; i < 9; i++)
+                    var timestamp = new TimeSpan(properties.Duration.Ticks / 9 * i);
+                    using (var photo = await composition.GetThumbnailAsync(timestamp, width, height, VideoFramePrecision.NearestKeyFrame))
                     {
-                        var timeStamp = new TimeSpan(_videoProperties.Duration.Ticks / 9 * i);
-
-                        var photo = await _composition.GetThumbnailAsync(timeStamp, thumbnailWidth, thumbnailHeight, VideoFramePrecision.NearestKeyFrame);
-                        await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-                        {
-                            var bitmapImage = new BitmapImage();
-                            bitmapImage.SetSource(photo);
-
-                            var image = new Image
-                            {
-                                Source = bitmapImage,
-                                Stretch = Stretch.UniformToFill,
-                                Width = 50,
-                                Height = 48
-                            };
-
-                            Photos.Children.Add(image);
-                        });
+                        if (!IsCurrent()) return;
+                        var bitmap = new BitmapImage();
+                        await bitmap.SetSourceAsync(photo);
+                        if (!IsCurrent()) return;
+                        Photos.Children.Add(new Image { Source = bitmap, Stretch = Stretch.UniformToFill, Width = 50, Height = 48 });
                     }
-                });
+                }
+            }
+            catch (Exception ex)
+            {
+                if (IsCurrent()) MediaTrace.Write("timeline", "state=THUMBNAILS_" + ex.GetType().Name);
             }
         }
 
@@ -125,9 +130,17 @@ namespace Amugram.Controls
             InitializeComponent();
 
             SizeChanged += OnSizeChanged;
+            Loaded += (o, e) =>
+            {
+                if (File != null) OnFileChangedInternal(File);
+            };
 
             Unloaded += (o, e) =>
             {
+                ++_thumbnailGeneration;
+                _composition = null;
+                _videoProperties = null;
+                Photos.Children.Clear();
                 _isManipulating = false;
             };
         }

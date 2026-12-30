@@ -1,0 +1,535 @@
+diff --git a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml
+--- a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml
++++ b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml
+@@ -214,4 +214,49 @@
+                         Style="{StaticResource CheckButtonStyle}"
+                         MinHeight="56"/>
++                    <StackPanel x:Name="CountryRestrictionPanel" Visibility="Collapsed" Margin="0,0,0,4">
++                        <ToggleSwitch
++                            x:Name="RestrictPollCountries"
++                            Style="{StaticResource CheckButtonStyle}"
++                            MinHeight="56"
++                            Toggled="RestrictPollCountries_Toggled"/>
++                        <Button
++                            x:Name="PollCountryPickerButton"
++                            Click="PollCountryPicker_Click"
++                            HorizontalAlignment="Stretch"
++                            MinHeight="48"
++                            Margin="12,0"
++                            Visibility="Collapsed"/>
++                        <Border x:Name="PollCountryPicker" Visibility="Collapsed" Margin="12,4,12,8">
++                            <StackPanel>
++                                <TextBox
++                                    x:Name="PollCountrySearch"
++                                    MinHeight="48"
++                                    PlaceholderText=""
++                                    TextChanged="PollCountrySearch_TextChanged"/>
++                                <ListView
++                                    x:Name="PollCountryList"
++                                    MaxHeight="240"
++                                    MinHeight="72"
++                                    IsItemClickEnabled="False"
++                                    SelectionMode="None"
++                                    ScrollViewer.VerticalScrollMode="Auto"
++                                    ScrollViewer.VerticalScrollBarVisibility="Auto">
++                                    <ListView.ItemTemplate>
++                                        <DataTemplate x:DataType="local:PollCountryOption">
++                                            <CheckBox
++                                                Content="{x:Bind DisplayName}"
++                                                IsChecked="{x:Bind IsSelected, Mode=OneWay}"
++                                                Tag="{x:Bind Code}"
++                                                MinHeight="48"
++                                                Checked="PollCountry_Checked"
++                                                Unchecked="PollCountry_Unchecked"
++                                                AutomationProperties.Name="{x:Bind DisplayName}"/>
++                                        </DataTemplate>
++                                    </ListView.ItemTemplate>
++                                </ListView>
++                                <TextBlock x:Name="PollCountrySelectionStatus" TextWrapping="Wrap" Margin="4,4,4,0" AutomationProperties.LiveSetting="Polite"/>
++                            </StackPanel>
++                        </Border>
++                    </StackPanel>
+                     <Border Height="1" Margin="12,4" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource TelegramSeparatorMediumBrush}" IsHitTestVisible="False"/>
+                     <ToggleSwitch
+diff --git a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
+--- a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
++++ b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
+@@ -7,6 +7,7 @@ using System.Threading.Tasks;
+ using Telegram.Td.Api;
+ using Amugram.Common;
+ using Amugram.Controls;
++using Amugram.Entities;
+ using Amugram.Navigation;
+ using Amugram.Services;
+ using Amugram.Services.Factories;
+@@ -24,19 +25,35 @@ namespace Amugram.Views.Popups
+     {
+         private const int MAXIMUM_OPTIONS = 10;
+         private readonly IMessageFactory _messageFactory;
++        private readonly bool _isChannel;
++        private readonly HashSet<string> _selectedPollCountryCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+         private readonly Dictionary<PollOptionViewModel, int> _pollMediaGenerations = new Dictionary<PollOptionViewModel, int>();
+         private readonly Dictionary<PollOptionViewModel, Windows.Foundation.IAsyncOperation<StorageFile>> _pollMediaPickerOperations = new Dictionary<PollOptionViewModel, Windows.Foundation.IAsyncOperation<StorageFile>>();
+         private readonly Dictionary<PollOptionViewModel, StorageFile> _pollMediaTemporaryFiles = new Dictionary<PollOptionViewModel, StorageFile>();
+         private bool _pollPopupClosed;
++        private bool _updatingPollCountrySelection;
++        private int _maximumPollCountries;
+ 
+         public CreatePollPopup(bool forceQuiz, bool forceRegular, bool forceAnonymous, IMessageFactory messageFactory)
+         {
+             _messageFactory = messageFactory ?? throw new ArgumentNullException(nameof(messageFactory));
++            // SendPollAsync passes true only for channel chats; channels force anonymous polls.
++            _isChannel = forceAnonymous;
+             PollMedia = new PollOptionViewModel(false, false, option => option.SetMedia(null, null));
+             ExplanationMedia = new PollOptionViewModel(false, false, option => option.SetMedia(null, null));
+ 
+             InitializeComponent();
+ 
++            PollCountryOptions = new ObservableCollection<PollCountryOption>();
++            PollCountryList.ItemsSource = PollCountryOptions;
++            RestrictPollCountries.Header = Strings.Resources.PollCountryRestriction;
++            Windows.UI.Xaml.Automation.AutomationProperties.SetName(RestrictPollCountries, Strings.Resources.PollCountryRestriction);
++            Windows.UI.Xaml.Automation.AutomationProperties.SetHelpText(RestrictPollCountries, Strings.Resources.PollCountryRestrictionHelp);
++            PollCountryPickerButton.Content = Strings.Resources.PollCountryChoose;
++            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PollCountryPickerButton, Strings.Resources.PollCountryChoose);
++            PollCountrySearch.PlaceholderText = Strings.Resources.PollCountrySearch;
++            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PollCountrySearch, Strings.Resources.PollCountrySearch);
++
+             Closed += ContentDialog_Closed;
+ 
+             PollMediaButton.Tag = PollMedia;
+@@ -50,6 +67,11 @@ namespace Amugram.Views.Popups
+             Items.CollectionChanged += Items_CollectionChanged;
+             Items.Add(new PollOptionViewModel(forceQuiz, false, option => Remove_Click(option), true));
+ 
++            if (_isChannel)
++            {
++                LoadPollCountryLimit();
++            }
++
+             if (forceQuiz)
+             {
+                 Quiz.IsOn = true;
+@@ -119,10 +141,137 @@ namespace Amugram.Views.Popups
+             input.MembersOnly = MembersOnly.IsOn;
+             input.ShuffleOptions = Shuffle.IsOn;
+             input.HideResultsUntilCloses = HideResults.IsOn;
++            input.CountryCodes = PollCountrySelection.CreateCountryCodeList(
++                _isChannel,
++                RestrictPollCountries.IsOn,
++                _selectedPollCountryCodes,
++                _maximumPollCountries);
+             if (input.Type is InputPollTypeRegular regular) regular.AllowAddingOptions = AddingOptions.IsOn;
+             return input;
+         }
+ 
++        private async void LoadPollCountryLimit()
++        {
++            try
++            {
++                var service = TLContainer.Current.Resolve<IProtoService>();
++                if (service == null)
++                {
++                    return;
++                }
++
++                var response = await service.SendAsync(new GetOption("poll_country_count_max")) as OptionValueInteger;
++                if (_pollPopupClosed || response == null)
++                {
++                    return;
++                }
++
++                _maximumPollCountries = PollCountrySelection.NormalizeLimit(response.Value, Country.Countries.Count);
++                if (_maximumPollCountries > 0)
++                {
++                    CountryRestrictionPanel.Visibility = Visibility.Visible;
++                    RefreshPollCountryOptions();
++                    UpdatePollCountrySelectionStatus();
++                }
++            }
++            catch
++            {
++                // Keep the country-only option unavailable when TDLib can't provide its limit.
++            }
++        }
++
++        private void RestrictPollCountries_Toggled(object sender, RoutedEventArgs e)
++        {
++            PollCountryPickerButton.Visibility = RestrictPollCountries.IsOn ? Visibility.Visible : Visibility.Collapsed;
++            if (!RestrictPollCountries.IsOn)
++            {
++                PollCountryPicker.Visibility = Visibility.Collapsed;
++            }
++        }
++
++        private void PollCountryPicker_Click(object sender, RoutedEventArgs e)
++        {
++            var open = PollCountryPicker.Visibility != Visibility.Visible;
++            PollCountryPicker.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
++            if (open)
++            {
++                PollCountrySearch.Focus(FocusState.Programmatic);
++            }
++        }
++
++        private void PollCountrySearch_TextChanged(object sender, TextChangedEventArgs e)
++        {
++            RefreshPollCountryOptions();
++        }
++
++        private void PollCountry_Checked(object sender, RoutedEventArgs e)
++        {
++            UpdatePollCountrySelection(sender as CheckBox, true);
++        }
++
++        private void PollCountry_Unchecked(object sender, RoutedEventArgs e)
++        {
++            UpdatePollCountrySelection(sender as CheckBox, false);
++        }
++
++        private void UpdatePollCountrySelection(CheckBox checkBox, bool selected)
++        {
++            if (_updatingPollCountrySelection || checkBox == null)
++            {
++                return;
++            }
++
++            var code = checkBox.Tag as string;
++            if (string.IsNullOrWhiteSpace(code)) return;
++
++            if (selected)
++            {
++                _selectedPollCountryCodes.Add(code);
++                if (_selectedPollCountryCodes.Count > _maximumPollCountries)
++                {
++                    _selectedPollCountryCodes.Remove(code);
++                    _updatingPollCountrySelection = true;
++                    checkBox.IsChecked = false;
++                    _updatingPollCountrySelection = false;
++                    PollCountrySelectionStatus.Text = string.Format(Strings.Resources.PollCountryLimitReached, _maximumPollCountries);
++                    return;
++                }
++            }
++            else
++            {
++                _selectedPollCountryCodes.Remove(code);
++            }
++
++            UpdatePollCountrySelectionStatus();
++        }
++
++        private void RefreshPollCountryOptions()
++        {
++            var query = PollCountrySearch.Text?.Trim();
++            var countries = Country.Countries
++                .Where(x => string.IsNullOrEmpty(query) || x.DisplayName.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
++                .OrderBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase);
++
++            PollCountryOptions.Clear();
++            foreach (var country in countries)
++            {
++                PollCountryOptions.Add(new PollCountryOption(country.Code, country.DisplayName, _selectedPollCountryCodes.Contains(country.Code)));
++            }
++        }
++
++        private void UpdatePollCountrySelectionStatus()
++        {
++            PollCountrySelectionStatus.Text = string.Format(
++                Strings.Resources.PollCountrySelectionCount,
++                _selectedPollCountryCodes.Count,
++                _maximumPollCountries);
++            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PollCountrySelectionStatus, PollCountrySelectionStatus.Text);
++            PollCountryPickerButton.Content = string.Format(
++                Strings.Resources.PollCountryChoose,
++                _selectedPollCountryCodes.Count,
++                _maximumPollCountries);
++        }
++
+         public PollType Type
+         {
+             get
+@@ -177,6 +326,7 @@ namespace Amugram.Views.Popups
+         }
+ 
+         public ObservableCollection<PollOptionViewModel> Items { get; private set; }
++        public ObservableCollection<PollCountryOption> PollCountryOptions { get; private set; }
+         public PollOptionViewModel PollMedia { get; private set; }
+         public PollOptionViewModel ExplanationMedia { get; private set; }
+ 
+@@ -973,6 +1123,45 @@ namespace Amugram.Views.Popups
+         }
+     }
+ 
++    public sealed class PollCountryOption
++    {
++        public PollCountryOption(string code, string displayName, bool isSelected)
++        {
++            Code = code;
++            DisplayName = displayName;
++            IsSelected = isSelected;
++        }
++
++        public string Code { get; private set; }
++        public string DisplayName { get; private set; }
++        public bool IsSelected { get; private set; }
++    }
++
++    internal static class PollCountrySelection
++    {
++        internal static int NormalizeLimit(long value, int countryCount)
++        {
++            if (value <= 0 || countryCount <= 0) return 0;
++            return (int)Math.Min(Math.Min(value, int.MaxValue), countryCount);
++        }
++
++        internal static List<string> CreateCountryCodeList(bool isChannel, bool enabled, IEnumerable<string> selectedCodes, int maximum)
++        {
++            if (!isChannel || !enabled || selectedCodes == null || maximum <= 0)
++            {
++                return new List<string>();
++            }
++
++            return selectedCodes
++                .Where(x => !string.IsNullOrWhiteSpace(x) && x.Trim().Length == 2)
++                .Select(x => x.Trim().ToUpperInvariant())
++                .Distinct(StringComparer.OrdinalIgnoreCase)
++                .OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
++                .Take(maximum)
++                .ToList();
++        }
++    }
++
+     public class PollOptionViewModel : BindableBase
+     {
+         private readonly Action<PollOptionViewModel> _remove;
+diff --git a/Amugram/Amugram/Strings/en/Resources.cs b/Amugram/Amugram/Strings/en/Resources.cs
+--- a/Amugram/Amugram/Strings/en/Resources.cs
++++ b/Amugram/Amugram/Strings/en/Resources.cs
+@@ -31157,0 +31158,65 @@ namespace Amugram.Strings
++        /// <summary>
++        /// Localized resource similar to "Choose countries ({0} of {1})"
++        /// </summary>
++        public static string PollCountryChoose
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountryChoose");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "You can select at most {0} countries."
++        /// </summary>
++        public static string PollCountryLimitReached
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountryLimitReached");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Restrict voting by country"
++        /// </summary>
++        public static string PollCountryRestriction
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountryRestriction");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Only users in selected countries can vote."
++        /// </summary>
++        public static string PollCountryRestrictionHelp
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountryRestrictionHelp");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Search countries"
++        /// </summary>
++        public static string PollCountrySearch
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountrySearch");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "{0} of {1} countries selected."
++        /// </summary>
++        public static string PollCountrySelectionCount
++        {
++            get
++            {
++                return resourceLoader.GetString("PollCountrySelectionCount");
++            }
++        }
+diff --git a/Amugram/Amugram/Strings/en/Resources.resw b/Amugram/Amugram/Strings/en/Resources.resw
+--- a/Amugram/Amugram/Strings/en/Resources.resw
++++ b/Amugram/Amugram/Strings/en/Resources.resw
+@@ -12031,0 +12032,6 @@ If you forget your password, you will lose access to your Telegram account. Ther
++  <data name="PollCountryRestriction" xml:space="preserve"><value>Restrict voting by country</value></data>
++  <data name="PollCountryRestrictionHelp" xml:space="preserve"><value>Only users in selected countries can vote.</value></data>
++  <data name="PollCountryChoose" xml:space="preserve"><value>Choose countries ({0} of {1})</value></data>
++  <data name="PollCountryLimitReached" xml:space="preserve"><value>You can select at most {0} countries.</value></data>
++  <data name="PollCountrySearch" xml:space="preserve"><value>Search countries</value></data>
++  <data name="PollCountrySelectionCount" xml:space="preserve"><value>{0} of {1} countries selected.</value></data>
+diff --git a/Amugram/Amugram/Strings/ru/Resources.resw b/Amugram/Amugram/Strings/ru/Resources.resw
+--- a/Amugram/Amugram/Strings/ru/Resources.resw
++++ b/Amugram/Amugram/Strings/ru/Resources.resw
+@@ -11950,0 +11951,6 @@
++  <data name="PollCountryRestriction" xml:space="preserve"><value>Ограничить голосование по странам</value></data>
++  <data name="PollCountryRestrictionHelp" xml:space="preserve"><value>Голосовать смогут только пользователи из выбранных стран.</value></data>
++  <data name="PollCountryChoose" xml:space="preserve"><value>Выбрать страны ({0} из {1})</value></data>
++  <data name="PollCountryLimitReached" xml:space="preserve"><value>Можно выбрать не более {0} стран.</value></data>
++  <data name="PollCountrySearch" xml:space="preserve"><value>Поиск стран</value></data>
++  <data name="PollCountrySelectionCount" xml:space="preserve"><value>Выбрано стран: {0} из {1}.</value></data>
+diff --git a/Amugram/Tools/modern-backport/Test-PollBodyMedia.ps1 b/Amugram/Tools/modern-backport/Test-PollBodyMedia.ps1
+--- a/Amugram/Tools/modern-backport/Test-PollBodyMedia.ps1
++++ b/Amugram/Tools/modern-backport/Test-PollBodyMedia.ps1
+@@ -160,6 +160,7 @@ namespace Telegram.Td.Api {
+         public object Type;
+         public int OpenPeriod;
+         public bool AllowsRevoting, MembersOnly, ShuffleOptions, HideResultsUntilCloses;
++        public List<string> CountryCodes;
+     }
+     public class InputPollTypeRegular { public bool AllowAddingOptions; }
+     public class InputPollTypeQuiz { public InputPollMedia ExplanationMedia; }
+@@ -202,6 +203,9 @@ public class PickerOperationProbe : Windows.Foundation.IAsyncOperation<StorageFi
+ public class PollOptionViewModel { public string Text; public bool IsChecked; public InputPollMedia Media; }
+ public class TextEditor { public FormattedText GetFormattedText() { return new FormattedText("body", new List<TextEntity>()); } }
+ public class Toggle { public bool IsOn; }
++public static class PollCountrySelection {
++    public static List<string> CreateCountryCodeList(bool isChannel, bool enabled, IEnumerable<string> selectedCodes, int maximum) { return new List<string>(); }
++}
+ public class ComboBoxItem { public object Tag; }
+ public class ComboBox { public object SelectedItem; }
+ public class PopupProbe {
+@@ -215,6 +219,10 @@ public class PopupProbe {
+     public Toggle HideResults = new Toggle();
+     public Toggle AddingOptions = new Toggle();
+     public Toggle Multiple = new Toggle();
++    public Toggle RestrictPollCountries = new Toggle();
++    private bool _isChannel = false;
++    private readonly HashSet<string> _selectedPollCountryCodes = new HashSet<string>();
++    private int _maximumPollCountries = 0;
+     public ComboBox AutoClose = new ComboBox();
+     public TextEditor PollDescription = new TextEditor();
+     public string Question { get { return "question"; } }
+@@ -272,6 +280,7 @@ public static class PollBodyMediaTests {
+         regular.Items.Add(new PollOptionViewModel { Text = "one" });
+         regular.Items.Add(new PollOptionViewModel { Text = "two" });
+         var regularInput = regular.CreateInput();
++        Assert(regularInput.CountryCodes == null || regularInput.CountryCodes.Count == 0, "Unconfigured poll country restrictions must remain empty.");
+         Assert(object.ReferenceEquals(regularInput.Media, photoInput), "InputMessagePoll.Media did not preserve the selected poll media.");
+         Assert(regularInput.Type is InputPollTypeRegular, "Regular poll type was changed by body media.");
+         Assert(((InputPollTypeRegular)regularInput.Type).AllowAddingOptions == regular.AddingOptions.IsOn, "Regular poll configuration was not preserved.");
+diff --git a/Amugram/Tools/modern-backport/Test-PollCountryRestrictions.ps1 b/Amugram/Tools/modern-backport/Test-PollCountryRestrictions.ps1
+new file mode 100644
+--- /dev/null
++++ b/Amugram/Tools/modern-backport/Test-PollCountryRestrictions.ps1
+@@ -0,0 +1,97 @@
++$ErrorActionPreference = 'Stop'
++
++$popupPath = Join-Path $PSScriptRoot '../../Amugram/Views/Popups/CreatePollPopup.xaml.cs'
++$xamlPath = Join-Path $PSScriptRoot '../../Amugram/Views/Popups/CreatePollPopup.xaml'
++$dialogPath = Join-Path $PSScriptRoot '../../Amugram/ViewModels/DialogViewModel.Media.cs'
++$source = [IO.File]::ReadAllText((Resolve-Path $popupPath))
++$xaml = [IO.File]::ReadAllText((Resolve-Path $xamlPath))
++$dialog = [IO.File]::ReadAllText((Resolve-Path $dialogPath))
++
++function Assert([bool]$condition, [string]$message) {
++    if (-not $condition) { throw $message }
++}
++
++function Get-TypeSource([string]$text, [string]$declaration) {
++    $start = $text.IndexOf($declaration, [StringComparison]::Ordinal)
++    if ($start -lt 0) { throw "Could not find $declaration." }
++    $open = $text.IndexOf('{', $start)
++    $depth = 1
++    $end = $open + 1
++    while ($depth -gt 0 -and $end -lt $text.Length) {
++        if ($text[$end] -eq '{') { $depth++ }
++        if ($text[$end] -eq '}') { $depth-- }
++        $end++
++    }
++    if ($depth -ne 0) { throw "$declaration braces are unbalanced." }
++    return $text.Substring($start, $end - $start)
++}
++
++$selection = Get-TypeSource $source 'internal static class PollCountrySelection'
++$stub = @'
++using System;
++using System.Collections.Generic;
++using System.Linq;
++namespace Amugram.Views.Popups {
++'@
++$checks = @'
++public static class PollCountryRestrictionProbe {
++    private static void Assert(bool value, string message) { if (!value) throw new Exception(message); }
++    public static void Run() {
++        Assert(PollCountrySelection.NormalizeLimit(3, 250) == 3, "TDLib limit was not retained.");
++        Assert(PollCountrySelection.NormalizeLimit(1000, 250) == 250, "Limit must not exceed the available country set.");
++        Assert(PollCountrySelection.NormalizeLimit(0, 250) == 0 && PollCountrySelection.NormalizeLimit(-1, 250) == 0, "Invalid limits must disable country restriction.");
++        Assert(PollCountrySelection.NormalizeLimit(long.MaxValue, 250) == 250, "Large option value overflowed.");
++
++        var selected = new[] { "us", "CA", "us", "bad", "", "DE" };
++        Assert(PollCountrySelection.CreateCountryCodeList(true, true, selected, 3).SequenceEqual(new[] { "CA", "DE", "US" }), "Selected ISO country codes must normalize, deduplicate, and obey the max.");
++        Assert(PollCountrySelection.CreateCountryCodeList(false, true, selected, 3).Count == 0, "Non-channel chats must never receive country restrictions.");
++        Assert(PollCountrySelection.CreateCountryCodeList(true, false, selected, 3).Count == 0, "Opt-out must send an empty country list.");
++        Assert(PollCountrySelection.CreateCountryCodeList(true, true, selected, 0).Count == 0, "Unavailable limit must send an empty country list.");
++        Assert(PollCountrySelection.CreateCountryCodeList(true, true, selected, 2).SequenceEqual(new[] { "CA", "DE" }), "Payload must be bounded by the current TDLib maximum.");
++    }
++}
++}
++'@
++Add-Type -TypeDefinition ($stub + $selection + $checks) -CompilerOptions '/langversion:7.3' -ErrorAction Stop
++[Amugram.Views.Popups.PollCountryRestrictionProbe]::Run()
++
++$inputStart = $source.IndexOf('public InputMessagePoll CreateInput()', [StringComparison]::Ordinal)
++$inputEnd = $source.IndexOf('private async void LoadPollCountryLimit()', $inputStart, [StringComparison]::Ordinal)
++$createInput = $source.Substring($inputStart, $inputEnd - $inputStart)
++Assert ($createInput.Contains('input.CountryCodes = PollCountrySelection.CreateCountryCodeList(')) 'CreateInput must pass the selected codes into InputMessagePoll.'
++Assert ($createInput.Contains('_isChannel') -and $createInput.Contains('RestrictPollCountries.IsOn') -and $createInput.Contains('_maximumPollCountries')) 'CreateInput must gate country codes by channel, opt-in, and TDLib max.'
++
++$loadStart = $source.IndexOf('private async void LoadPollCountryLimit()', [StringComparison]::Ordinal)
++$loadEnd = $source.IndexOf('private void RestrictPollCountries_Toggled', $loadStart, [StringComparison]::Ordinal)
++$load = $source.Substring($loadStart, $loadEnd - $loadStart)
++Assert ($load.Contains('new GetOption("poll_country_count_max")') -and $load.Contains('OptionValueInteger')) 'Country max must be fetched from TDLib using GetOption.'
++Assert (-not $load.Contains('new SetOption') -and -not $load.Contains('SetProfile') -and -not $load.Contains('SendMessage')) 'Opening poll creation must not mutate account state or send a message.'
++
++Assert ($source.Contains('Country.Countries') -and $source.Contains('DisplayName')) 'Picker must use the localized built-in country list.'
++Assert ($source.Contains('public sealed class PollCountryOption')) 'The x:Bind item type must be visible to generated XAML code.'
++Assert ($source.Contains('_selectedPollCountryCodes.Count > _maximumPollCountries')) 'The UI must reject selections beyond TDLib limit.'
++Assert ($source.Contains('AutomationProperties.SetName(RestrictPollCountries') -and $source.Contains('AutomationProperties.SetHelpText(RestrictPollCountries')) 'Country restriction toggle needs an accessible name and help text.'
++Assert ($xaml.Contains('x:Name="CountryRestrictionPanel"') -and $xaml.Contains('SelectionMode="None"') -and $xaml.Contains('PollCountry_Checked') -and $xaml.Contains('PollCountry_Unchecked')) 'Country picker must expose touch-friendly multiselect checkboxes.'
++Assert ($xaml.Contains('AutomationProperties.LiveSetting="Polite"')) 'Selection count must announce changes to assistive technology.'
++Assert ($source.Contains('_isChannel = forceAnonymous;')) 'The popup must retain the channel-only route indicator.'
++Assert ($dialog.Contains('_chat?.Type is ChatTypeSupergroup super && super.IsChannel') -and $dialog.Contains('new CreatePollPopup(forceQuiz, forceRegular, forceAnonymous, _messageFactory)')) 'Poll creation currently derives forceAnonymous only from channel chats.'
++
++$xml = New-Object System.Xml.XmlDocument
++$xml.PreserveWhitespace = $true
++$xml.Load((Resolve-Path $xamlPath))
++foreach ($locale in @('en', 'ru')) {
++    $reswPath = Join-Path $PSScriptRoot "../../Amugram/Strings/$locale/Resources.resw"
++    $resw = New-Object System.Xml.XmlDocument
++    $resw.PreserveWhitespace = $true
++    $resw.Load((Resolve-Path $reswPath))
++    $keys = @($resw.DocumentElement.SelectNodes('data') | ForEach-Object { $_.GetAttribute('name') })
++    foreach ($key in @('PollCountryRestriction', 'PollCountryRestrictionHelp', 'PollCountryChoose', 'PollCountryLimitReached', 'PollCountrySearch', 'PollCountrySelectionCount')) {
++        Assert ($keys -contains $key) "$locale resource key $key is missing."
++    }
++}
++$accessors = [IO.File]::ReadAllText((Resolve-Path (Join-Path $PSScriptRoot '../../Amugram/Strings/en/Resources.cs')))
++foreach ($key in @('PollCountryRestriction', 'PollCountryRestrictionHelp', 'PollCountryChoose', 'PollCountryLimitReached', 'PollCountrySearch', 'PollCountrySelectionCount')) {
++    Assert ($accessors.Contains("public static string $key")) "EN generated resource accessor $key is missing."
++}
++
++Write-Output 'PASS: poll country limits use TDLib max, channel-only ISO codes, localized touch selection, and read-only option loading.'

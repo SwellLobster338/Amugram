@@ -9,16 +9,20 @@
     mc:Ignorable="d"
     d:DesignHeight="300"
     d:DesignWidth="400"
-    Background="Black"
+    Background="{ThemeResource MessageBackgroundBrush}"
     MinWidth="{ThemeResource TelegramMediaMinWidth}"
     MinHeight="{ThemeResource TelegramMediaMinHeight}"
     MaxWidth="{ThemeResource TelegramMediaMaxWidth}"
     MaxHeight="{ThemeResource TelegramMediaMaxHeight}">
 
-    <Image x:Name="Texture"
-           Stretch="UniformToFill"
-           HorizontalAlignment="Stretch"
-           VerticalAlignment="Stretch" />
+    <!-- Match photo media: paint pixels inside a rounded layer so the chat
+         background shows through at the corners on Windows 10 Mobile. -->
+    <Border x:Name="Texture"
+            CornerRadius="8"
+            Background="Transparent"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            IsHitTestVisible="False" />
 
     <controls:FileButton x:Name="Button"
                          Click="Play_Click"
@@ -30,19 +34,27 @@
                          Click="Button_Click"
                          HorizontalAlignment="Left"
                          VerticalAlignment="Bottom"
-                         MinWidth="48"
-                         MinHeight="48"
+                         MinWidth="0"
+                         MinHeight="36"
                          MaxWidth="180"
-                         Padding="8,4,8,4"
+                         Background="Transparent"
+                         Padding="10,4,10,4"
                          Margin="8"
-                         Radius="{ThemeResource MessageOverlayCornerRadius}"
+                         Radius="8"
                          Style="{StaticResource SmallImmersiveFileButtonStyle}">
-        <TextBlock x:Name="Subtitle"
-                   Style="{StaticResource CaptionTextBlockStyle}"
-                   Foreground="White"
-                   FontSize="13"
-                   TextAlignment="Right"
-                   TextTrimming="CharacterEllipsis"
-                   TextWrapping="NoWrap" />
+        <Border Background="{ThemeResource MessageOverlayBackgroundBrush}"
+                CornerRadius="8"
+                Padding="10,4,10,4"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False">
+            <TextBlock x:Name="Subtitle"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Foreground="White"
+                       FontSize="13"
+                       TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       TextWrapping="NoWrap" />
+        </Border>
     </controls:FileButton>
 </controls:AspectView>

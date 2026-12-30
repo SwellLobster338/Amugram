@@ -87,6 +87,12 @@ namespace Amugram.Controls.Messages
                     return UpdateScreenshotTaken(message, screenshotTaken, active);
                 case MessageSupergroupChatCreate supergroupChatCreate:
                     return UpdateSupergroupChatCreate(message, supergroupChatCreate, active);
+                case MessageVideoChatStarted videoChatStarted:
+                    return UpdateVideoChatStarted(message, videoChatStarted, active);
+                case MessageVideoChatEnded videoChatEnded:
+                    return UpdateVideoChatEnded(message, videoChatEnded, active);
+                case MessageVideoChatScheduled videoChatScheduled:
+                    return (string.Format(LocaleService.Current.GetString("VideoChatScheduled"), DateTimeOffset.FromUnixTimeSeconds(videoChatScheduled.StartDate).LocalDateTime.ToString("g")), null);
                 case MessageExpiredPhoto expiredPhoto:
                     return UpdateExpiredPhoto(message, expiredPhoto, active);
                 case MessageExpiredVideo expiredVideo:
@@ -150,6 +156,41 @@ namespace Amugram.Controls.Messages
         }
 
         #endregion
+
+        private static (string, IList<TextEntity>) UpdateVideoChatStarted(MessageViewModel message, MessageVideoChatStarted videoChatStarted, bool active)
+        {
+            if (message.IsChannelPost)
+            {
+                return (LocaleService.Current.GetString("VideoChatStarted"), null);
+            }
+            if (message.IsOutgoing)
+            {
+                return (LocaleService.Current.GetString("VideoChatStartedByYou"), null);
+            }
+
+            var entities = active ? new List<TextEntity>() : null;
+            var sender = message.GetSender();
+            var text = ReplaceWithLink(LocaleService.Current.GetString("VideoChatStartedBy"), "{0}", sender, ref entities);
+            return (text, entities);
+        }
+
+        private static (string, IList<TextEntity>) UpdateVideoChatEnded(MessageViewModel message, MessageVideoChatEnded videoChatEnded, bool active)
+        {
+            var duration = TimeSpan.FromSeconds(Math.Max(0, videoChatEnded.Duration));
+            var durationText = duration.TotalHours >= 1
+                ? string.Format("{0}:{1:00}:{2:00}", (int)duration.TotalHours, duration.Minutes, duration.Seconds)
+                : string.Format("{0}:{1:00}", duration.Minutes, duration.Seconds);
+
+            if (message.IsOutgoing)
+            {
+                return (string.Format(LocaleService.Current.GetString("VideoChatEndedByYou"), durationText), null);
+            }
+
+            var entities = active ? new List<TextEntity>() : null;
+            var text = string.Format(LocaleService.Current.GetString("VideoChatEndedBy"), "{0}", durationText);
+            text = ReplaceWithLink(text, "{0}", message.GetSender(), ref entities);
+            return (text, entities);
+        }
 
         #region Event log
 
@@ -1166,11 +1207,40 @@ namespace Amugram.Controls.Messages
             return source;
         }
 
+        private static void AppendEmojiAwareInlines(InlineCollection target, string text)
+        {
+            EmojiFontFallback.AppendSelectedEmojiInlines(target, text);
+        }
+
+        private static void AppendEmojiAwareInlines(InlineCollection target, Run styled)
+        {
+            var segments = EmojiFontFallback.SplitSelectedEmoji(styled.Text);
+            if (segments == null)
+            {
+                target.Add(styled);
+                return;
+            }
+
+            foreach (var segment in segments)
+            {
+                var run = new Run
+                {
+                    Text = styled.Text.Substring(segment.Start, segment.Length),
+                    FontWeight = styled.FontWeight,
+                    FontStyle = styled.FontStyle,
+                    Foreground = styled.Foreground,
+                    TextDecorations = styled.TextDecorations
+                };
+                if (segment.FontFamily != null) run.FontFamily = segment.FontFamily;
+                else if (styled.FontFamily != null) run.FontFamily = styled.FontFamily;
+                target.Add(run);
+            }
+        }
         private void ReplaceEntities(MessageViewModel message, Span span, string text, IList<TextEntity> entities)
         {
             if (entities == null)
             {
-                span.Inlines.Add(new Run { Text = text });
+                AppendEmojiAwareInlines(span.Inlines, text);
                 return;
             }
 
@@ -1180,7 +1250,7 @@ namespace Amugram.Controls.Messages
             {
                 if (entity.Offset > previous)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(previous, entity.Offset - previous) });
+                    AppendEmojiAwareInlines(span.Inlines, text.Substring(previous, entity.Offset - previous));
                 }
 
                 if (entity.Length + entity.Offset > text.Length)
@@ -1191,20 +1261,20 @@ namespace Amugram.Controls.Messages
 
                 if (entity.Type is TextEntityTypeBold)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontWeight = FontWeights.SemiBold });
+                    AppendEmojiAwareInlines(span.Inlines, new Run { Text = text.Substring(entity.Offset, entity.Length), FontWeight = FontWeights.SemiBold });
                 }
                 else if (entity.Type is TextEntityTypeItalic)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontStyle = FontStyle.Italic });
+                    AppendEmojiAwareInlines(span.Inlines, new Run { Text = text.Substring(entity.Offset, entity.Length), FontStyle = FontStyle.Italic });
                 }
                 else if (entity.Type is TextEntityTypeCode)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontFamily = new FontFamily("Consolas") });
+                    AppendEmojiAwareInlines(span.Inlines, new Run { Text = text.Substring(entity.Offset, entity.Length), FontFamily = new FontFamily("Consolas") });
                 }
                 else if (entity.Type is TextEntityTypePre || entity.Type is TextEntityTypePreCode)
                 {
                     // TODO any additional
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontFamily = new FontFamily("Consolas") });
+                    AppendEmojiAwareInlines(span.Inlines, new Run { Text = text.Substring(entity.Offset, entity.Length), FontFamily = new FontFamily("Consolas") });
                 }
                 else if (entity.Type is TextEntityTypeUrl || entity.Type is TextEntityTypeEmailAddress || entity.Type is TextEntityTypePhoneNumber || entity.Type is TextEntityTypeMention || entity.Type is TextEntityTypeHashtag || entity.Type is TextEntityTypeCashtag || entity.Type is TextEntityTypeBotCommand)
                 {
@@ -1212,7 +1282,7 @@ namespace Amugram.Controls.Messages
 
                     var hyperlink = new Hyperlink();
                     hyperlink.Click += (s, args) => Entity_Click(message, entity.Type, data);
-                    hyperlink.Inlines.Add(new Run { Text = data });
+                    AppendEmojiAwareInlines(hyperlink.Inlines, data);
                     //hyperlink.Foreground = foreground;
                     hyperlink.UnderlineStyle = UnderlineStyle.None;
                     hyperlink.Foreground = new SolidColorBrush(Colors.White);
@@ -1238,7 +1308,7 @@ namespace Amugram.Controls.Messages
 
                     var hyperlink = new Hyperlink();
                     hyperlink.Click += (s, args) => Entity_Click(message, entity.Type, null);
-                    hyperlink.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length) });
+                    AppendEmojiAwareInlines(hyperlink.Inlines, text.Substring(entity.Offset, entity.Length));
                     //hyperlink.Foreground = foreground;
                     hyperlink.UnderlineStyle = UnderlineStyle.None;
                     hyperlink.Foreground = new SolidColorBrush(Colors.White);
@@ -1257,7 +1327,7 @@ namespace Amugram.Controls.Messages
 
             if (text.Length > previous)
             {
-                span.Inlines.Add(new Run { Text = text.Substring(previous) });
+                AppendEmojiAwareInlines(span.Inlines, text.Substring(previous));
             }
         }
 

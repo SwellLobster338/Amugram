@@ -23,6 +23,9 @@ namespace Amugram.Services
         private readonly ISettingsService _settings;
         private readonly IEventAggregator _aggregator;
 
+        private readonly object _copyGate = new object();
+        private readonly HashSet<int> _copyingFiles = new HashSet<int>();
+
         private long? _chatId;
 
         public EmojiSetService(IProtoService protoService, ISettingsService settings, IEventAggregator aggregator)
@@ -123,14 +126,36 @@ namespace Amugram.Services
 
                 if (file.Local.IsDownloadingCompleted)
                 {
-                    var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync("emoji", CreationCollisionOption.OpenIfExists);
-                    await TryCopyPartLocally(folder, file.Local.Path, emojiSet.Id, emojiSet.Version, file.Id == emojiSet.Document.Id);
-
-                    var current = _settings.Appearance.EmojiSet;
-
-                    if (file.Id == emojiSet.Document.Id && current.Id == emojiSet.Id && current.Version <= emojiSet.Version)
+                    lock (_copyGate)
                     {
-                        await UpdateAsync();
+                        if (!_copyingFiles.Add(file.Id))
+                        {
+                            return;
+                        }
+                    }
+
+                    try
+                    {
+                        var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync("emoji", CreationCollisionOption.OpenIfExists);
+                        await TryCopyPartLocally(folder, file.Local.Path, emojiSet.Id, emojiSet.Version, file.Id == emojiSet.Document.Id);
+
+                        var current = _settings.Appearance.EmojiSet;
+
+                        if (file.Id == emojiSet.Document.Id && current.Id == emojiSet.Id && current.Version <= emojiSet.Version)
+                        {
+                            await UpdateAsync();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine("Emoji set update failed: " + ex.GetType().Name);
+                    }
+                    finally
+                    {
+                        lock (_copyGate)
+                        {
+                            _copyingFiles.Remove(file.Id);
+                        }
                     }
                 }
             }
@@ -155,14 +180,20 @@ namespace Amugram.Services
             var chatId = _chatId.Value;
             await _protoService.SendAsync(new OpenChat(chatId));
 
-            var response = await _protoService.SendAsync(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chatId, "#emoji", null, 0, 0, 100, null, 0)) as Messages;
-            if (response == null)
+            Messages response;
+            try
+            {
+                response = await _protoService.SendAsync(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chatId, "#emoji", null, 0, 0, 100, null, 0)) as Messages;
+            }
+            finally
             {
                 _protoService.Send(new CloseChat(chatId));
-                return new EmojiSet[0];
             }
 
-            _protoService.Send(new CloseChat(chatId));
+            if (response == null)
+            {
+                return new EmojiSet[0];
+            }
 
             var folder = await ApplicationData.Current.LocalFolder.CreateFolderAsync("emoji", CreationCollisionOption.OpenIfExists);
 

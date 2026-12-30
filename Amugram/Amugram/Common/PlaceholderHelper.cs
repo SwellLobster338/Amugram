@@ -951,7 +951,7 @@ namespace Amugram.Common
 
 
 
-        public static ImageSource GetWebPFrame(string path)
+        public static ImageSource GetWebPFrame(string path, int decodeLogicalSize = 0)
 
         {
 
@@ -964,6 +964,12 @@ namespace Amugram.Common
 
 
             var bitmap = new BitmapImage();
+            if (decodeLogicalSize > 0)
+            {
+                bitmap.DecodePixelWidth = decodeLogicalSize;
+                bitmap.DecodePixelHeight = decodeLogicalSize;
+                bitmap.DecodePixelType = DecodePixelType.Logical;
+            }
 
             using (var stream = new InMemoryRandomAccessStream())
 

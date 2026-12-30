@@ -182,7 +182,7 @@ namespace Amugram.Common
             {
                 if (entity.Offset > previous)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(previous, entity.Offset - previous) });
+                    AppendFormattedRuns(span.Inlines, text.Substring(previous, entity.Offset - previous), null);
                 }
 
                 if (entity.Length + entity.Offset > text.Length)
@@ -193,7 +193,7 @@ namespace Amugram.Common
 
                 if (entity.HasFlag(TextStyle.Monospace))
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(entity.Offset, entity.Length), FontFamily = new FontFamily("Consolas") });
+                    AppendFormattedRuns(span.Inlines, text.Substring(entity.Offset, entity.Length), entity);
                 }
                 else
                 {
@@ -213,26 +213,7 @@ namespace Amugram.Common
                         local = hyperlink;
                     }
 
-                    var run = new Run { Text = text.Substring(entity.Offset, entity.Length) };
-
-                    if (entity.HasFlag(TextStyle.Bold))
-                    {
-                        run.FontWeight = FontWeights.SemiBold;
-                    }
-                    if (entity.HasFlag(TextStyle.Italic))
-                    {
-                        run.FontStyle |= FontStyle.Italic;
-                    }
-                    if (entity.HasFlag(TextStyle.Underline))
-                    {
-                        run.TextDecorations |= TextDecorations.Underline;
-                    }
-                    if (entity.HasFlag(TextStyle.Strikethrough))
-                    {
-                        run.TextDecorations |= TextDecorations.Strikethrough;
-                    }
-
-                    local.Inlines.Add(run);
+                    AppendFormattedRuns(local.Inlines, text.Substring(entity.Offset, entity.Length), entity);
                 }
 
                 previous = entity.Offset + entity.Length;
@@ -240,7 +221,7 @@ namespace Amugram.Common
 
             if (text.Length > previous)
             {
-                span.Inlines.Add(new Run { Text = text.Substring(previous) });
+                AppendFormattedRuns(span.Inlines, text.Substring(previous), null);
             }
 
             //var previous = 0;
@@ -265,6 +246,29 @@ namespace Amugram.Common
             //{
             //    sender.Inlines.Add(new Run { Text = markdown.Substring(previous, markdown.Length - previous) });
             //}
+        }
+
+        private static void AppendFormattedRuns(InlineCollection target, string value, TextStyleRun style)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            var segments = EmojiFontFallback.SplitSelectedEmoji(value);
+            if (segments == null)
+                segments = new[] { new EmojiFontFallback.TextSegment(0, value.Length, (FontFamily)null) };
+
+            foreach (var segment in segments)
+            {
+                var run = new Run { Text = value.Substring(segment.Start, segment.Length) };
+                if (segment.FontFamily != null)
+                    run.FontFamily = segment.FontFamily;
+                else if (style != null && style.HasFlag(TextStyle.Monospace))
+                    run.FontFamily = new FontFamily("Consolas");
+
+                if (style != null && style.HasFlag(TextStyle.Bold)) run.FontWeight = FontWeights.SemiBold;
+                if (style != null && style.HasFlag(TextStyle.Italic)) run.FontStyle |= FontStyle.Italic;
+                if (style != null && style.HasFlag(TextStyle.Underline)) run.TextDecorations |= TextDecorations.Underline;
+                if (style != null && style.HasFlag(TextStyle.Strikethrough)) run.TextDecorations |= TextDecorations.Strikethrough;
+                target.Add(run);
+            }
         }
 
         #endregion

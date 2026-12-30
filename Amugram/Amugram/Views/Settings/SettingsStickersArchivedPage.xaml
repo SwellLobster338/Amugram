@@ -101,7 +101,7 @@
                     <Button Content="{CustomResource Retry}"
                             Click="Retry_Click"
                             MinWidth="120"
-                            MinHeight="44"
+                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
                             Visibility="{x:Bind ViewModel.Items.ShowMoreError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                 </StackPanel>
             </ListView.Footer>
@@ -134,7 +134,7 @@
             <Button Content="{CustomResource Retry}"
                     Click="Retry_Click"
                     MinWidth="120"
-                    MinHeight="44"/>
+                    MinHeight="{StaticResource AmugramMobileTouchPreferred}"/>
         </StackPanel>
     </Grid>
 </local:HostedPage>

@@ -1,0 +1,199 @@
+--- a/Amugram/Amugram/Controls/LottieView.cs
++++ b/Amugram/Amugram/Controls/LottieView.cs
+@@ -27,6 +27,7 @@
+     {
+         private CanvasControl _canvas;
+         private CanvasBitmap _bitmap;
++        private readonly object _bitmapLifetimeSync = new object();
+ 
+         private Image _thumbnail;
+         private bool _hideThumbnail;
+@@ -157,8 +158,13 @@
+             _hasRenderedFrame = false;
+             _lastRenderErrorType = null;
+ 
+-            //_bitmap?.Dispose();
+-            _bitmap = null;
++            lock (_bitmapLifetimeSync)
++            {
++                var bitmap = _bitmap;
++                _bitmap = null;
++                bitmap?.Dispose();
++            }
++            _device = null;
+         }
+ 
+         private void OnTick(object sender, EventArgs args)
+@@ -192,7 +198,12 @@
+             }
+ 
+             _device = sender;
+-            _bitmap = CanvasBitmap.CreateFromBytes(sender, _reusableBuffer, _frameSize.Width, _frameSize.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
++            lock (_bitmapLifetimeSync)
++            {
++                var previous = _bitmap;
++                _bitmap = CanvasBitmap.CreateFromBytes(sender, _reusableBuffer, _frameSize.Width, _frameSize.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
++                previous?.Dispose();
++            }
+ 
+             if (args.Reason == CanvasCreateResourcesReason.FirstTime)
+             {
+@@ -241,7 +252,11 @@
+ 
+             try
+             {
+-                animation.RenderSync(_bitmap, index);
++                lock (_bitmapLifetimeSync)
++                {
++                    if (_canvas == null || _bitmap == null || !ReferenceEquals(animation, _animation)) return;
++                    animation.RenderSync(_bitmap, index);
++                }
+                 _lastRenderErrorType = null;
+ 
+                 if (!_hasRenderedFrame)
+--- a/Amugram/Amugram/Controls/AnimationView.cs
++++ b/Amugram/Amugram/Controls/AnimationView.cs
+@@ -28,6 +28,7 @@
+     {
+         private CanvasControl _canvas;
+         private CanvasBitmap _bitmap;
++        private int _canvasGeneration;
+ 
+         private Image _thumbnail;
+         private bool? _hideThumbnail;
+@@ -136,8 +137,10 @@
+                     (_bitmap.SizeInPixels.Width == size.Width && _bitmap.SizeInPixels.Height == size.Height)) return;
+                 try
+                 {
++                    var previousBitmap = _bitmap;
+                     _bitmap = CanvasBitmap.CreateFromBytes(device, new byte[checked(size.Width * size.Height * 4)],
+                         size.Width, size.Height, DirectXPixelFormat.R8G8B8A8UIntNormalized);
++                    _ = ReleaseRetiredBitmapAsync(previousBitmap);
+                 }
+                 catch { return; }
+             }
+@@ -229,7 +232,14 @@
+         private void OnUnloaded(object sender, RoutedEventArgs e)
+         {
+             if (!ReferenceEquals(sender, _canvas)) return;
+-            _needsTemplateReload = true;
++            CanvasBitmap retiredBitmap;
++            lock (_nativeLifetimeSync)
++            {
++                _canvasGeneration++;
++                _needsTemplateReload = true;
++                retiredBitmap = _bitmap;
++                _bitmap = null;
++            }
+             _shouldPlay = _shouldPlay || _subscribed;
+             Subscribe(false);
+ 
+@@ -246,9 +256,25 @@
+             DetachNativeAnimation();
+             _hasRenderedFrame = false;
+ 
+-            //_bitmap?.Dispose();
+-            //_bitmap?.Dispose();
+-            _bitmap = null;
++            _ = ReleaseRetiredBitmapAsync(retiredBitmap);
++        }
++
++        private async Task ReleaseRetiredBitmapAsync(CanvasBitmap bitmap)
++        {
++            if (bitmap == null) return;
++            // Captured native operations own a lease until RenderSync/seek
++            // returns. Never block the XAML thread waiting for those calls.
++            while (HasActiveNativeOperations())
++                await Task.Delay(10).ConfigureAwait(false);
++            try
++            {
++                // Serialize disposal with Draw and managed presentation.
++                await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => bitmap.Dispose());
++            }
++            catch (Exception error)
++            {
++                MediaTrace.Write("decoder", "state=BITMAP_DISPOSE_" + error.GetType().Name);
++            }
+         }
+ 
+         private void OnTick(object sender, EventArgs args)
+@@ -287,6 +313,7 @@
+ 
+         private Task LoadAnimationAsync(string source, ICanvasResourceCreator device)
+         {
++            var canvasGeneration = Volatile.Read(ref _canvasGeneration);
+             return Task.Run(() =>
+             {
+                 if (string.IsNullOrEmpty(source) || device == null)
+@@ -377,15 +404,18 @@
+                         return;
+                     }
+ 
+-                    if (!string.Equals(source, _source, StringComparison.OrdinalIgnoreCase) || _canvas == null)
+-                    {
+-                        return;
+-                    }
+-
+                     VideoAnimation previous;
++                    CanvasBitmap previousBitmap;
+                     lock (_nativeLifetimeSync)
+                     {
++                        if (canvasGeneration != _canvasGeneration ||
++                            !string.Equals(source, _source, StringComparison.OrdinalIgnoreCase) || _canvas == null)
++                        {
++                            bitmap.Dispose();
++                            return;
++                        }
+                         previous = _animation;
++                        previousBitmap = _bitmap;
+                         _bitmap = bitmap;
+                         _animation = animation;
+                         _animationPixelWidth = animation.PixelWidth;
+@@ -393,6 +423,7 @@
+                     }
+                     _device = device;
+                     animationTransferred = true;
++                    _ = ReleaseRetiredBitmapAsync(previousBitmap);
+ 
+                     if (previous != null && !ReferenceEquals(previous, animation))
+                     {
+@@ -576,9 +607,11 @@
+                     return;
+                 }
+                 VideoAnimation animation;
++                CanvasBitmap bitmap;
+                 lock (_nativeLifetimeSync)
+                 {
+                     animation = _animation;
++                    bitmap = _bitmap;
+                     if (animation != null) _activeNativeOperations++;
+                 }
+ 
+@@ -589,7 +622,6 @@
+ 
+                 try
+                 {
+-                    var bitmap = _bitmap;
+                     if (_canvas == null || bitmap == null) return;
+                     var nativeRenderStarted = StoryMetricsEnabled ? Stopwatch.GetTimestamp() : 0;
+                     var rendered = animation.RenderSync(bitmap, !_hasRenderedFrame && _emptyFrames == 0);
+@@ -755,7 +787,18 @@
+                 if (cancellationToken.IsCancellationRequested) return;
+                 if (pixels == null) throw new InvalidOperationException("No VP9 fallback frame");
+                 if (generation != _fallbackGeneration || !string.Equals(source, _source, StringComparison.OrdinalIgnoreCase) || _canvas == null) { decoder.Dispose(); return; }
+-                _bitmap = CanvasBitmap.CreateFromBytes(_canvas, pixels, 200, 200, DirectXPixelFormat.B8G8R8A8UIntNormalized);
++                var replacementBitmap = CanvasBitmap.CreateFromBytes(_canvas, pixels, 200, 200, DirectXPixelFormat.B8G8R8A8UIntNormalized);
++                CanvasBitmap previousBitmap;
++                VideoAnimation previousAnimation;
++                lock (_nativeLifetimeSync)
++                {
++                    previousBitmap = _bitmap;
++                    previousAnimation = _animation;
++                    _animation = null;
++                    _bitmap = replacementBitmap;
++                }
++                QueueNativeAnimationCleanup(previousAnimation);
++                _ = ReleaseRetiredBitmapAsync(previousBitmap);
+                 _managedDecoder = decoder;
+                 decoder = null;
+                 BeginManagedFallbackDiagnostics(pixels);

@@ -1,8 +1,10 @@
 using libtgvoip;
 using System.Text;
+using System.Threading.Tasks;
 using Amugram.Converters;
 using Amugram.Services.Settings;
 using Amugram.ViewModels.Settings;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -10,12 +12,33 @@ namespace Amugram.Views.Settings
 {
     public sealed partial class SettingsDataAndStoragePage : HostedPage
     {
+        private bool _materializationStarted;
         public SettingsDataAndStorageViewModel ViewModel => DataContext as SettingsDataAndStorageViewModel;
 
         public SettingsDataAndStoragePage()
         {
             InitializeComponent();
             DataContext = TLContainer.Current.Resolve<SettingsDataAndStorageViewModel>();
+        }
+
+        private async void Page_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (_materializationStarted)
+            {
+                return;
+            }
+
+            _materializationStarted = true;
+
+            // Keep the first statistics card lightweight, then materialize the long
+            // preferences list in chunks so the phone can paint a real screen first.
+            Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => ViewModel.IsAutoDownloadSectionLoaded = true);
+            await Task.Delay(32);
+            Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => ViewModel.IsDownloadAndStreamingSectionLoaded = true);
+            await Task.Delay(32);
+            Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => ViewModel.IsAutoplaySectionLoaded = true);
+            await Task.Delay(32);
+            Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => ViewModel.IsOtherPreferencesSectionLoaded = true);
         }
 
         private void Storage_Click(object sender, RoutedEventArgs e)

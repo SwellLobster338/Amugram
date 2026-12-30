@@ -139,6 +139,10 @@ namespace Amugram.Views
         private bool _searchInitialized;
         private bool _storiesExpanded;
         private bool _authorizedStartupWorkInitialized;
+        private bool _archivePreviewStartupReady;
+        private bool _archivePreviewUpdateQueued;
+        private bool _archivePreviewUpdateRequested;
+        private int _archivePreviewUpdateVersion;
 
         public bool IsPlaybackHeaderLoaded => _playbackHeaderLoaded;
         private Popup _activeStoryPopup;
@@ -165,6 +169,7 @@ namespace Amugram.Views
         // The Lumia ScrollViewer does not expose a stable rubber-band offset at the
         // top of a virtualized ListView. Observe the routed pointer gesture instead.
         private ScrollViewer _storiesScrollViewer;
+        private bool _storiesScrollViewerAttachPending;
         private UIElement _storiesGestureRoot;
         private ManipulationModes _storiesScrollViewerOriginalManipulationMode;
         private bool _chatSearchCompact;
@@ -236,6 +241,7 @@ namespace Amugram.Views
             StartupDiagnostics.Stage("Main.constructor");
             StartupDiagnostics.Stage("Main.xaml.begin");
             InitializeComponent();
+            SizeChanged += (sender, args) => UpdatePaneToggleButtonVisibility();
             ChatsList = HomeChatsList;
             // ChatsPage is height-capped by x:Bind before its first measure so
             // it cannot realize several expensive ChatCell templates while the
@@ -303,9 +309,7 @@ namespace Amugram.Views
             ChatsList.RegisterPropertyChangedCallback(ChatsListView.SelectionMode2Property, List_SelectionModeChanged);
 
             StartupDiagnostics.Stage("Main.composition.begin");
-            var header = ElementCompositionPreview.GetElementVisual(PageHeader);
             StartupDiagnostics.Stage("Main.composition.done");
-            header.Clip = header.Compositor.CreateInsetClip();
 
             var show = !((TLViewModelBase)ViewModel).Settings.CollapseArchivedChats;
 
@@ -509,7 +513,7 @@ namespace Amugram.Views
             {
                 _chatRowUpdates.TryGetValue(chatId, out var previous);
                 _chatRowUpdates[chatId] = previous | flags;
-                if (_chatRowPosted) return;
+                if (_chatRowPosted || _miniAppChatListsSuspended) return;
                 _chatRowPosted = true;
             }
             this.BeginOnUIThread(DrainChatRows);
@@ -520,33 +524,57 @@ namespace Amugram.Views
             Dictionary<long, ChatRowUpdate> batch;
             lock (_chatRowGate)
             {
+                // Hidden lists have no cells to update. Retain the merged flags
+                // until the lists are attached again.
+                if (_miniAppChatListsSuspended)
+                {
+                    _chatRowPosted = false;
+                    return;
+                }
                 batch = _chatRowUpdates;
                 _chatRowUpdates = new Dictionary<long, ChatRowUpdate>();
                 _chatRowPosted = false;
             }
-            foreach (var item in batch)
+            var measureDrain = StartupDiagnostics.IsMetricsWindowActive;
+            var drainStarted = measureDrain ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            var realizedRows = 0;
+            try
             {
-                if ((item.Value & ChatRowUpdate.Archive) != 0)
+                foreach (var item in batch)
                 {
-                    ArchivedChats.UpdateChatList(ViewModel.ProtoService, ViewModel.Chats, new ChatListArchive());
-                    continue;
+                    if ((item.Value & ChatRowUpdate.Archive) != 0)
+                    {
+                        RequestArchivePreviewUpdate();
+                        continue;
+                    }
+                    var chat = _cacheService.GetChat(item.Key);
+                    if (chat == null) continue;
+                    var list = GetChatListForChat(chat);
+                    var cell = (list?.ContainerFromItem(chat) as ListViewItem)?.ContentTemplateRoot as ChatCell;
+                    if (cell == null) continue;
+                    if (measureDrain) realizedRows++;
+                    var flags = item.Value;
+                    if ((flags & ChatRowUpdate.ReadInbox) != 0) cell.UpdateChatReadInbox(chat);
+                    if ((flags & ChatRowUpdate.ReadOutbox) != 0) cell.UpdateChatReadOutbox(chat);
+                    if ((flags & ChatRowUpdate.Mentions) != 0) cell.UpdateChatUnreadMentionCount(chat);
+                    if ((flags & ChatRowUpdate.Title) != 0) cell.UpdateChatTitle(chat);
+                    if ((flags & ChatRowUpdate.Photo) != 0) cell.UpdateChatPhoto(chat);
+                    if ((flags & ChatRowUpdate.Actions) != 0) cell.UpdateChatActions(chat, ViewModel.ProtoService.GetChatActions(chat.Id));
+                    if ((flags & ChatRowUpdate.UserStatus) != 0 && chat.Type is ChatTypePrivate userChat)
+                        cell.UpdateUserStatus(chat, _cacheService.GetUser(userChat.UserId)?.Status);
+                    if ((flags & ChatRowUpdate.LastMessage) != 0) cell.UpdateChatLastMessage(chat);
+                    if ((flags & ChatRowUpdate.Notifications) != 0) cell.UpdateNotificationSettings(chat);
                 }
-                var chat = _cacheService.GetChat(item.Key);
-                if (chat == null) continue;
-                var list = GetChatListForChat(chat);
-                var cell = (list?.ContainerFromItem(chat) as ListViewItem)?.ContentTemplateRoot as ChatCell;
-                if (cell == null) continue;
-                var flags = item.Value;
-                if ((flags & ChatRowUpdate.ReadInbox) != 0) cell.UpdateChatReadInbox(chat);
-                if ((flags & ChatRowUpdate.ReadOutbox) != 0) cell.UpdateChatReadOutbox(chat);
-                if ((flags & ChatRowUpdate.Mentions) != 0) cell.UpdateChatUnreadMentionCount(chat);
-                if ((flags & ChatRowUpdate.Title) != 0) cell.UpdateChatTitle(chat);
-                if ((flags & ChatRowUpdate.Photo) != 0) cell.UpdateChatPhoto(chat);
-                if ((flags & ChatRowUpdate.Actions) != 0) cell.UpdateChatActions(chat, ViewModel.ProtoService.GetChatActions(chat.Id));
-                if ((flags & ChatRowUpdate.UserStatus) != 0 && chat.Type is ChatTypePrivate userChat)
-                    cell.UpdateUserStatus(chat, _cacheService.GetUser(userChat.UserId)?.Status);
-                if ((flags & ChatRowUpdate.LastMessage) != 0) cell.UpdateChatLastMessage(chat);
-                if ((flags & ChatRowUpdate.Notifications) != 0) cell.UpdateNotificationSettings(chat);
+            }
+            finally
+            {
+                if (measureDrain)
+                {
+                    StartupDiagnostics.RecordChatRowDrain(
+                        System.Diagnostics.Stopwatch.GetTimestamp() - drainStarted,
+                        batch.Count,
+                        realizedRows);
+                }
             }
         }
 
@@ -582,18 +610,28 @@ namespace Amugram.Views
                 return;
             }
 
+            // Replace read-state updates in place so the strip retains its realized
+            // container and scroll position. Move only when the server order changes.
             if (existing != null)
             {
-                ActiveStories.Remove(existing);
+                var index = ActiveStories.IndexOf(existing);
+                ActiveStories[index] = active;
+                if (existing.Order != active.Order)
+                {
+                    var target = 0;
+                    for (var i = 0; i < ActiveStories.Count; i++)
+                    {
+                        if (i != index && ActiveStories[i].Order > active.Order) target++;
+                    }
+                    if (target != index) ActiveStories.Move(index, target);
+                }
             }
-
-            var insert = 0;
-            while (insert < ActiveStories.Count && ActiveStories[insert].Order > active.Order)
+            else
             {
-                insert++;
+                var insert = 0;
+                while (insert < ActiveStories.Count && ActiveStories[insert].Order > active.Order) insert++;
+                ActiveStories.Insert(insert, active);
             }
-
-            ActiveStories.Insert(insert, active);
             RefreshStoriesPeek();
         }
 
@@ -719,10 +757,19 @@ namespace Amugram.Views
 
             if (_storiesScrollViewer == null)
             {
-                // The internal ScrollViewer can be unavailable until the first layout pass.
-                Dispatcher.RunAsync(CoreDispatcherPriority.Low, () => AttachStoriesToChatScrollViewer());
+                // The template ScrollViewer may not exist until the next layout.
+                // Re-queueing this method at Low priority creates an unbounded
+                // dispatcher loop on devices where template realization is delayed.
+                // LayoutUpdated is raised only when XAML actually makes progress.
+                if (!_storiesScrollViewerAttachPending && ChatsList != null)
+                {
+                    _storiesScrollViewerAttachPending = true;
+                    ChatsList.LayoutUpdated += ChatsList_LayoutUpdated;
+                }
                 return;
             }
+
+            StopStoriesScrollViewerAttachRetry();
 
             _storiesScrollViewer.ViewChanged += StoriesScrollViewer_ViewChanged;
             _storiesScrollViewer.DirectManipulationStarted += StoriesScrollViewer_DirectManipulationStarted;
@@ -799,8 +846,28 @@ namespace Amugram.Views
             }
         }
 
+        private void ChatsList_LayoutUpdated(object sender, object e)
+        {
+            if (_unloaded)
+            {
+                StopStoriesScrollViewerAttachRetry();
+                return;
+            }
+
+            AttachStoriesToChatScrollViewer();
+        }
+
+        private void StopStoriesScrollViewerAttachRetry()
+        {
+            if (!_storiesScrollViewerAttachPending) return;
+            _storiesScrollViewerAttachPending = false;
+            if (ChatsList != null)
+                ChatsList.LayoutUpdated -= ChatsList_LayoutUpdated;
+        }
+
         private void DetachStoriesFromChatScrollViewer()
         {
+            StopStoriesScrollViewerAttachRetry();
             StopStoriesPointerSampler();
             if (_storiesScrollViewer != null)
             {
@@ -1299,6 +1366,8 @@ namespace Amugram.Views
 
         private void SetChatSearchHeaderCompact(bool compact, double verticalOffset)
         {
+            if (SelectedRootTab != 0 || IsChatSearchActive || _searchHidRootHeader)
+                return;
             if (_chatSearchCompact == compact || ChatsPanel?.RowDefinitions == null ||
                 ChatsPanel.RowDefinitions.Count < 2)
                 return;
@@ -1490,7 +1559,7 @@ namespace Amugram.Views
             {
                 if (title != null)
                 {
-                    title.Text = active.ChatId.ToString();
+                    EmojiFontFallback.ApplySelectedEmoji(title, active.ChatId.ToString());
                 }
 
                 return;
@@ -1503,7 +1572,7 @@ namespace Amugram.Views
 
             if (title != null)
             {
-                title.Text = chat.Title;
+                EmojiFontFallback.ApplySelectedEmoji(title, chat.Title);
             }
 
             if (ring != null)
@@ -1516,32 +1585,6 @@ namespace Amugram.Views
                     : Color.FromArgb(0xFF, 0x8E, 0x8E, 0x93));
             }
         }
-
-
-        private async void StoriesStripCard_Tapped(object sender, TappedRoutedEventArgs e)
-        {
-            e.Handled = true;
-
-            var element = sender as FrameworkElement;
-            var active = element?.Tag as ChatActiveStories;
-
-            if (active == null || active.Stories == null || active.Stories.Count == 0)
-            {
-                return;
-            }
-
-            var storyInfo = active.Stories
-                .FirstOrDefault(info => info.StoryId > active.MaxReadStoryId)
-                ?? active.Stories.FirstOrDefault();
-
-            if (storyInfo == null || storyInfo.StoryId <= 0)
-            {
-                return;
-            }
-
-            await OpenActiveStorySequenceAsync(active, storyInfo.StoryId);
-        }
-
         private async void StoriesStrip_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (!(e.ClickedItem is ChatActiveStories active) ||
@@ -1806,9 +1849,47 @@ namespace Amugram.Views
             FrameworkElement nextMedia = null;
             MediaPlayer nextPlayer = null;
             Popup nextPopup = null;
+            Popup initialLoadingPopup = null;
+            var initialMediaOpened = false;
 
             try
             {
+                // The first story has no previous media to keep on screen while
+                // TDLib fetches the story and downloads its media. Open a black
+                // viewer shell immediately so a slow cold load is visibly busy.
+                // Transitions between stories keep their existing media and ring.
+                if (_activeStoryPopup == null)
+                {
+                    var loadingWindowBounds = Window.Current.Bounds;
+                    var loadingVisibleBounds = ApplicationView.GetForCurrentView().VisibleBounds;
+                    var loadingRoot = new Grid
+                    {
+                        Width = loadingWindowBounds.Width,
+                        Height = loadingWindowBounds.Height,
+                        Background = new SolidColorBrush(Colors.Black)
+                    };
+                    initialLoadingPopup = new Popup
+                    {
+                        IsLightDismissEnabled = false,
+                        Child = loadingRoot,
+                        HorizontalOffset = 0,
+                        VerticalOffset = 0,
+                        IsOpen = true
+                    };
+                    _activeStoryPopup = initialLoadingPopup;
+                    _activeStoryMedia = loadingRoot;
+                    _activeStoryChatId = chatId;
+                    _activeStoryId = 0;
+                    _activeStoryData = null;
+                    OpenActiveStoryControlsPopup(loadingWindowBounds, loadingVisibleBounds, null);
+                    if (_activeStoryLoadingRing != null)
+                    {
+                        _activeStoryLoadingRing.Visibility = Visibility.Visible;
+                        _activeStoryLoadingRing.IsActive = true;
+                    }
+                    StartupDiagnostics.Trace("stories.viewer.loading.open story=" + storyId);
+                }
+
                 // IMPORTANT: when moving between stories we intentionally keep
                 // the old media popup visible while the next story is fetched
                 // and downloaded. This avoids a black/empty gap on W10M.
@@ -2186,6 +2267,7 @@ namespace Amugram.Views
                 _activeStoryActionsVersion++;
                 _activeStoryShareBusy = false;
                 _activeStoryReactionBusy = false;
+                initialMediaOpened = true;
 
                 if (videoThumbnailTask != null && videoThumbnail == null
                     && knownSoftwareVideo && videoThumbnailImage != null)
@@ -2258,6 +2340,34 @@ namespace Amugram.Views
                 }
 
                 await ShowStoryOpenErrorAsync(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText433") + ex.Message);
+            }
+            finally
+            {
+                // A failed initial load must not strand the black loading shell.
+                // The identity check protects a newer story/open session from a
+                // stale await that finishes after the user has navigated away.
+                if (initialLoadingPopup != null && !initialMediaOpened
+                    && ReferenceEquals(_activeStoryPopup, initialLoadingPopup))
+                {
+                    var controls = _activeStoryControlsPopup;
+                    _activeStoryControlsPopup = null;
+                    _activeStoryLoadingRing = null;
+                    if (controls != null)
+                    {
+                        controls.IsOpen = false;
+                        controls.Child = null;
+                    }
+                    initialLoadingPopup.IsOpen = false;
+                    initialLoadingPopup.Child = null;
+                    _activeStoryPopup = null;
+                    _activeStoryMedia = null;
+                    _activeStoryPlayer = null;
+                    _activeStoryChatId = 0;
+                    _activeStoryId = 0;
+                    _activeStoryData = null;
+                    StartupDiagnostics.Trace("stories.viewer.loading.dismiss story=" + storyId
+                        + " reason=load-failed");
+                }
             }
         }
 
@@ -3447,8 +3557,8 @@ namespace Amugram.Views
                 // ProtoService may already have updated the shared Chat or removed
                 // its file-owner mapping. Neither is a prerequisite for repainting.
                 chat?.UpdateFile(file);
-                RefreshVisibleAvatarRows(ChatsList, file);
-                if (_folderListLoaded) RefreshVisibleAvatarRows(FolderList, file);
+                RefreshVisibleAvatarRows(ChatsList, file, proto);
+                if (_folderListLoaded) RefreshVisibleAvatarRows(FolderList, file, proto);
                 if (user != null && user.UpdateFile(file))
                 {
                     var container = UsersListView.ContainerFromItem(user) as ListViewItem;
@@ -3460,7 +3570,7 @@ namespace Amugram.Views
             });
         }
 
-        private static void RefreshVisibleAvatarRows(ListViewBase list, File file)
+        private static void RefreshVisibleAvatarRows(ListViewBase list, File file, IProtoService proto)
         {
             var panel = list?.ItemsPanelRoot;
             if (panel == null) return;
@@ -3468,9 +3578,13 @@ namespace Amugram.Views
             foreach (var container in panel.Children.OfType<ListViewItem>().Take(80))
             {
                 var chat = container.Content as Chat;
-                if (chat?.Photo?.Small?.Id != file.Id) continue;
+                if (chat == null || proto == null) continue;
+                var photoId = chat.Photo?.Small?.Id ?? 0;
+                if (photoId == 0 && proto.TryGetUser(chat, out User user))
+                    photoId = user.ProfilePhoto?.Small?.Id ?? 0;
+                if (photoId != file.Id) continue;
                 chat.UpdateFile(file);
-                (container.ContentTemplateRoot as ChatCell)?.UpdateFile(chat, file);
+                (container.ContentTemplateRoot as ChatCell)?.UpdateFile(chat, file, proto);
             }
         }
 
@@ -4047,7 +4161,7 @@ namespace Amugram.Views
             });
         }
 
-        private void UpdateGlobalGroupCallBar()
+        internal void UpdateGlobalGroupCallBar()
         {
             if (GlobalGroupCallBar == null)
             {
@@ -4084,9 +4198,11 @@ namespace Amugram.Views
                     ? Amugram.Services.LocaleService.Current.GetString("Additional.BackportText435")
                     : Amugram.Services.LocaleService.Current.GetString("Additional.BackportText436"));
 
-            GlobalGroupCallMute.Glyph = _voipService.IsGroupCallMuted
-                ? "\uE720"
-                : "\uE74F";
+            GlobalGroupCallMicIcon.Foreground = new SolidColorBrush(_voipService.IsGroupCallMuted
+                ? Color.FromArgb(255, 227, 77, 85)
+                : Color.FromArgb(255, 22, 139, 210));
+            GlobalGroupCallMicSlash.Visibility = _voipService.IsGroupCallMuted
+                ? Visibility.Visible : Visibility.Collapsed;
 
             var groupCallMuteLabel = _voipService.IsGroupCallMuted
                 ? Strings.Resources.ChatsUnmute
@@ -4094,11 +4210,11 @@ namespace Amugram.Views
             AutomationProperties.SetName(GlobalGroupCallMute, groupCallMuteLabel);
             ToolTipService.SetToolTip(GlobalGroupCallMute, groupCallMuteLabel);
 
-            GlobalGroupCallMute.Background = _voipService.IsGroupCallMuted
-                ? (Brush)Application.Current.Resources["AmugramMobileAccentBrush"]
-                : new SolidColorBrush(Color.FromArgb(0xFF, 0x33, 0xC6, 0x59));
-
-            GlobalGroupCallBar.Visibility = Visibility.Visible;
+            // The chat already has a banner with join, microphone and leave
+            // controls. Keep the global entry available everywhere else.
+            var chatPage = MasterDetail.NavigationService?.Frame?.Content as ChatPage;
+            GlobalGroupCallBar.Visibility = chatPage?.View?.IsGroupCallBannerVisible(groupCallId) == true
+                ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private async void GlobalGroupCallMute_Click(object sender, RoutedEventArgs e)
@@ -4887,15 +5003,53 @@ namespace Amugram.Views
             }
         }
 
-        private void GlobalGroupCallPanelLeave_Click(object sender, RoutedEventArgs e)
-        {
-            if (_voipService.ActiveGroupCallId != 0)
-            {
-                _voipService.LeaveGroupCall();
-            }
+        private bool _groupCallLeavePromptOpen;
 
-            SetGlobalGroupCallPanelVisibility(Visibility.Collapsed);
-            UpdateGlobalGroupCallBar();
+        private async void GlobalGroupCallPanelLeave_Click(object sender, RoutedEventArgs e)
+        {
+            var callId = _voipService.ActiveGroupCallId;
+            if (callId == 0 || _groupCallLeavePromptOpen) return;
+            _groupCallLeavePromptOpen = true;
+            try
+            {
+                var canManage = _voipService.ActiveGroupCall?.CanBeManaged == true;
+                if (!canManage)
+                {
+                    _voipService.LeaveGroupCall();
+                    SetGlobalGroupCallPanelVisibility(Visibility.Collapsed);
+                    UpdateGlobalGroupCallBar();
+                    return;
+                }
+                // Use the app's queued dialog on Mobile. ContentDialogResult is
+                // stable across the WinRT boundary and dismissal means cancel.
+                var choice = await MessagePopup.ShowAsync(
+                    Amugram.Services.LocaleService.Current.GetString("Additional.EndGroupCallConfirm"),
+                    Strings.Resources.AppName,
+                    Amugram.Services.LocaleService.Current.GetString("Additional.LeaveGroupCallTitle"),
+                    Amugram.Services.LocaleService.Current.GetString("Additional.EndGroupCallTitle"));
+                if (_voipService.ActiveGroupCallId != callId) return;
+                if (choice == ContentDialogResult.Secondary && canManage)
+                {
+                    if (_voipService.ActiveGroupCall?.CanBeManaged != true) return;
+                    var response = await ViewModel.ProtoService.SendAsync(new EndGroupCall(callId));
+                    if (_voipService.ActiveGroupCallId != callId) return;
+                    if (response is Error)
+                    {
+                        await MessagePopup.ShowAsync(Amugram.Services.LocaleService.Current.GetString("Additional.EndGroupCallFailed"), Strings.Resources.AppName, Strings.Resources.OK);
+                        return;
+                    }
+                }
+                else if (choice != ContentDialogResult.Primary) return;
+
+                _voipService.LeaveGroupCall();
+                SetGlobalGroupCallPanelVisibility(Visibility.Collapsed);
+                UpdateGlobalGroupCallBar();
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Failure(ex, "Leave group call");
+            }
+            finally { _groupCallLeavePromptOpen = false; }
         }
 
         private void HomeChatsList_StartupFirstChatRowPopulating(object sender, EventArgs args)
@@ -4998,6 +5152,13 @@ namespace Amugram.Views
             StartupDiagnostics.Stage(_unloaded ? "Main.loaded.begin:reentry" : "Main.loaded.begin:cold");
             var wasUnloaded = _unloaded;
             _unloaded = false;
+            if (wasUnloaded)
+            {
+                // Cached MainPage re-entry does not pass through the cold-start
+                // overlay callback, so its Loaded path is the visibility gate.
+                _archivePreviewStartupReady = true;
+            }
+            UpdateMiniAppChatLists(MasterDetail?.NavigationService?.CurrentPageType);
             StartupDiagnostics.Stage("Main.loaded.folderSelection.begin");
             // Folder/list sources are attached during navigation, before the
             // first measure pass. Refresh here only if filters changed while
@@ -5052,11 +5213,110 @@ namespace Amugram.Views
                 StartupDiagnostics.Stage("Main.loaded.reconnectAfterUnload.done");
             }
 
-            ArchivedChats.UpdateChatList(ViewModel.ProtoService, ViewModel.Chats, new ChatListArchive());
+            RequestArchivePreviewUpdate();
+        }
+
+        private volatile bool _miniAppChatListsSuspended;
+        private readonly Dictionary<ChatsPage, double> _miniAppChatListOffsets = new Dictionary<ChatsPage, double>();
+        private readonly Dictionary<ListViewBase, double> _miniAppExtraListOffsets = new Dictionary<ListViewBase, double>();
+
+        private void SuspendMiniAppExtraList(ListViewBase list)
+        {
+            if (list == null) return;
+            var scroll = list.GetScrollViewer();
+            if (scroll != null) _miniAppExtraListOffsets[list] = scroll.VerticalOffset;
+            list.ItemsSource = null;
+        }
+
+        private void RestoreMiniAppExtraListOffset(ListViewBase list)
+        {
+            if (list == null || !_miniAppExtraListOffsets.TryGetValue(list, out var offset) || offset <= 0) return;
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+            {
+                if (!_miniAppChatListsSuspended && list.ItemsSource != null)
+                    list.GetScrollViewer()?.ChangeView(null, offset, null, true);
+            });
+        }
+
+        private IEnumerable<ChatsPage> MaterializedChatLists()
+        {
+            var seen = new HashSet<ChatsPage>();
+            if (_homeChatsList != null && seen.Add(_homeChatsList)) yield return _homeChatsList;
+            if (ChatsList != null && seen.Add(ChatsList)) yield return ChatsList;
+            if (FolderPager == null) yield break;
+            foreach (var item in FolderPager.Items.OfType<PivotItem>())
+            {
+                if (item.Content is ChatsPage page && seen.Add(page)) yield return page;
+            }
+        }
+
+        // On compact phones the master list is hidden behind the detail frame.
+        // Release its item visuals while the Mini App is active. The story rail
+        // also holds photo containers behind the detail frame. Keep both models
+        // intact so their current contents reappear on return.
+        private void UpdateMiniAppChatLists(Type pageType)
+        {
+            var suspend = pageType == typeof(MiniAppPage) &&
+                MasterDetail != null && MasterDetail.CurrentState == MasterDetailState.Minimal &&
+                (_miniAppChatListsSuspended || MiniAppPage.NeedsMemoryRelief());
+            if (!suspend) MasterDetail?.RestoreMasterAfterMiniApp();
+            if (suspend == _miniAppChatListsSuspended) return;
+            if (!suspend && (ViewModel?.Chats == null || _unloaded)) return;
+            _miniAppChatListsSuspended = suspend;
+            if (suspend)
+            {
+                if (StoriesStrip != null) StoriesStrip.ItemsSource = null;
+                // Search results and the separate folder overlay are not part
+                // of MaterializedChatLists, but retain photo/row containers.
+                SuspendMiniAppExtraList(DialogsSearchListView);
+                SuspendMiniAppExtraList(ContactsSearchListView);
+                SuspendMiniAppExtraList(FolderList);
+                foreach (var page in MaterializedChatLists())
+                {
+                    var scroll = page.GetScrollViewer();
+                    if (scroll != null) _miniAppChatListOffsets[page] = scroll.VerticalOffset;
+                    page.ItemsSource = null;
+                }
+                MasterDetail.SuspendMasterForMiniApp();
+                return;
+            }
+
+            var offsets = new Dictionary<ChatsPage, double>(_miniAppChatListOffsets);
+            _miniAppChatListOffsets.Clear();
+            if (StoriesStrip != null) StoriesStrip.ItemsSource = ActiveStories;
+            if (DialogsSearchListView != null) DialogsSearchListView.ItemsSource = ChatsResults.View;
+            if (ContactsSearchListView != null) ContactsSearchListView.ItemsSource = ContactsResults.View;
+            if (FolderList != null) FolderList.ItemsSource = ViewModel.Folder?.Items;
+            RestoreMiniAppExtraListOffset(DialogsSearchListView);
+            RestoreMiniAppExtraListOffset(ContactsSearchListView);
+            RestoreMiniAppExtraListOffset(FolderList);
+            _miniAppExtraListOffsets.Clear();
+            foreach (var page in MaterializedChatLists())
+            {
+                var chats = ViewModel.Chats;
+                page.DataContext = chats;
+                page.ItemsSource = chats.GetFolderItems(page.DisplayedChatList ?? chats.Items.ChatList);
+                if (offsets.TryGetValue(page, out var offset) && offset > 0)
+                {
+                    var restoredPage = page;
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
+                    {
+                        if (!_miniAppChatListsSuspended)
+                            restoredPage.GetScrollViewer()?.ChangeView(null, offset, null, true);
+                    });
+                }
+            }
+            lock (_chatRowGate)
+            {
+                if (_chatRowUpdates.Count == 0 || _chatRowPosted) return;
+                _chatRowPosted = true;
+            }
+            this.BeginOnUIThread(DrainChatRows);
         }
 
         private void ReconnectChatList()
         {
+            if (_miniAppChatListsSuspended) return;
             var chats = ViewModel?.Chats;
             if (chats == null || ChatsList == null) return;
             var traceStartupAttach = !_startupInitialListAttachTraceCompleted;
@@ -5214,11 +5474,46 @@ namespace Amugram.Views
             _unloaded = true;
             _authorizedStartupWorkInitialized = false;
             _playbackInitializationVersion++;
+            _archivePreviewStartupReady = false;
+            _archivePreviewUpdateRequested = true;
+            _archivePreviewUpdateQueued = false;
+            _archivePreviewUpdateVersion++;
         }
 
         public void OnAuthorizationReady()
         {
+            // RootPage calls this after its startup content has a non-zero layout
+            // and is about to remove the startup overlay. Keep archive preview
+            // hydration out of Main.Initialize so it cannot delay that first frame.
+            _archivePreviewStartupReady = true;
+            RequestArchivePreviewUpdate();
             InitializeAuthorizedStartupWork();
+        }
+
+        private void RequestArchivePreviewUpdate()
+        {
+            if (_unloaded) return;
+
+            _archivePreviewUpdateRequested = true;
+            if (!_archivePreviewStartupReady || _archivePreviewUpdateQueued) return;
+
+            _archivePreviewUpdateQueued = true;
+            var version = ++_archivePreviewUpdateVersion;
+            Dispatcher.RunIdleAsync(_ =>
+            {
+                if (version != _archivePreviewUpdateVersion) return;
+
+                _archivePreviewUpdateQueued = false;
+                if (_unloaded || !_archivePreviewStartupReady || !_archivePreviewUpdateRequested) return;
+
+                // Read the canonical archive list at execution time. Updates that
+                // arrive before the dispatcher becomes idle are coalesced without
+                // changing TDLib ordering or exposing an intermediate snapshot.
+                _archivePreviewUpdateRequested = false;
+                StartupDiagnostics.Stage("Main.archivePreview.update.begin");
+                ArchivedChats.UpdateChatList(ViewModel.ProtoService, ViewModel.Chats, new ChatListArchive());
+                StartupDiagnostics.Stage("Main.archivePreview.update.done");
+            });
         }
 
         private void InitializeAuthorizedStartupWork()
@@ -5330,7 +5625,7 @@ namespace Amugram.Views
                     await App.Connection.SendMessageAsync(new Windows.Foundation.Collections.ValueSet { { "Exit", string.Empty } });
                 }
 
-                Application.Current.Exit();
+                Amugram.App.ExitWithMiniDiagnostic("exit_shortcut");
             }
             else if (command == ShortcutCommand.Lock)
             {
@@ -5530,6 +5825,15 @@ namespace Amugram.Views
         private ChatsPage ChatsList { get; set; }
         private bool _folderPagerInitialized;
         private bool _folderListLoaded;
+        private bool _isArchiveView;
+
+        private void UpdateClientLogoVisibility()
+        {
+            ClientLogo.Visibility = SelectedRootTab == 0 && _isArchiveView
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        }
+
         private string _proxyMenuGlyph = "\uE915";
         private bool _contactsTabLoaded;
         private bool _callsTabLoaded;
@@ -5661,7 +5965,7 @@ namespace Amugram.Views
                 StartupDiagnostics.Stage("Main.folderPager.homeItems.resolve.begin");
                 var firstItems = ViewModel.Chats.GetFolderItems(first);
                 StartupDiagnostics.Stage("Main.folderPager.homeItems.resolve.done count=" + firstItems.Count);
-                if (!ReferenceEquals(_homeChatsList.ItemsSource, firstItems))
+                if (!_miniAppChatListsSuspended && !ReferenceEquals(_homeChatsList.ItemsSource, firstItems))
                 {
                     StartupDiagnostics.Stage("Main.folderPager.homeItemsSource.begin count=" + firstItems.Count);
                     _homeChatsList.ItemsSource = firstItems;
@@ -5708,7 +6012,7 @@ namespace Amugram.Views
                         {
                             Main = ViewModel, DataContext = ViewModel.Chats, AllowSelection = true,
                             DisplayedChatList = filter.ChatList,
-                            ItemsSource = ViewModel.Chats.GetFolderItems(filter.ChatList)
+                            ItemsSource = _miniAppChatListsSuspended ? null : ViewModel.Chats.GetFolderItems(filter.ChatList)
                         };
                         page.SetBinding(ChatsListView.SelectionMode2Property, new Windows.UI.Xaml.Data.Binding
                         { Path = new PropertyPath("SelectionMode"), Mode = Windows.UI.Xaml.Data.BindingMode.TwoWay });
@@ -5769,7 +6073,31 @@ namespace Amugram.Views
                 _folderPrefetchTimer.Tick += (sender, args) =>
                 {
                     _folderPrefetchTimer.Stop();
-                    if (!_unloaded) PrefetchAdjacentFolders();
+                    if (_unloaded) return;
+
+                    // The initial main-list request owns the first useful rows.
+                    // On ARM32 it can take several seconds, and starting the
+                    // archive/folder previews beside it creates a second TDLib
+                    // burst before the chat list has settled. Wait only while
+                    // that request is in flight, then prefetch once. If no main
+                    // request exists (for example an empty/unready account), do
+                    // not poll in the background.
+                    if (ViewModel?.ProtoService is ProtoService protoService)
+                    {
+                        var mainList = new ChatListMain();
+                        if (!protoService.IsChatListLoaded(mainList))
+                        {
+                            if (protoService.IsChatListLoading(mainList))
+                            {
+                                _folderPrefetchTimer.Interval = TimeSpan.FromSeconds(2);
+                                _folderPrefetchTimer.Start();
+                            }
+                            return;
+                        }
+                    }
+
+                    _folderPrefetchTimer.Interval = TimeSpan.FromSeconds(1);
+                    PrefetchAdjacentFolders();
                 };
             }
             _folderPrefetchTimer.Stop();
@@ -5833,9 +6161,10 @@ namespace Amugram.Views
             ViewModel.Settings.NavigationService = MasterDetail.NavigationService;
             StartupDiagnostics.Stage("Main.initialize.navigationServices.done");
 
-            StartupDiagnostics.Stage("Main.initialize.archiveUpdate.begin");
-            ArchivedChats.UpdateChatList(ViewModel.ProtoService, ViewModel.Chats, new ChatListArchive());
-            StartupDiagnostics.Stage("Main.initialize.archiveUpdate.done");
+            // Archive preview is display-only and can be hydrated after the first
+            // visible frame. MainPage.Loaded and authorization-ready paths both
+            // request it, with the dispatcher helper coalescing those requests.
+            RequestArchivePreviewUpdate();
             StartupDiagnostics.Stage("Main.initialize.done");
         }
 
@@ -5959,6 +6288,10 @@ namespace Amugram.Views
 
         private void OnNavigated(object sender, NavigatedEventArgs e)
         {
+            UpdateMiniAppChatLists(e.SourcePageType);
+            // Navigation can reuse the chat page before its view model and banner
+            // have finished updating. Re-evaluate after the frame changes.
+            Dispatcher.RunAsync(CoreDispatcherPriority.Low, UpdateGlobalGroupCallBar);
             //if (e.SourcePageType == typeof(BlankPage))
             //{
             //    Grid.SetRow(Separator, 0);
@@ -6006,6 +6339,7 @@ namespace Amugram.Views
 
         private void OnStateChanged(object sender, EventArgs e)
         {
+            UpdateMiniAppChatLists(MasterDetail?.NavigationService?.CurrentPageType);
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
                 if (ViewModel.Chats.SelectionMode != ListViewSelectionMode.Multiple)
@@ -6063,37 +6397,21 @@ namespace Amugram.Views
             ChatMore.Visibility = compactPhone && SelectedRootTab == 0 ? Visibility.Visible : Visibility.Collapsed;
             Root?.SetDrawerEnabled(!compactPhone);
 
-            // On Lumia the drawer repeats all four destinations already available
-            // in PhoneNavigation. Creation actions live with the compose button;
-            // Saved Messages and News live in the Chats overflow menu.
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal)
-            {
-                Root?.SetPaneToggleButtonVisibility(Visibility.Collapsed);
-                return;
-            }
+            SetHomePaneToggleVisibility(EvalutatePaneToggleButtonVisibility());
+        }
 
-            // The global voice-chat header owns the top-left navigation affordance while
-            // visible. Keep RootPage's hamburger hidden even if a navigation/view-state
-            // update runs after the overlay was opened.
-            if (GlobalGroupCallPanel != null &&
-                GlobalGroupCallPanel.Visibility == Visibility.Visible)
-            {
-                Root?.SetPaneToggleButtonVisibility(Visibility.Collapsed);
-                return;
-            }
+        private void SetHomePaneToggleVisibility(Visibility visibility)
+        {
+            Root?.SetPaneToggleButtonVisibility(visibility);
+            UpdateHomeHeaderSpacing(visibility);
+        }
 
-            if (BackButton.Visibility == Visibility.Visible || SearchField.Visibility == Visibility.Visible || ChatsList.SelectionMode2 == ListViewSelectionMode.Multiple || FolderList?.SelectionMode2 == ListViewSelectionMode.Multiple)
-            {
-                Root?.SetPaneToggleButtonVisibility(Visibility.Collapsed);
-            }
-            else if (MasterDetail.CurrentState == MasterDetailState.Minimal)
-            {
-                Root?.SetPaneToggleButtonVisibility(MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage) ? Visibility.Visible : Visibility.Collapsed);
-            }
-            else
-            {
-                Root?.SetPaneToggleButtonVisibility(Visibility.Visible);
-            }
+        private void UpdateHomeHeaderSpacing(Visibility visibility)
+        {
+            var bounds = Window.Current?.Bounds;
+            var landscape = bounds.HasValue && bounds.Value.Width > bounds.Value.Height;
+            if (MainHeader != null)
+                MainHeader.Padding = new Thickness(landscape && visibility == Visibility.Visible ? 48 : 12, 0, 4, 0);
         }
 
         private void UpdateBackButtonVisibility()
@@ -6116,7 +6434,6 @@ namespace Amugram.Views
             if (PhoneNavigation == null || ChatsList == null || MasterDetail.NavigationService == null) return;
 
             var phone = MasterDetail.CurrentState == MasterDetailState.Minimal;
-            MainHeader.Padding = new Thickness(12, 0, 0, 0);
             var show = phone && _folderPagerInitialized &&
                 MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage) &&
                 SearchField.Visibility != Visibility.Visible && FolderPanel.Visibility != Visibility.Visible &&
@@ -6181,15 +6498,15 @@ namespace Amugram.Views
 
         public Visibility EvalutatePaneToggleButtonVisibility()
         {
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal)
-            {
-                // Compact phone navigation is provided by persistent bottom tabs.
-                return Visibility.Collapsed;
-            }
-            else
-            {
-                return Visibility.Visible;
-            }
+            var hidden = MasterDetail == null || MasterDetail.CurrentState == MasterDetailState.Minimal ||
+                MasterDetail.NavigationService?.CurrentPageType == typeof(MiniAppPage) ||
+                BackButton?.Visibility == Visibility.Visible || SearchField?.Visibility == Visibility.Visible ||
+                GlobalGroupCallPanel?.Visibility == Visibility.Visible ||
+                ChatsList?.SelectionMode2 == ListViewSelectionMode.Multiple ||
+                FolderList?.SelectionMode2 == ListViewSelectionMode.Multiple;
+            var visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+            UpdateHomeHeaderSpacing(visibility);
+            return visibility;
         }
 
         private void ListView_ItemClick(object sender, ItemClickEventArgs e)
@@ -6233,8 +6550,11 @@ namespace Amugram.Views
             }
             else
             {
-                SearchField.Text = string.Empty;
+                // Hide and invalidate the search before clearing its text.
+                // Otherwise TextChanged starts a fresh top-chats request as
+                // the bot opens, retaining its results under the Mini App.
                 Search_LostFocus(null, null);
+                SearchField.Text = string.Empty;
             }
 
             if (item is TLCallGroup group)
@@ -6268,10 +6588,17 @@ namespace Amugram.Views
 
             if (item is User user)
             {
-                var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
-                if (response is Chat)
+                // Search can return a user even when its private chat is
+                // already cached. Open that chat without a TDLib round trip.
+                if (_cacheService.TryGetChatFromUser(user.Id, out Chat cachedChat))
                 {
-                    item = response as Chat;
+                    item = cachedChat;
+                }
+                else
+                {
+                    var response = await ViewModel.ProtoService.SendAsync(new CreatePrivateChat(user.Id, false));
+                    if (response is Chat createdChat)
+                        item = createdChat;
                 }
             }
 
@@ -6287,13 +6614,12 @@ namespace Amugram.Views
 
                 if (chat.Type is ChatTypeSupergroup super)
                 {
-                    var supergroup = ViewModel.CacheService.GetSupergroup(super.SupergroupId);
-                    if (supergroup == null)
-                    {
-                        supergroup = await ViewModel.ProtoService.SendAsync(new GetSupergroup(super.SupergroupId)) as Supergroup;
-                    }
-
-                    if (supergroup?.IsForum == true)
+                    // Telegram Android opens TopicsFragment only while the
+                    // current account is in "view as topics" mode. TDLib
+                    // keeps that preference on Chat and syncs it across the
+                    // user's sessions. Use the cached preference immediately
+                    // instead of waiting for GetSupergroup before navigation.
+                    if (chat.ViewAsTopics)
                     {
                         MasterDetail.NavigationService.Navigate(typeof(ForumTopicsPage), chat.Id);
                         MasterDetail.NavigationService.GoBackAt(0, false);
@@ -6336,13 +6662,16 @@ namespace Amugram.Views
             var observable = Observable.FromEventPattern<TextChangedEventArgs>(SearchField, "TextChanged");
             var throttled = observable.Throttle(TimeSpan.FromMilliseconds(Constants.TypingTimeout)).ObserveOnDispatcher().Subscribe(async x =>
             {
+                if (SearchField.Visibility != Visibility.Visible) return;
                 if (SelectedRootTab == 0)
                 {
                     var items = ViewModel.Chats.Search;
                     if (items != null && string.Equals(SearchField.Text, items.Query))
                     {
                         await items.LoadMoreItemsAsync(2);
+                        if (SearchField.Visibility != Visibility.Visible || !ReferenceEquals(ViewModel.Chats.Search, items)) return;
                         await items.LoadMoreItemsAsync(3);
+                        if (SearchField.Visibility != Visibility.Visible || !ReferenceEquals(ViewModel.Chats.Search, items)) return;
                         await items.LoadMoreItemsAsync(4);
                     }
                 }
@@ -6458,6 +6787,7 @@ namespace Amugram.Views
 
             SearchField.Text = string.Empty;
             SearchField.Visibility = Visibility.Collapsed;
+            UpdateClientLogoVisibility();
 
             UpdateBackButtonVisibility();
 
@@ -6503,11 +6833,20 @@ namespace Amugram.Views
             // Keep one title element for every root tab so text metrics and
             // placement stay identical when switching between Chats/Contacts/
             // Calls/Settings.
-            ClientTitle.Text = SelectedRootTab == 2 ? Strings.Resources.Calls : "Amugram";
+            ClientTitle.Text = SelectedRootTab == 2
+                ? Strings.Resources.Calls
+                : SelectedRootTab == 0 && _isArchiveView
+                    ? Strings.Resources.ArchivedChats
+                    : "Amugram";
             ClientTitle.Visibility = Visibility.Visible;
-            ClientLogo.Visibility = Visibility.Visible;
+            UpdateClientLogoVisibility();
             ChatTabsSearch.Visibility = SelectedRootTab == 2 ? Visibility.Collapsed : Visibility.Visible;
             RootSearchIcon.Visibility = ChatTabsSearch.Visibility;
+            // The folder pager hosts Calls inside the chat panel. Hide the
+            // entire search surface there so its border and margin do not
+            // reserve an empty row above the call history.
+            ChatSearchPanel.Visibility = SelectedRootTab == 2 || _searchHidRootHeader ||
+                (SelectedRootTab == 0 && _chatSearchCompact) ? Visibility.Collapsed : Visibility.Visible;
 
             SearchField.PlaceholderText = SelectedRootTab == 3 ? Strings.Resources.SearchInSettings : Strings.Resources.Search;
 
@@ -6596,6 +6935,8 @@ namespace Amugram.Views
             batch.End();
         }
 
+        private bool _searchHidRootHeader;
+
         private void Search_Click(object sender, RoutedEventArgs e)
         {
             StartupDiagnostics.Stage("Main.search.begin");
@@ -6604,19 +6945,41 @@ namespace Amugram.Views
             StartupDiagnostics.Stage("Main.search.done");
 
             MainHeader.Visibility = Visibility.Collapsed;
+            ClientLogo.Visibility = Visibility.Collapsed;
+            if (ChatSearchPanel != null)
+            {
+                _searchHidRootHeader = true;
+                ChatSearchPanel.Visibility = Visibility.Collapsed;
+            }
             SearchField.Visibility = Visibility.Visible;
             RefreshStoriesPeek();
             UpdateBackButtonVisibility();
             UpdatePaneToggleButtonVisibility();
 
-            SearchField.Focus(FocusState.Keyboard);
+            // Wait for the newly visible input to participate in the layout before
+            // requesting keyboard focus. On Mobile, focusing it in the same click
+            // that reveals it can leave the search page open without the keyboard.
+            Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (SearchField.Visibility == Visibility.Visible)
+                {
+                    SearchField.Focus(FocusState.Keyboard);
+                }
+            });
             Search_TextChanged(null, null);
         }
 
         private void Search_LostFocus(object sender, RoutedEventArgs e)
         {
             MainHeader.Visibility = Visibility.Visible;
+            UpdateClientLogoVisibility();
             SearchField.Visibility = Visibility.Collapsed;
+            if (_searchHidRootHeader)
+            {
+                _searchHidRootHeader = false;
+                ChatSearchPanel.Visibility = SelectedRootTab == 2 || (SelectedRootTab == 0 && _chatSearchCompact)
+                    ? Visibility.Collapsed : Visibility.Visible;
+            }
             RefreshStoriesPeek();
             UpdateBackButtonVisibility();
             UpdatePaneToggleButtonVisibility();
@@ -6627,9 +6990,15 @@ namespace Amugram.Views
             SearchReset();
         }
 
+        private int _searchRevision;
+
         private async void Search_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (SearchField.FocusState == FocusState.Unfocused && string.IsNullOrWhiteSpace(SearchField.Text))
+            var revision = ++_searchRevision;
+            var query = SearchField.Text;
+            var tab = SelectedRootTab;
+            if (SearchField.Visibility != Visibility.Visible ||
+                (SearchField.FocusState == FocusState.Unfocused && string.IsNullOrWhiteSpace(SearchField.Text)))
             {
                 return;
             }
@@ -6652,13 +7021,14 @@ namespace Amugram.Views
                 {
                     var top = ViewModel.Chats.TopChats = new TopChatsCollection(ViewModel.ProtoService, new TopChatCategoryUsers(), 30);
                     await top.LoadMoreItemsAsync(0);
+                    if (revision != _searchRevision || tab != SelectedRootTab) return;
                 }
                 else
                 {
                     ViewModel.Chats.TopChats = null;
                 }
 
-                var items = ViewModel.Chats.Search = new SearchChatsCollection(ViewModel.ProtoService, SearchField.Text, ViewModel.Chats.SearchFilters, messagesChatType: ViewModel.Chats.SearchMessagesChatType);
+                var items = ViewModel.Chats.Search = new SearchChatsCollection(ViewModel.ProtoService, query, ViewModel.Chats.SearchFilters, messagesChatType: ViewModel.Chats.SearchMessagesChatType);
 
                 // Fast local results now; remote/public/message search is already
                 // performed by InitializeSearch() after the typing debounce.
@@ -6666,7 +7036,7 @@ namespace Amugram.Views
                 {
                     await items.LoadMoreItemsAsync(phase);
 
-                    if (!ReferenceEquals(ViewModel.Chats.Search, items))
+                    if (revision != _searchRevision || tab != SelectedRootTab || !ReferenceEquals(ViewModel.Chats.Search, items))
                     {
                         return;
                     }
@@ -6704,6 +7074,7 @@ namespace Amugram.Views
 
         private void SearchReset()
         {
+            ++_searchRevision;
             //DialogsPanel.Visibility = Visibility.Visible;
             ShowHideSearch(false);
             if (ContactsPanel != null) ContactsPanel.Visibility = Visibility.Visible;
@@ -6725,6 +7096,7 @@ namespace Amugram.Views
                     if (ViewModel.Chats.SearchFilters?.Count > 0)
                     {
                         e.Handled = true;
+                        ++_searchRevision;
                         ViewModel.Chats.SearchFilters.RemoveAt(ViewModel.Chats.SearchFilters.Count - 1);
 
                         var items = ViewModel.Chats.Search = new SearchChatsCollection(ViewModel.ProtoService, SearchField.Text, ViewModel.Chats.SearchFilters, messagesChatType: ViewModel.Chats.SearchMessagesChatType);
@@ -6911,11 +7283,11 @@ namespace Amugram.Views
 
                     if (result.Chat != null)
                     {
-                        title.Text = ViewModel.ProtoService.GetTitle(result.Chat);
+                        EmojiFontFallback.ApplySelectedEmoji(title, ViewModel.ProtoService.GetTitle(result.Chat));
                     }
                     else if (result.User != null)
                     {
-                        title.Text = result.User.GetFullName();
+                        EmojiFontFallback.ApplySelectedEmoji(title, result.User.GetFullName());
                     }
 
                     var verified = grid.Children[1] as FrameworkElement;
@@ -6985,7 +7357,7 @@ namespace Amugram.Views
                             var highligher = new TextHighlighter();
                             highligher.Foreground = new SolidColorBrush(Colors.Red);
                             highligher.Background = new SolidColorBrush(Colors.Transparent);
-                            highligher.Ranges.Add(new TextRange { StartIndex = 1, Length = result.Query.Length });
+                            highligher.Ranges.Add(new Windows.UI.Xaml.Documents.TextRange { StartIndex = 1, Length = result.Query.Length });
 
                             subtitle.TextHighlighters.Add(highligher);
                         }
@@ -7055,7 +7427,7 @@ namespace Amugram.Views
             if (args.Phase == 0)
             {
                 var title = content.Children[1] as TextBlock;
-                title.Text = user.GetFullName();
+                EmojiFontFallback.ApplySelectedEmoji(title, user.GetFullName());
             }
             else if (args.Phase == 1)
             {
@@ -7144,7 +7516,7 @@ namespace Amugram.Views
             if (args.Phase == 0)
             {
                 var title = content.Children[1] as TextBlock;
-                title.Text = user.GetFullName();
+                EmojiFontFallback.ApplySelectedEmoji(title, user.GetFullName());
             }
             else if (args.Phase == 1)
             {
@@ -7165,7 +7537,7 @@ namespace Amugram.Views
                         var highligher = new TextHighlighter();
                         highligher.Foreground = new SolidColorBrush(Colors.Red);
                         highligher.Background = new SolidColorBrush(Colors.Transparent);
-                        highligher.Ranges.Add(new TextRange { StartIndex = 1, Length = result.Query.Length });
+                        highligher.Ranges.Add(new Windows.UI.Xaml.Documents.TextRange { StartIndex = 1, Length = result.Query.Length });
 
                         subtitle.TextHighlighters.Add(highligher);
                     }
@@ -7208,7 +7580,7 @@ namespace Amugram.Views
             var title = content.Children[1] as TextBlock;
 
             photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 48);
-            title.Text = ViewModel.ProtoService.GetTitle(chat, true);
+            EmojiFontFallback.ApplySelectedEmoji(title, ViewModel.ProtoService.GetTitle(chat, true));
 
             var badge = grid.Children[1] as Border;
             var text = badge.Child as TextBlock;
@@ -7437,7 +7809,9 @@ namespace Amugram.Views
             var hide = chatList is ChatListMain || chatList == null;
             var show = !hide;
 
+            _isArchiveView = chatList is ChatListArchive;
             ViewModel.SetFolder(chatList);
+            UpdateClientLogoVisibility();
 
             if (chatList is ChatListMain || chatList == null)
             {
@@ -7571,14 +7945,14 @@ namespace Amugram.Views
 
             if (((TLViewModelBase)ViewModel).Settings.CollapseArchivedChats)
             {
-                flyout.CreateFlyoutItem(new RelayCommand(ToggleArchive), Strings.Resources.AccDescrExpandPanel, new FontIcon { Glyph = Icons.Expand });
+                flyout.CreateFlyoutItem(new RelayCommand(ToggleArchive), Strings.Resources.AccDescrExpandPanel, new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "\uE70D" });
             }
             else
             {
-                flyout.CreateFlyoutItem(new RelayCommand(ToggleArchive), Strings.Resources.AccDescrCollapsePanel, new FontIcon { Glyph = Icons.Collapse });
+                flyout.CreateFlyoutItem(new RelayCommand(ToggleArchive), Strings.Resources.AccDescrCollapsePanel, new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "\uE70E" });
             }
 
-            flyout.CreateFlyoutItem(ViewModel.FilterMarkAsReadCommand, Strings.Resources.MarkAllAsRead, new FontIcon { Glyph = Icons.MarkAsRead });
+            flyout.CreateFlyoutItem(ViewModel.FilterMarkAsReadCommand, Strings.Resources.MarkAllAsRead, new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "\uE73E" });
 
             args.ShowAt(flyout, element);
         }
@@ -8026,12 +8400,6 @@ namespace Amugram.Views
             }
         }
 
-        private void ChatFilter_ItemClick(object sender, ItemClickEventArgs e)
-        {
-            if (!(e.ClickedItem is ChatFilterViewModel filter)) return;
-            SelectFolderPage(filter);
-        }
-
         private void ChatFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (_folderPagerUpdating || !_folderPagerInitialized) return;
@@ -8067,7 +8435,7 @@ namespace Amugram.Views
                 glyph.Text = filter.Glyph ?? string.Empty;
 
                 var title = content.Children[1] as TextBlock;
-                title.Text = filter.Text ?? string.Empty;
+                EmojiFontFallback.ApplySelectedEmoji(title, filter.Text ?? string.Empty);
             }
         }
 
@@ -8075,56 +8443,38 @@ namespace Amugram.Views
         {
             if (e.ClickedItem is ISearchChatsFilter filter)
             {
+                ++_searchRevision;
                 ViewModel.Chats.SearchFilters.Add(filter);
                 SearchField.Text = string.Empty;
 
                 var items = ViewModel.Chats.Search = new SearchChatsCollection(ViewModel.ProtoService, SearchField.Text, ViewModel.Chats.SearchFilters, messagesChatType: ViewModel.Chats.SearchMessagesChatType);
-                await items.LoadMoreItemsAsync(0);
-                await items.LoadMoreItemsAsync(1);
-                await items.LoadMoreItemsAsync(2);
-                await items.LoadMoreItemsAsync(3);
-                await items.LoadMoreItemsAsync(4);
+                for (uint phase = 0; phase <= 4; phase++)
+                {
+                    if (!ReferenceEquals(ViewModel.Chats.Search, items)) return;
+                    await items.LoadMoreItemsAsync(phase);
+                }
             }
         }
 
         private FrameworkElement _searchMessagesGroupHeader;
-        private ScrollViewer _dialogsSearchScrollViewer;
 
         private void DialogsSearchListView_Loaded(object sender, RoutedEventArgs e)
         {
-            if (_dialogsSearchScrollViewer != null)
-            {
-                _dialogsSearchScrollViewer.ViewChanged -= DialogsSearchScrollViewer_ViewChanged;
-            }
-
-            _dialogsSearchScrollViewer = DialogsSearchListView.GetScrollViewer();
-            if (_dialogsSearchScrollViewer != null)
-            {
-                _dialogsSearchScrollViewer.ViewChanged += DialogsSearchScrollViewer_ViewChanged;
-            }
-
-            UpdateSearchMessagesFilterOverlay();
+            UpdateSearchMessagesTypeFilterButton();
         }
 
         private void DialogsSearchListView_Unloaded(object sender, RoutedEventArgs e)
         {
-            if (_dialogsSearchScrollViewer != null)
+            var button = GetSearchMessagesTypeFilterButton(_searchMessagesGroupHeader);
+            if (button != null)
             {
-                _dialogsSearchScrollViewer.ViewChanged -= DialogsSearchScrollViewer_ViewChanged;
-                _dialogsSearchScrollViewer = null;
+                button.Visibility = Visibility.Collapsed;
             }
-
-            SearchMessagesTypeFilterButton.Visibility = Visibility.Collapsed;
         }
 
         private void DialogsSearchListView_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            UpdateSearchMessagesFilterOverlay();
-        }
-
-        private void DialogsSearchScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
-        {
-            UpdateSearchMessagesFilterOverlay();
+            UpdateSearchMessagesTypeFilterButton();
         }
 
         private bool IsSearchMessagesGroupHeader(FrameworkElement element)
@@ -8139,12 +8489,18 @@ namespace Amugram.Views
             if (IsSearchMessagesGroupHeader(header))
             {
                 _searchMessagesGroupHeader = header;
-                UpdateSearchMessagesFilterOverlay();
+                UpdateSearchMessagesTypeFilterButton();
             }
         }
 
         private void SearchMessagesGroupHeader_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs e)
         {
+            if (!IsSearchMessagesGroupHeader(sender))
+            {
+                var previousButton = GetSearchMessagesTypeFilterButton(sender);
+                if (previousButton != null) previousButton.Visibility = Visibility.Collapsed;
+            }
+
             if (ReferenceEquals(_searchMessagesGroupHeader, sender))
             {
                 _searchMessagesGroupHeader = null;
@@ -8155,7 +8511,7 @@ namespace Amugram.Views
                 _searchMessagesGroupHeader = sender;
             }
 
-            UpdateSearchMessagesFilterOverlay();
+            UpdateSearchMessagesTypeFilterButton();
         }
 
         private void SearchMessagesGroupHeader_Unloaded(object sender, RoutedEventArgs e)
@@ -8166,70 +8522,51 @@ namespace Amugram.Views
                 _searchMessagesGroupHeader = null;
             }
 
-            UpdateSearchMessagesFilterOverlay();
+            UpdateSearchMessagesTypeFilterButton();
         }
 
-        private void SearchMessagesGroupHeader_LayoutUpdated(object sender, object e)
+        private Button GetSearchMessagesTypeFilterButton(FrameworkElement header)
         {
-            if (ReferenceEquals(_searchMessagesGroupHeader, sender))
+            var grid = header as Grid;
+            if (grid != null)
             {
-                UpdateSearchMessagesFilterOverlay();
-            }
-        }
-
-        private void UpdateSearchMessagesFilterOverlay()
-        {
-            var button = SearchMessagesTypeFilterButton;
-            var header = _searchMessagesGroupHeader;
-            var collection = ViewModel?.Chats?.Search;
-            if (button == null || header == null || collection == null || collection.HasChatFilter ||
-                SelectedRootTab != 0 || collection.Messages?.Key == null || DialogsSearchPanel.ActualWidth <= 0)
-            {
-                if (button != null)
+                foreach (var child in grid.Children)
                 {
-                    button.Visibility = Visibility.Collapsed;
+                    var button = child as Button;
+                    if (button != null)
+                    {
+                        return button;
+                    }
                 }
+            }
 
+            return null;
+        }
+
+        private void UpdateSearchMessagesTypeFilterButton()
+        {
+            var header = _searchMessagesGroupHeader;
+            var button = GetSearchMessagesTypeFilterButton(header);
+            var collection = ViewModel?.Chats?.Search;
+            if (button == null)
+            {
                 return;
             }
 
-            try
-            {
-                var headerOrigin = header.TransformToVisual(DialogsSearchPanel).TransformPoint(new Windows.Foundation.Point(0, 0));
-                var listOrigin = DialogsSearchListView.TransformToVisual(DialogsSearchPanel).TransformPoint(new Windows.Foundation.Point(0, 0));
-                var listTop = listOrigin.Y;
-                var listBottom = listTop + DialogsSearchListView.ActualHeight;
-                var headerBottom = headerOrigin.Y + header.ActualHeight;
-
-                // The overlay button is a sibling of the virtualized ListView item. Its hit
-                // target therefore remains attached to what is drawn when the list scrolls.
-                if (header.ActualHeight <= 0 || headerBottom <= listTop || headerOrigin.Y >= listBottom)
-                {
-                    button.Visibility = Visibility.Collapsed;
-                    return;
-                }
-
-                var left = Math.Max(0, DialogsSearchPanel.ActualWidth - button.ActualWidth - 12);
-                var top = headerOrigin.Y + (header.ActualHeight - button.Height) / 2;
-                var currentLeft = Canvas.GetLeft(button);
-                if (double.IsNaN(currentLeft) || Math.Abs(currentLeft - left) > 0.5)
-                {
-                    Canvas.SetLeft(button, left);
-                }
-
-                var currentTop = Canvas.GetTop(button);
-                if (double.IsNaN(currentTop) || Math.Abs(currentTop - top) > 0.5)
-                {
-                    Canvas.SetTop(button, top);
-                }
-
-                button.Content = GetSearchMessagesTypeLabel(ViewModel.Chats.SearchMessagesChatType) + "  ⌄";
-                button.Visibility = Visibility.Visible;
-            }
-            catch (InvalidOperationException)
+            if (header == null || collection == null || collection.HasChatFilter ||
+                SelectedRootTab != 0 || collection.Messages?.Key == null || !IsSearchMessagesGroupHeader(header))
             {
                 button.Visibility = Visibility.Collapsed;
+                return;
             }
+
+            var label = GetSearchMessagesTypeLabel(ViewModel.Chats.SearchMessagesChatType) + "  ⌄";
+            if (!Equals(button.Content, label))
+            {
+                button.Content = label;
+            }
+
+            button.Visibility = Visibility.Visible;
         }
 
         private string GetSearchMessagesTypeLabel(SearchMessagesChatType type)
@@ -8258,47 +8595,125 @@ namespace Amugram.Views
         {
             var button = sender as Button;
             var collection = ViewModel.Chats.Search;
-            if (button == null || collection == null || collection.HasChatFilter ||
-                !ReferenceEquals(button, SearchMessagesTypeFilterButton))
+            if (button == null || collection == null || collection.HasChatFilter)
             {
                 return;
             }
 
-            var selected = ViewModel.Chats.SearchMessagesChatType;
-            var flyout = new MenuFlyout();
-            AddSearchMessagesTypeMenuItem(flyout, SearchMessagesChatType.All, selected);
-            AddSearchMessagesTypeMenuItem(flyout, SearchMessagesChatType.Private, selected);
-            AddSearchMessagesTypeMenuItem(flyout, SearchMessagesChatType.Group, selected);
-            AddSearchMessagesTypeMenuItem(flyout, SearchMessagesChatType.Channel, selected);
-            // FlyoutShowOptions was introduced in Windows 10 version 1809 (17763).
-            // Lumia 640 runs 15063, so use the original ShowAt overload supported there.
-            flyout.ShowAt(button);
-        }
-
-        private void AddSearchMessagesTypeMenuItem(MenuFlyout flyout, SearchMessagesChatType type, SearchMessagesChatType selected)
-        {
-            var item = new MenuFlyoutItem
+            var root = Window.Current.Content as FrameworkElement;
+            if (root == null)
             {
-                Text = GetSearchMessagesTypeLabel(type),
-                Tag = type
-            };
-
-            if (type == selected)
-            {
-                item.Icon = new FontIcon { Glyph = Icons.Confirm };
+                return;
             }
 
+            var popup = new Popup { IsLightDismissEnabled = true };
+            var surface = new Border
+            {
+                Width = 164,
+                Padding = new Thickness(4),
+                CornerRadius = new CornerRadius(10),
+                Background = App.Current.Resources["AmugramMobileSurfaceBrush"] as Brush,
+                BorderBrush = App.Current.Resources["AmugramMobileSeparatorBrush"] as Brush,
+                BorderThickness = new Thickness(1)
+            };
+            var options = new StackPanel();
+            AddSearchMessagesTypeMenuItem(options, SearchMessagesChatType.All);
+            AddSearchMessagesTypeMenuItem(options, SearchMessagesChatType.Private);
+            AddSearchMessagesTypeMenuItem(options, SearchMessagesChatType.Group);
+            AddSearchMessagesTypeMenuItem(options, SearchMessagesChatType.Channel);
+            surface.Child = options;
+            popup.Child = surface;
+
+            var position = button.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0, 0));
+            var width = 164d;
+            var height = 4 * 40d + surface.Padding.Top + surface.Padding.Bottom + surface.BorderThickness.Top + surface.BorderThickness.Bottom;
+            popup.HorizontalOffset = Math.Max(8, Math.Min(position.X + button.ActualWidth - width, root.ActualWidth - width - 8));
+            const double verticalMargin = 8;
+            var below = Math.Max(0, root.ActualHeight - verticalMargin - (position.Y + button.ActualHeight));
+            var above = Math.Max(0, position.Y - verticalMargin);
+            var openBelow = below >= height || below >= above;
+            var available = openBelow ? below : above;
+            surface.MaxHeight = available;
+            if (available < height)
+            {
+                options.Height = double.NaN;
+                surface.Child = new ScrollViewer
+                {
+                    Content = options,
+                    VerticalScrollMode = ScrollMode.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                    MaxHeight = Math.Max(0, available - surface.Padding.Top - surface.Padding.Bottom - surface.BorderThickness.Top - surface.BorderThickness.Bottom)
+                };
+            }
+            popup.VerticalOffset = openBelow
+                ? Math.Max(verticalMargin, position.Y + button.ActualHeight)
+                : Math.Max(verticalMargin, position.Y - Math.Min(height, available));
+            popup.Closed += (s, args) =>
+            {
+                if (ReferenceEquals(_searchMessagesTypePopup, popup))
+                {
+                    _searchMessagesTypePopup = null;
+                }
+            };
+            if (_searchMessagesTypePopup != null)
+            {
+                _searchMessagesTypePopup.IsOpen = false;
+            }
+            _searchMessagesTypePopup = popup;
+            popup.IsOpen = true;
+        }
+
+        private Popup _searchMessagesTypePopup;
+
+        private void AddSearchMessagesTypeMenuItem(Panel panel, SearchMessagesChatType type)
+        {
+            var item = new Button
+            {
+                Tag = type,
+                Height = 40,
+                Padding = new Thickness(8, 0, 8, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Foreground = App.Current.Resources["SystemControlForegroundBaseHighBrush"] as Brush,
+                FontSize = 14
+            };
+
+            var content = new Grid();
+            content.ColumnDefinitions.Add(new ColumnDefinition());
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+            content.Children.Add(new TextBlock
+            {
+                Text = GetSearchMessagesTypeLabel(type),
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var check = new FontIcon
+            {
+                Glyph = type == ViewModel.Chats.SearchMessagesChatType ? Icons.Confirm : string.Empty,
+                FontSize = 14,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(check, 1);
+            content.Children.Add(check);
+            item.Content = content;
+
             item.Click += SearchMessagesTypeMenuItem_Click;
-            flyout.Items.Add(item);
+            panel.Children.Add(item);
         }
 
         private async void SearchMessagesTypeMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            var item = sender as MenuFlyoutItem;
+            if (_searchMessagesTypePopup != null)
+            {
+                _searchMessagesTypePopup.IsOpen = false;
+            }
+            var item = sender as Button;
             if (item?.Tag is SearchMessagesChatType type)
             {
                 ViewModel.Chats.SearchMessagesChatType = type;
-                UpdateSearchMessagesFilterOverlay();
+                UpdateSearchMessagesTypeFilterButton();
 
                 var collection = ViewModel.Chats.Search;
                 if (collection != null)

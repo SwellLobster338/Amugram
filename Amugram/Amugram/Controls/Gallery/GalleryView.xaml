@@ -81,6 +81,7 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Grid.Column="0">
                     <controls:GlyphButton
+                        Foreground="White"
                         Glyph="&#xE72B;"
                         Click="BackButton_Click"
                         Height="48"
@@ -92,6 +93,7 @@
                         VerticalAlignment="Center"/>
 
                     <controls:GlyphButton x:Name="PreviousMediaButton"
+                                          Foreground="White"
                                           Glyph="&#xE892;"
                                           Click="PreviousMedia_Click"
                                           Height="48"
@@ -103,17 +105,18 @@
                                           VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <Border Background="#22FFFFFF"
+                <Border Background="#E6202020"
                         CornerRadius="12"
                         Padding="12,4"
                         Visibility="{x:Bind ViewModel.TotalItems, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         IsHitTestVisible="False"
-                        Grid.Column="1">
+                        Grid.ColumnSpan="3">
                     <TextBlock Text="{x:Bind ConvertOf(ViewModel.Position, ViewModel.TotalItems), Mode=OneWay}"
                                Style="{StaticResource BaseTextBlockStyle}"
                                FontSize="14"
+                               Foreground="White"
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Center"/>
@@ -121,6 +124,7 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Grid.Column="2">
                     <controls:GlyphButton x:Name="NextMediaButton"
+                                          Foreground="White"
                                           Glyph="&#xE893;"
                                           Click="NextMedia_Click"
                                           Height="48"
@@ -131,7 +135,8 @@
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center"/>
 
-                    <controls:GlyphButton Command="{x:Bind ViewModel.StickersCommand}"
+                    <controls:GlyphButton Foreground="White"
+                                          Command="{x:Bind ViewModel.StickersCommand}"
                                           Visibility="{x:Bind (Visibility)ViewModel.SelectedItem.HasStickers, Mode=OneWay}"
                                           Height="48"
                                           Width="48"
@@ -139,7 +144,8 @@
                                           FontSize="{StaticResource GlyphButtonFontSize}"
                                           AutomationProperties.Name="{CustomResource AccDescrStickers}"
                                           ToolTipService.ToolTip="{CustomResource AccDescrStickers}"/>
-                    <controls:GlyphButton Click="Compact_Click"
+                    <controls:GlyphButton Foreground="White"
+                                          Click="Compact_Click"
                                           Visibility="{x:Bind ConvertCompactVisibility(ViewModel.SelectedItem), Mode=OneWay}"
                                           Height="48"
                                           Width="48"
@@ -166,6 +172,7 @@
                 <TextBlock x:Name="Caption"
                            Text="{x:Bind ViewModel.SelectedItem.Caption, Mode=OneWay}"
                            Visibility="{x:Bind ViewModel.SelectedItem.Caption, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
+                           Foreground="White"
                            FontFamily="{ThemeResource EmojiThemeFontFamily}"
                            Style="{StaticResource BodyTextBlockStyle}"
                            TextTrimming="CharacterEllipsis"
@@ -175,13 +182,13 @@
                            Grid.ColumnSpan="2"/>
 
                 <Border x:Name="Details" Grid.Row="1">
-                    <StackPanel MinHeight="56" Visibility="{x:Bind ViewModel.SelectedItem.From, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}" Padding="16,0,8,0" VerticalAlignment="Center">
-                        <TextBlock Text="{x:Bind ConvertFrom(ViewModel.SelectedItem.From), Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontFamily="{ThemeResource EmojiThemeFontFamily}" Style="{StaticResource BaseTextBlockStyle}"/>
-                        <TextBlock Text="{x:Bind ConvertDate(ViewModel.SelectedItem.Date), Mode=OneWay, FallbackValue=ViewModel.SelectedItem.Date}" Style="{StaticResource CaptionTextBlockStyle}"/>
+                    <StackPanel MinHeight="56" Visibility="{x:Bind ViewModel.SelectedItem.From, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}" Padding="16,8,8,0" VerticalAlignment="Center">
+                        <TextBlock Foreground="White" Text="{x:Bind ConvertFrom(ViewModel.SelectedItem.From), Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontFamily="{ThemeResource EmojiThemeFontFamily}" Style="{StaticResource BaseTextBlockStyle}"/>
+                        <TextBlock Foreground="#FFC8C8C8" Text="{x:Bind ConvertDate(ViewModel.SelectedItem.Date), Mode=OneWay, FallbackValue=ViewModel.SelectedItem.Date}" Style="{StaticResource CaptionTextBlockStyle}"/>
                     </StackPanel>
                 </Border>
 
-                <Border Grid.Row="1" Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Background="#33FFFFFF" />
+                <Border x:Name="FooterSeparator" Grid.Row="1" Grid.ColumnSpan="2" Height="1" VerticalAlignment="Top" Background="#33FFFFFF" />
 
                 <StackPanel x:Name="FooterActions"
                             Grid.Column="1"
@@ -197,19 +204,24 @@
                             Padding="0"
                             Margin="0,0,8,0"
                             Style="{StaticResource EllipsisButton}"
+                            Foreground="White"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
                             AutomationProperties.Name="{CustomResource AccDescrMoreOptions}"
                             ToolTipService.ToolTip="{CustomResource AccDescrMoreOptions}">
                         <FontIcon x:Name="EllipsisIcon"
+                                  Foreground="White"
                                   VerticalAlignment="Center"
                                   FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                   FontSize="16"
                                   Glyph="&#xE10C;"
-                                  Height="24" />
+                                  />
                     </Button>
 
                     <controls:GlyphButton
                     Visibility="{x:Bind (Visibility)ViewModel.SelectedItem.CanShare, Mode=OneWay}"
                     Click="Share_Click"
+                    Foreground="White"
                     Glyph="&#xE72D;"
                     Height="48"
                     Width="48"
@@ -220,5 +232,19 @@
                 </StackPanel>
             </Grid>
         </local:GalleryTransportControls.Footer>
+        <local:GalleryTransportControls.VideoActions>
+            <StackPanel x:Name="VideoActionsPanel" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
+                <Button Click="Menu_ContextRequested"
+                        Height="40" Width="40" Padding="0"
+                        Style="{StaticResource EllipsisButton}" Foreground="White"
+                        AutomationProperties.Name="{CustomResource AccDescrMoreOptions}">
+                    <FontIcon Foreground="White" FontFamily="{ThemeResource SymbolThemeFontFamily}" FontSize="16" Glyph="&#xE10C;"/>
+                </Button>
+                <controls:GlyphButton Visibility="{x:Bind (Visibility)ViewModel.SelectedItem.CanShare, Mode=OneWay}"
+                                      Click="Share_Click" Glyph="&#xE72D;" Foreground="White"
+                                      Height="40" Width="40" Padding="0"
+                                      AutomationProperties.Name="{CustomResource ShareFile}"/>
+            </StackPanel>
+        </local:GalleryTransportControls.VideoActions>
     </local:GalleryTransportControls>
 </controls:OverlayPage>

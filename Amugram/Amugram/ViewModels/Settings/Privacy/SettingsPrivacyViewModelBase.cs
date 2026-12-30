@@ -239,6 +239,24 @@ namespace Amugram.ViewModels.Settings
         private UserPrivacySettingRuleRestrictUsers _restrictedUsers;
         private UserPrivacySettingRuleRestrictChatMembers _restrictedChatMembers;
 
+        private async Task<bool> AppendExistingUserChatsAsync(IList<long> userIds, IList<long> chatIds)
+        {
+            foreach (var id in userIds)
+            {
+                var response = await ProtoService.SendAsync(new CreatePrivateChat(id, true));
+                if (response is Chat chat)
+                {
+                    chatIds.Add(chat.Id);
+                    continue;
+                }
+
+                var message = response is Error error ? error.Message : Strings.Resources.UnknownError;
+                await MessagePopup.ShowAsync(message, Strings.Resources.AppName, Strings.Resources.OK, null);
+                return false;
+            }
+
+            return true;
+        }
         public RelayCommand AlwaysCommand { get; }
         public async void AlwaysExecute()
         {
@@ -251,13 +269,9 @@ namespace Amugram.ViewModels.Settings
             var chats = new List<long>();
             var users = new List<long>();
 
-            foreach (var id in _allowedUsers.UserIds)
+            if (!await AppendExistingUserChatsAsync(_allowedUsers.UserIds, chats))
             {
-                var chat = await ProtoService.SendAsync(new CreatePrivateChat(id, true)) as Chat;
-                if (chat != null)
-                {
-                    chats.Add(chat.Id);
-                }
+                return;
             }
 
             foreach (var id in _allowedChatMembers.ChatIds)
@@ -323,13 +337,9 @@ namespace Amugram.ViewModels.Settings
             var chats = new List<long>();
             var users = new List<long>();
 
-            foreach (var id in _restrictedUsers.UserIds)
+            if (!await AppendExistingUserChatsAsync(_restrictedUsers.UserIds, chats))
             {
-                var chat = await ProtoService.SendAsync(new CreatePrivateChat(id, true)) as Chat;
-                if (chat != null)
-                {
-                    chats.Add(chat.Id);
-                }
+                return;
             }
 
             foreach (var id in _restrictedChatMembers.ChatIds)

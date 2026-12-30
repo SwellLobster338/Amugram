@@ -58,6 +58,17 @@ namespace Amugram.Views.Settings
                 SessionTtlOptionsPanel.Children.Clear();
                 for (var index = 0; index < ViewModel.SessionTtlOptions.Count; index++)
                 {
+                    if (index > 0)
+                    {
+                        SessionTtlOptionsPanel.Children.Add(new Windows.UI.Xaml.Shapes.Rectangle
+                        {
+                            Height = 1,
+                            Margin = new Thickness(12, 0, 0, 0),
+                            Fill = (Windows.UI.Xaml.Media.Brush)Application.Current.Resources["AmugramMobileSeparatorBrush"],
+                            IsHitTestVisible = false
+                        });
+                    }
+
                     var option = new RadioButton
                     {
                         Content = ViewModel.SessionTtlOptions[index],

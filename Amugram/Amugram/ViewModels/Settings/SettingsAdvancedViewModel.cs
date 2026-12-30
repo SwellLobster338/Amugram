@@ -133,7 +133,7 @@ namespace Amugram.ViewModels.Settings
             else if (update.File != null)
             {
                 await Launcher.LaunchFileAsync(update.File);
-                Application.Current.Exit();
+                Amugram.App.ExitWithMiniDiagnostic("exit_update_settings");
             }
 
             Update(update);

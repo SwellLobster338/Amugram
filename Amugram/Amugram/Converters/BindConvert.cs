@@ -49,16 +49,26 @@ namespace Amugram.Converters
 
         public DateTimeFormatter ShortDate { get; private set; }
         public DateTimeFormatter ShortTime { get; private set; }
-        public DateTimeFormatter LongDate { get; private set; }
-        public DateTimeFormatter LongTime { get; private set; }
+        private readonly Lazy<DateTimeFormatter> _longDate;
+        private readonly Lazy<DateTimeFormatter> _longTime;
+        private readonly Lazy<DateTimeFormatter> _monthFull;
+        private readonly Lazy<DateTimeFormatter> _monthAbbreviatedDay;
+        private readonly Lazy<DateTimeFormatter> _monthFullYear;
+        private readonly Lazy<DateTimeFormatter> _dayMonthFull;
+        private readonly Lazy<DateTimeFormatter> _dayMonthFullYear;
+        private readonly Lazy<DateTimeFormatter> _monthAbbreviatedYear;
+        private readonly Lazy<DateTimeFormatter> _dayMonthAbbreviatedYear;
 
-        public DateTimeFormatter MonthFull { get; private set; }
-        public DateTimeFormatter MonthAbbreviatedDay { get; private set; }
-        public DateTimeFormatter MonthFullYear { get; private set; }
-        public DateTimeFormatter DayMonthFull { get; private set; }
-        public DateTimeFormatter DayMonthFullYear { get; private set; }
-        public DateTimeFormatter MonthAbbreviatedYear { get; private set; }
-        public DateTimeFormatter DayMonthAbbreviatedYear { get; private set; }
+        public DateTimeFormatter LongDate => _longDate.Value;
+        public DateTimeFormatter LongTime => _longTime.Value;
+
+        public DateTimeFormatter MonthFull => _monthFull.Value;
+        public DateTimeFormatter MonthAbbreviatedDay => _monthAbbreviatedDay.Value;
+        public DateTimeFormatter MonthFullYear => _monthFullYear.Value;
+        public DateTimeFormatter DayMonthFull => _dayMonthFull.Value;
+        public DateTimeFormatter DayMonthFullYear => _dayMonthFullYear.Value;
+        public DateTimeFormatter MonthAbbreviatedYear => _monthAbbreviatedYear.Value;
+        public DateTimeFormatter DayMonthAbbreviatedYear => _dayMonthAbbreviatedYear.Value;
 
         private BindConvert()
         {
@@ -71,15 +81,18 @@ namespace Amugram.Converters
             // uses the current system locale and avoids failing MainViewModel DI.
             ShortDate = new DateTimeFormatter("shortdate");
             ShortTime = new DateTimeFormatter("shorttime");
-            LongDate = new DateTimeFormatter("longdate");
-            LongTime = new DateTimeFormatter("longtime");
-            MonthFull = new DateTimeFormatter("month.full");
-            MonthAbbreviatedDay = new DateTimeFormatter("month.abbreviated day");
-            MonthFullYear = new DateTimeFormatter("month.full year");
-            DayMonthFull = new DateTimeFormatter("day month.full");
-            DayMonthFullYear = new DateTimeFormatter("day month.full year");
-            MonthAbbreviatedYear = new DateTimeFormatter("month.abbreviated year");
-            DayMonthAbbreviatedYear = new DateTimeFormatter("day month.abbreviated year");
+            // Most chat rows only need short time/date. Construct the less common
+            // formatters on first use so the first realized ChatCell doesn't pay
+            // for all eleven WinRT formatter instances synchronously.
+            _longDate = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("longdate"));
+            _longTime = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("longtime"));
+            _monthFull = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("month.full"));
+            _monthAbbreviatedDay = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("month.abbreviated day"));
+            _monthFullYear = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("month.full year"));
+            _dayMonthFull = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("day month.full"));
+            _dayMonthFullYear = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("day month.full year"));
+            _monthAbbreviatedYear = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("month.abbreviated year"));
+            _dayMonthAbbreviatedYear = new Lazy<DateTimeFormatter>(() => new DateTimeFormatter("day month.abbreviated year"));
         }
 
         public static string MonthGrouping(DateTime date)

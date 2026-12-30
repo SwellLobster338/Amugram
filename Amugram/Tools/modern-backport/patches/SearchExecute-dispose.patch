@@ -1,0 +1,6 @@
+diff --git a/Amugram/Amugram/ViewModels/DialogViewModel.cs b/Amugram/Amugram/ViewModels/DialogViewModel.cs
+--- a/Amugram/Amugram/ViewModels/DialogViewModel.cs
++++ b/Amugram/Amugram/ViewModels/DialogViewModel.cs
+@@ -7009 +7009 @@
+-                Search = null;
++                DisposeSearch();

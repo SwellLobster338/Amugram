@@ -34,6 +34,9 @@ namespace Amugram.Views
         private bool _headerDateUpdateIntermediate;
         private long _lastReportedVisibleChatId;
         private List<long> _lastReportedVisibleMessageIds;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        private long _firstVisibleChatPassId;
+#endif
 
         private void OnViewSizeChanged(object sender, SizeChangedEventArgs e)
         {
@@ -108,6 +111,11 @@ namespace Amugram.Views
                 return;
             }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var measureFirstVisiblePass = _firstVisibleChatPassId != chat.Id;
+            var firstVisiblePassTimer = measureFirstVisiblePass ? System.Diagnostics.Stopwatch.StartNew() : null;
+#endif
+
             var messages = new List<long>(panel.LastVisibleIndex - panel.FirstVisibleIndex);
             var animations = intermediate ? null : new List<MessageViewModel>(panel.LastVisibleIndex - panel.FirstVisibleIndex);
 
@@ -166,6 +174,17 @@ namespace Amugram.Views
             {
                 PlayAutomaticMedia(animations);
             }
+
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            if (measureFirstVisiblePass)
+            {
+                _firstVisibleChatPassId = chat.Id;
+                Amugram.Common.StartupDiagnostics.Stage("ChatView.firstVisible.complete chat=" + chat.Id
+                    + " first=" + panel.FirstVisibleIndex + " last=" + panel.LastVisibleIndex
+                    + " messages=" + messages.Count + " animations=" + (animations?.Count ?? 0)
+                    + " ms=" + firstVisiblePassTimer.ElapsedMilliseconds);
+            }
+#endif
         }
 
         private void UnloadVisibleMessages()
@@ -648,16 +667,29 @@ namespace Amugram.Views
         private void PlayAutomaticMedia(IEnumerable<MessageViewModel> items) => PlayCore(items, true, false, true);
         private void OnDesktopPowerSavingChanged(object sender, EventArgs args) => ViewVisibleMessages(false);
 
+        // On phones with a small app quota, keep chat media static until the
+        // user opens it. Mini App rendering uses a separate host.
+        private static bool UseStaticChatMedia
+        {
+            get
+            {
+                var limit = Windows.System.MemoryManager.AppMemoryUsageLimit;
+                return limit > 0 && limit <= 512UL * 1024 * 1024;
+            }
+        }
+
         private void PlayCore(IEnumerable<MessageViewModel> items, bool auto, bool audio, bool respectPowerSaving)
         {
             PlayStickers(items);
 
             var next = new Dictionary<long, MediaPlayerItem>();
+            var staticMedia = respectPowerSaving && UseStaticChatMedia;
 
             foreach (var message in items)
             {
                 if (respectPowerSaving)
                 {
+                    if (staticMedia) continue;
                     var preview = (message.Content as MessageText)?.LinkPreview;
                     var video = message.Content is MessageVideoNote || message.Content is MessageVideo
                         || preview?.GetVideoNote() != null || preview?.GetVideo() != null;
@@ -792,7 +824,10 @@ namespace Amugram.Views
 
                 if (next.TryGetValue(item, out MediaPlayerItem data) && data.Container != null && data.Container.Children.Count < 5)
                 {
-                    if (SettingsService.Current.Diagnostics.SoftwareDecoderEnabled)
+                    // Video notes need the MediaPlayer composition surface to
+                    // apply the circular mask. The software animation presenter
+                    // renders a rectangular frame on Windows Mobile.
+                    if (SettingsService.Current.Diagnostics.SoftwareDecoderEnabled && !data.Clip)
                     {
                     var presenter = new AnimationView();
                     presenter.AutoPlay = true;
@@ -854,8 +889,8 @@ namespace Amugram.Views
 
         public void PlayStickers(IEnumerable<MessageViewModel> items)
         {
-            var stickersAllowed = SettingsService.Current.Stickers.PlayStickers && DesktopPowerSavingPolicy.AutoPlayStickersInChats;
-            var emojiAllowed = SettingsService.Current.Stickers.PlayStickers && DesktopPowerSavingPolicy.AutoPlayEmojiInChats;
+            var stickersAllowed = !UseStaticChatMedia && SettingsService.Current.Stickers.PlayStickers && DesktopPowerSavingPolicy.AutoPlayStickersInChats;
+            var emojiAllowed = !UseStaticChatMedia && SettingsService.Current.Stickers.PlayStickers && DesktopPowerSavingPolicy.AutoPlayEmojiInChats;
             if (!stickersAllowed && !emojiAllowed)
             {
                 foreach (var old in _oldStickers.Values) old.Player?.Pause();
@@ -913,7 +948,7 @@ namespace Amugram.Views
 
                 var target = message.Content as object;
                 var media = root.FindName("Media") as Border;
-                var panel = media.Child as FrameworkElement;
+                var panel = media?.Child as FrameworkElement;
 
                 if (target is MessageText messageText && messageText.LinkPreview != null)
                 {
@@ -945,6 +980,13 @@ namespace Amugram.Views
             {
                 if (_oldStickers.TryGetValue(item, out var old) && ReferenceEquals(old.Player, next[item].Player))
                 {
+                    // A recycled player may have paused or lost its pending play
+                    // while retaining the same message hash and control instance.
+                    // Do not restart completed one-shot dice animations.
+                    if (old.Player is LottieView lottie && lottie.IsLoopingEnabled && !lottie.IsPlaybackRequested)
+                        lottie.Play();
+                    else if (old.Player is AnimationView video && video.IsLoopingEnabled && !video.IsPlaybackRequested)
+                        video.Play();
                     continue;
                 }
 

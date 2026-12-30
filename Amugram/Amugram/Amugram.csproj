@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">objAmugram\</BaseIntermediateOutputPath>
@@ -25,7 +25,7 @@
     <AppxSymbolPackageEnabled>True</AppxSymbolPackageEnabled>
     <AppxBundle>Always</AppxBundle>
     <AppxBundlePlatforms>arm</AppxBundlePlatforms>
-    <PackageCertificateThumbprint>5EE5A43634EBAE8CF618EEE0392D25B9853717F1</PackageCertificateThumbprint>
+    <PackageCertificateThumbprint>C1C9F530AA1ECEDF36D6A88CEAEFB284E55362B0</PackageCertificateThumbprint>
     <BuildAppxSideloadPackageForUap>False</BuildAppxSideloadPackageForUap>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
     <AppInstallerUpdateFrequency>0</AppInstallerUpdateFrequency>
@@ -229,10 +229,13 @@
     <Compile Include="Common\SoundEffects.cs" />
     <Compile Include="Common\SunDate.cs" />
     <Compile Include="Common\TextParagraph.cs" />
+    <Compile Include="Common\CodeSyntaxHighlighter.cs" />
     <Compile Include="Common\RichMessageText.cs" />
     <Compile Include="Common\FormattedTextClipboard.cs" />
     <Compile Include="Common\RichMessageMedia.cs" />
+    <Compile Include="Controls\RichSlideshowView.cs" />
     <Compile Include="Controls\Messages\MessageBubble.Rich.cs" />
+    <Compile Include="Controls\Messages\MathExpressionView.cs" />
     <Compile Include="Common\TextStyleRun.cs" />
     <Compile Include="Common\ThemeColorizer.cs" />
     <Compile Include="Common\TitleBar.cs" />
@@ -256,6 +259,17 @@
     <Content Include="Common\Qr\LICENSE" />
     <Compile Include="Common\TextBlockHelper.cs" />
     <Compile Include="Common\Theme.cs" />
+    <Compile Include="Common\MiniAppTheme.cs" />
+    <Compile Include="Common\MiniAppDeviceStorage.cs" />
+    <Compile Include="Common\MiniAppAccelerometerBridge.cs" />
+    <Compile Include="Common\MiniAppGyroscopeBridge.cs" />
+    <Compile Include="Common\MiniAppOrientationLock.cs" />
+    <Compile Include="Common\MiniAppSecureStorage.cs" />
+    <Compile Include="Common\MiniAppLocation.cs" />
+    <Compile Include="Common\MiniAppBiometry.cs" />
+    <Compile Include="Common\MiniAppHomeScreen.cs" />
+    <Compile Include="Common\MiniAppEmojiStatus.cs" />
+    <Compile Include="Views\MiniAppPage.EmojiStatus.cs" />
     <Compile Include="Common\ThemePalette.cs" />
     <Compile Include="Common\TranslationLanguages.cs" />
     <Compile Include="Common\Forwarding.cs" />
@@ -646,6 +660,9 @@
     <Compile Include="Services\PasscodeService.cs" />
     <Compile Include="Services\PlaybackService.cs" />
     <Compile Include="Services\ProtoService.cs" />
+    <Compile Include="Services\MiniAppStarsCheckout.cs" />
+    <Compile Include="Common\PinnedHttpRules.cs" />
+    <Compile Include="Common\PinnedHttpsDownloader.cs" />
     <Compile Include="Services\SessionService.cs" />
     <Compile Include="Services\SettingsService.cs" />
     <Compile Include="Services\Settings\PlaybackSettings.cs" />
@@ -929,7 +946,6 @@
     <Compile Include="Views\Popups\ChannelDirectMessagesPopup.cs" />
     <Compile Include="Controls\MobileStackPanel.cs" />
     <Compile Include="Views\Popups\ModernFeaturePopup.cs" />
-    <Compile Include="Views\Popups\PlaybackPopup.cs" />
     <Compile Include="Views\Popups\LoginPasskeysPage.cs" />
     <Compile Include="Views\ModernFeaturePage.cs">
       <DependentUpon>ModernFeaturePage.xaml</DependentUpon>
@@ -1265,6 +1281,8 @@
       <DependentUpon>VoIPPage.xaml</DependentUpon>
     </Compile>
     <Content Include="Assets\i420.bin" />
+    <Content Include="Assets\CallBackground\AmugramCallBackground.png" />
+    <Content Include="Assets\VideoNoteCircleMask.png" />
     <Content Include="Assets\Audio\sent.mp3" />
     <Content Include="Assets\Audio\silence.mp3" />
     <Content Include="Assets\Audio\voip_busy.mp3" />
@@ -1605,6 +1623,10 @@
     <Content Include="Assets\Emojis\2744.png" />
     <Content Include="Assets\Emojis\2753.png" />
     <Content Include="Assets\Emojis\2757.png" />
+    <Content Include="Assets\Emoji\fluent-license.txt" />
+    <Content Include="Assets\Emoji\noto-license.txt" />
+    <Content Include="Assets\Emoji\fluent.png" />
+    <Content Include="Assets\Emoji\noto.png" />
     <Content Include="Assets\Emoji\apple.png" />
     <Content Include="Assets\Emoji\microsoft.png" />
     <Compile Include="Controls\GlyphToggleButton.cs" />
@@ -1614,7 +1636,6 @@
     <Compile Include="ViewModels\InstantViewModel.cs" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Program.cs" />
     <Compile Include="Common\StartupDiagnostics.cs" />
     <Compile Include="Common\StartupFrameGate.cs" />
     <Compile Include="Common\CameraStartProbe.cs" />
@@ -1622,6 +1643,9 @@
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>
     <Compile Include="Common\Emoji.cs" />
+    <Compile Include="Common\EmojiText.cs" />
+    <Compile Include="Common\LatexReadableFormatter.cs" />
+    <Compile Include="Common\EmojiFontFallback.cs" />
     <Compile Include="Common\RelayCommand.cs" />
     <Compile Include="Common\NavigationService.cs" />
     <Compile Include="Constants.cs" />
@@ -1689,6 +1713,10 @@
     <Compile Include="Views\BlankPage.xaml.cs">
       <DependentUpon>BlankPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\MiniAppPage.cs">
+      <DependentUpon>MiniAppPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\MiniAppQrScanner.cs" />
     <Compile Include="Views\GamePage.xaml.cs">
       <DependentUpon>GamePage.xaml</DependentUpon>
     </Compile>
@@ -1713,6 +1741,7 @@
     <Compile Include="Views\Settings\SettingsDataAndStoragePage.xaml.cs">
       <DependentUpon>SettingsDataAndStoragePage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Settings\StickerSetThumbnailUpdates.cs" />
     <Compile Include="Views\Settings\SettingsStickersFeaturedPage.xaml.cs">
       <DependentUpon>SettingsStickersFeaturedPage.xaml</DependentUpon>
     </Compile>
@@ -1770,6 +1799,8 @@
     <Content Include="Assets\Fonts\PhtoMDL2.ttf" />
     <Content Include="Assets\Fonts\SegMVR2.ttf" />
     <Content Include="Assets\Fonts\SEGMDL2.TTF" />
+    <Content Include="Assets\Emoji\fluent.ttf" />
+    <Content Include="Assets\Emoji\noto.ttf" />
     <Content Include="Assets\Emoji\apple.ttf" />
     <Content Include="Assets\Animations\SendingGrams.tgs" />
     <Content Include="Assets\Animations\TwoFactorSetupDone.tgs" />
@@ -2643,6 +2674,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\MiniAppPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Views\Popups\StickerSetPopup.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -2949,6 +2984,7 @@
     </Page>
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <PackageReference Include="Autofac">
       <Version>4.9.4</Version>
     </PackageReference>
@@ -2974,7 +3010,7 @@
       <Version>2.0.180924001-prerelease</Version>
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json">
-      <Version>12.0.3</Version>
+      <Version>13.0.3</Version>
     </PackageReference>
     <PackageReference Include="System.Reactive">
       <Version>4.4.1</Version>
@@ -3011,7 +3047,7 @@
     <SDKReference Include="Microsoft.VCLibs, Version=14.0">
       <Name>Visual C++ 2015 Runtime for Universal Windows Platform Apps</Name>
     </SDKReference>
-    <SDKReference Include="Telegram.Td.UWP, Version=1.0">
+    <SDKReference Include="Telegram.Td.UWP, Version=1.0" Condition="'$(Platform)' != 'x64'">
       <Name>TDLib for Universal Windows Platform</Name>
       <!-- Native Telegram synchronization must stay optimized even in mobile test packages.
            The SDK has a shared WinMD; this does not change the calls/WebRTC binaries. -->
@@ -3023,6 +3059,17 @@
     <SDKReference Include="WindowsMobile, Version=10.0.18362.0">
       <Name>Windows Mobile Extensions for the UWP</Name>
     </SDKReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(Platform)' == 'x64'">
+    <Reference Include="Telegram.Td">
+      <HintPath>$(ProjectDir)..\Libraries\Telegram.Td\x64\Telegram.Td.winmd</HintPath>
+      <Implementation>Telegram.Td.dll</Implementation>
+    </Reference>
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)..\Libraries\Telegram.Td\x64\Telegram.Td.dll" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)..\Libraries\Telegram.Td\x64\Telegram.Td.pri" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)..\Libraries\Telegram.Td\x64\libcrypto-1_1-x64.dll" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)..\Libraries\Telegram.Td\x64\libssl-1_1-x64.dll" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)..\Libraries\Telegram.Td\x64\zlib1.dll" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="RLottie">
@@ -3044,7 +3091,8 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Telegram.Native.Calls">
-      <HintPath>$(SolutionDir)\Telegram.Native.Calls\ARM\$(Configuration)\Telegram.Native.Calls\Merged\Telegram.Native.Calls.winmd</HintPath>
+      <HintPath Condition="'$(Platform)' == 'x64'">$(SolutionDir)\x64\$(Configuration)\Telegram.Native.Calls\Merged\Telegram.Native.Calls.winmd</HintPath>
+      <HintPath Condition="'$(Platform)' != 'x64'">$(SolutionDir)\Telegram.Native.Calls\ARM\$(Configuration)\Telegram.Native.Calls\Merged\Telegram.Native.Calls.winmd</HintPath>
       <Implementation>Telegram.Native.Calls.dll</Implementation>
     </Reference>
     <ReferenceCopyLocalPaths Include="$(SolutionDir)\$(Platform)\$(Configuration)\Telegram.Native.Calls\Telegram.Native.Calls.dll" />
@@ -3067,7 +3115,7 @@
   </PropertyGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
   <PropertyGroup>
-    <PreBuildEvent>powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -file "$(ProjectDir)\..\UpdateManifest.ps1" -path $(ProjectDir) -config $(ConfigurationName)</PreBuildEvent>
+    <PreBuildEvent Condition="'$(AmugramUsePinnedPackageVersion)' != 'true'">powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -file "$(ProjectDir)\..\UpdateManifest.ps1" -path $(ProjectDir) -config $(ConfigurationName)</PreBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
     <PostBuildEvent>
@@ -3088,5 +3136,6 @@ xcopy /y /s "$(SolutionDir)Amugram.DesktopService\bin\$(ConfigurationName)\Amugr
   <Target Name="AfterBuild">
   </Target>
   -->
+  <Import Project="..\Tools\modern-backport\AmugramVenetiumRuntime.targets" />
 </Project>
 

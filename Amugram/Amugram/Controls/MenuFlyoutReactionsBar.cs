@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Telegram.Td.Api;
+using Amugram.Services;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -11,6 +12,7 @@ namespace Amugram.Controls
     {
         private StackPanel Presenter;
         private IList<ReactionType> _reactions;
+        private IProtoService _protoService;
         private const double ButtonWidth = 40;
         private const double BarPadding = 8;
         private const double VisibleButtons = 5.5;
@@ -23,9 +25,10 @@ namespace Amugram.Controls
 
         public event EventHandler<ReactionType> ReactionSelected;
 
-        public void SetReactions(IList<ReactionType> reactions)
+        public void SetReactions(IList<ReactionType> reactions, IProtoService protoService)
         {
             _reactions = reactions;
+            _protoService = protoService;
             UpdateReactions();
         }
 
@@ -42,13 +45,27 @@ namespace Amugram.Controls
             Presenter.Children.Clear();
             if (_reactions == null) return;
 
+            var targets = new Dictionary<long, List<ContentControl>>();
             foreach (var item in _reactions)
             {
-                if (!(item is ReactionTypeEmoji emoji)) continue;
-                var button = new Button { Content = emoji.Emoji, Tag = item, AllowFocusOnInteraction = false, IsTabStop = false };
+                object content;
+                if (item is ReactionTypeEmoji emoji) content = emoji.Emoji;
+                else if (item is ReactionTypeCustomEmoji custom && custom.CustomEmojiId != 0 && _protoService != null)
+                {
+                    var holder = CustomEmojiInlineHelper.CreatePlaceholder("★", 24);
+                    content = holder;
+                    if (!targets.TryGetValue(custom.CustomEmojiId, out var holders))
+                        targets[custom.CustomEmojiId] = holders = new List<ContentControl>();
+                    holders.Add(holder);
+                }
+                else continue;
+                var button = new Button { Content = content, Tag = item, AllowFocusOnInteraction = false, IsTabStop = false };
+                if (item is ReactionTypeCustomEmoji)
+                    Windows.UI.Xaml.Automation.AutomationProperties.SetName(button, "★");
                 button.Click += Reaction_Click;
                 Presenter.Children.Add(button);
             }
+            if (targets.Count > 0) CustomEmojiInlineHelper.LoadAsync(_protoService, targets, 24);
         }
 
         private void Reaction_Click(object sender, RoutedEventArgs e)

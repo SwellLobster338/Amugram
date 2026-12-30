@@ -115,8 +115,19 @@ namespace Amugram.Services
 
                 if (!value)
                 {
-                    CacheService.Options.Online = value;
+                    SetOfflineIfReady(ProtoService.GetAuthorizationState());
                 }
+            }
+        }
+
+        private void SetOfflineIfReady(AuthorizationState authorizationState)
+        {
+            // A new session is created before SetTdlibParameters completes. Sending
+            // SetOption("online") from its initial inactive state is rejected by TDLib.
+            // Apply offline presence once that session reaches the logged-in state.
+            if (!_isActive && authorizationState is AuthorizationStateReady)
+            {
+                CacheService.Options.Online = false;
             }
         }
 
@@ -207,6 +218,8 @@ namespace Amugram.Services
 
         public void Handle(UpdateAuthorizationState update)
         {
+            SetOfflineIfReady(update.AuthorizationState);
+
             if (update.AuthorizationState is AuthorizationStateLoggingOut && _continueOnLogOut == null)
             {
                 _loggingOut = true;
@@ -227,12 +240,10 @@ namespace Amugram.Services
             {
                 ContinueOnLogOut();
             }
-            else if ((update.AuthorizationState is AuthorizationStateWaitPhoneNumber || update.AuthorizationState is AuthorizationStateWaitOtherDeviceConfirmation) && !_isActive && _lifetimeService.Items.Count > 1)
-            {
-                ProtoService.Send(new Destroy());
-            }
             else
             {
+                // Switching away from an unfinished sign-in must not destroy
+                // its TDLib client. It can resume when that account is selected.
                 _loggingOut = false;
             }
 

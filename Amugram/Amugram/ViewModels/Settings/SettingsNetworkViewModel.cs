@@ -15,6 +15,9 @@ namespace Amugram.ViewModels.Settings
 {
     public class SettingsNetworkViewModel : TLViewModelBase
     {
+        private int _loadVersion;
+        private bool _resetting;
+
         public SettingsNetworkViewModel(IProtoService protoService, ICacheService cacheService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(protoService, cacheService, settingsService, aggregator)
         {
@@ -25,12 +28,14 @@ namespace Amugram.ViewModels.Settings
 
         public override Task OnNavigatedToAsync(object parameter, NavigationMode mode, IDictionary<string, object> state)
         {
+            var version = ++_loadVersion;
             ProtoService.Send(new GetNetworkStatistics(false), result =>
             {
                 if (result is NetworkStatistics statistics)
                 {
                     BeginOnUIThread(() =>
                     {
+                        if (version != _loadVersion) return;
                         SinceDate = BindConvert.Current.DateTime(statistics.SinceDate);
 
                         var groups = new Dictionary<TdNetworkType, List<NetworkStatisticsEntry>>();
@@ -105,6 +110,12 @@ namespace Amugram.ViewModels.Settings
             return Task.CompletedTask;
         }
 
+        public override Task OnNavigatedFromAsync(IDictionary<string, object> pageState, bool suspending)
+        {
+            ++_loadVersion;
+            return base.OnNavigatedFromAsync(pageState, suspending);
+        }
+
         private bool IsSecondaryType(FileType type)
         {
             switch (type)
@@ -151,11 +162,27 @@ namespace Amugram.ViewModels.Settings
         public RelayCommand ResetCommand { get; }
         private async void ResetExecute()
         {
-            var confirm = await MessagePopup.ShowAsync(Strings.Resources.ResetStatisticsAlert, Strings.Resources.AppName, Strings.Resources.Reset, Strings.Resources.Cancel);
-            if (confirm == ContentDialogResult.Primary)
+            if (_resetting) return;
+            _resetting = true;
+            try
             {
-                await ProtoService.SendAsync(new ResetNetworkStatistics());
+                var confirm = await MessagePopup.ShowAsync(Strings.Resources.ResetStatisticsAlert, Strings.Resources.AppName, Strings.Resources.Reset, Strings.Resources.Cancel);
+                if (confirm != ContentDialogResult.Primary) return;
+                var result = await ProtoService.SendAsync(new ResetNetworkStatistics());
+                if (result is Error error)
+                {
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                    return;
+                }
                 await OnNavigatedToAsync(null, NavigationMode.Refresh, null);
+            }
+            catch (Exception exception)
+            {
+                await MessagePopup.ShowAsync(exception.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _resetting = false;
             }
         }
     }

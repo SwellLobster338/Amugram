@@ -44,8 +44,11 @@ namespace Amugram.Views.Popups
                 End = true; return;
             }
             GiftForResaleOrder order = _order.SelectedIndex == 1 ? (GiftForResaleOrder)new GiftForResaleOrderPriceChangeDate() : _order.SelectedIndex == 2 ? new GiftForResaleOrderNumber() : (GiftForResaleOrder)new GiftForResaleOrderPrice();
-            var page = await Request(new SearchGiftsForResale(_giftId, order, false, true, new UpgradedGiftAttributeId[0], _offset, 30)) as GiftsForResale;
-            if (IsClosed || generation != _generation || page == null) return;
+            var page = await Request(new SearchGiftsForResale(
+                _giftId, order, false, true,
+                new UpgradedGiftAttributeId[0], _offset, 30)) as GiftsForResale;
+            if (IsClosed || generation != _generation) return;
+            if (page == null) throw new InvalidOperationException(Strings.Resources.UnknownError);
             foreach (var item in page.Gifts)
                 if (!Tiles.Any(x => (x.Item as GiftForResale)?.Gift?.Name == item.Gift?.Name))
                     Tiles.Add(Tile(item, item.Gift?.Model?.Sticker, item.Gift?.Title + " #" + item.Gift?.Number, "★ " + item.Gift?.ResaleParameters?.StarCount));

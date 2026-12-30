@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Collections;
 using Amugram.Common;
+using Amugram.Controls;
 using Amugram.Converters;
 using Amugram.Services;
 using Amugram.Views.Popups;
@@ -273,6 +274,22 @@ namespace Amugram.ViewModels.Folders
             });
         }
 
+        internal async Task UpdateInviteLinkChatsAsync(ChatFolderInviteLink link, IList<long> chatIds)
+        {
+            if (!(Id is int id) || InviteLinksBusy || !InviteLinks.Contains(link) || chatIds == null || chatIds.Count == 0) return;
+            var selected = chatIds.Distinct().ToList();
+            if (link.ChatIds != null && new HashSet<long>(link.ChatIds).SetEquals(selected)) return;
+
+            await RunInviteLinkRequestAsync(new EditChatFolderInviteLink(id, link.InviteLink, link.Name ?? string.Empty, selected), response =>
+            {
+                if (!(response is ChatFolderInviteLink updated)) return false;
+                var index = InviteLinks.IndexOf(link);
+                if (index >= 0) InviteLinks[index] = updated;
+                UpdateInviteLinksStatus();
+                return true;
+            });
+        }
+
         private void UpdateInviteLinksStatus()
         {
             InviteLinksStatus = InviteLinks.Count == 0 ? FolderLinkText("Empty") : null;
@@ -431,12 +448,26 @@ namespace Amugram.ViewModels.Folders
         }
 
         public RelayCommand SendCommand { get; }
+        private bool _savingFolder;
         private async void SendExecute()
         {
-            var response = await SendAsync();
-            if (response is ChatFolderInfo)
+            if (_savingFolder || !SendCanExecute()) return;
+            _savingFolder = true;
+            try
             {
-                NavigationService.GoBack();
+                var response = await SendAsync();
+                if (response is ChatFolderInfo)
+                    NavigationService.GoBack();
+                else if (response is Error error)
+                    await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            catch (System.Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally
+            {
+                _savingFolder = false;
             }
         }
 

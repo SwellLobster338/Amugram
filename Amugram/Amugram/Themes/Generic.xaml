@@ -29,7 +29,7 @@
                         <StackPanel x:Name="Presenter" Orientation="Horizontal">
                             <StackPanel.Resources>
                                 <Style TargetType="Button">
-                                    <Setter Property="FontFamily" Value="{ThemeResource EmojiThemeFontFamily}"/>
+                                    <Setter Property="FontFamily" Value="{ThemeResource SelectedEmojiFontFamily}"/>
                                     <Setter Property="FontSize" Value="24"/>
                                     <Setter Property="Background" Value="Transparent"/>
                                     <Setter Property="Padding" Value="4,0"/>
@@ -1150,7 +1150,7 @@
                             <TextBlock
                                 x:Name="ContentPresenter1"
                                 Text="&#xE995;"
-                                Foreground="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                Foreground="{TemplateBinding Foreground}"
                                 Margin="{TemplateBinding Padding}"
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -1158,6 +1158,7 @@
                                 Opacity="0"/>
                             <TextBlock
                                 x:Name="ContentPresenter2"
+                                Foreground="{TemplateBinding Foreground}"
                                 Text="&#xE995;"
                                 Margin="{TemplateBinding Padding}"
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -1282,6 +1283,7 @@
                             </ControlTemplate>
                             <!-- New AppBar button style 48x48 pixels in size -->
                             <Style x:Key="AppBarButtonStyle" TargetType="AppBarButton">
+                                <Setter Property="Foreground" Value="White"/>
                                 <Setter Property="Width" Value="{ThemeResource MTCMediaButtonWidth}" />
                                 <Setter Property="Height" Value="{ThemeResource MTCMediaButtonHeight}" />
                                 <Setter Property="AllowFocusOnInteraction" Value="True" />
@@ -1294,7 +1296,7 @@
                             <!-- Style for Error Message text -->
                             <Style x:Key="MediaTextBlockStyle" TargetType="TextBlock">
                                 <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+                                <Setter Property="Foreground" Value="White" />
                                 <Setter Property="FontSize" Value="{ThemeResource MTCMediaFontSize}" />
                                 <Setter Property="FontFamily" Value="{ThemeResource MTCMediaFontFamily}" />
                                 <Setter Property="Style" Value="{StaticResource CaptionTextBlockStyle}" />
@@ -1302,9 +1304,9 @@
                             </Style>
                             <!-- Style for Position slider used in Media Transport Controls -->
                             <Style x:Key="MediaSliderStyle" TargetType="gallery:GalleryTransportSlider">
-                                <Setter Property="Background" Value="{ThemeResource SliderTrackFill}" />
+                                <Setter Property="Background" Value="#66FFFFFF" />
                                 <Setter Property="BorderThickness" Value="{ThemeResource SliderBorderThemeThickness}" />
-                                <Setter Property="Foreground" Value="{ThemeResource SliderTrackValueFill}" />
+                                <Setter Property="Foreground" Value="White" />
                                 <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
                                 <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
                                 <Setter Property="ManipulationMode" Value="None" />
@@ -1318,8 +1320,8 @@
                                                 <Grid.Resources>
                                                     <Style TargetType="Thumb" x:Key="SliderThumbStyle">
                                                         <Setter Property="BorderThickness" Value="0" />
-                                                        <Setter Property="Background" Value="{ThemeResource SliderThumbBackground}" />
-                                                        <Setter Property="Foreground" Value="{ThemeResource SystemControlBackgroundChromeMediumBrush}" />
+                                                        <Setter Property="Background" Value="White" />
+                                                        <Setter Property="Foreground" Value="White" />
                                                         <Setter Property="Template">
                                                             <Setter.Value>
                                                                 <ControlTemplate TargetType="Thumb">
@@ -1357,19 +1359,19 @@
                                                                     <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackFillPressed}" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HorizontalThumb" Storyboard.TargetProperty="Background">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderThumbBackgroundPressed}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="VerticalThumb" Storyboard.TargetProperty="Background">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderThumbBackgroundPressed}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SliderContainer" Storyboard.TargetProperty="Background">
                                                                     <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderContainerBackgroundPressed}" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HorizontalDecreaseRect" Storyboard.TargetProperty="Fill">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackValueFillPressed}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="VerticalDecreaseRect" Storyboard.TargetProperty="Fill">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackValueFillPressed}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                             </Storyboard>
                                                         </VisualState>
@@ -1422,19 +1424,19 @@
                                                                     <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackFillPointerOver}" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HorizontalThumb" Storyboard.TargetProperty="Background">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderThumbBackgroundPointerOver}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="VerticalThumb" Storyboard.TargetProperty="Background">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderThumbBackgroundPointerOver}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="SliderContainer" Storyboard.TargetProperty="Background">
                                                                     <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderContainerBackgroundPointerOver}" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HorizontalDecreaseRect" Storyboard.TargetProperty="Fill">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackValueFillPointerOver}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                                 <ObjectAnimationUsingKeyFrames Storyboard.TargetName="VerticalDecreaseRect" Storyboard.TargetProperty="Fill">
-                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SliderTrackValueFillPointerOver}" />
+                                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="White" />
                                                                 </ObjectAnimationUsingKeyFrames>
                                                             </Storyboard>
                                                         </VisualState>
@@ -1749,32 +1751,7 @@
                             <!-- Focus states -->
                             <VisualStateGroup x:Name="MediaTransportControlMode">
                                 <VisualState x:Name="NormalMode" />
-                                <VisualState x:Name="CompactMode">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="LeftSidePlayBorder" Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Visible" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="TimeTextGrid" Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Collapsed" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MediaTransportControls_Command_Border" Storyboard.TargetProperty="(Grid.Column)">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="2" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MediaTransportControls_Command_Border" Storyboard.TargetProperty="(Grid.Row)">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="1" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MediaControlsCommandBar" Storyboard.TargetProperty="Margin">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="0" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlayPauseButton" Storyboard.TargetProperty="Visibility">
-                                            <DiscreteObjectKeyFrame KeyTime="0">
-                                                <DiscreteObjectKeyFrame.Value>
-                                                    <Visibility>Collapsed</Visibility>
-                                                </DiscreteObjectKeyFrame.Value>
-                                            </DiscreteObjectKeyFrame>
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </VisualState>
+                                <VisualState x:Name="CompactMode" />
                             </VisualStateGroup>
                             <!-- PlayPause states -->
                             <VisualStateGroup x:Name="PlayPauseStates">
@@ -1820,16 +1797,16 @@
                                           HorizontalContentAlignment="Stretch"
                                           VerticalContentAlignment="Stretch"/>
                         <Grid x:Name="ControlPanel_ControlPanelVisibilityStates_Border">
-                            <Grid x:Name="HeaderPanelGrid"
-                                  Background="{ThemeResource SystemControlPageBackgroundAltMediumBrush}"
+                            <Grid x:Name="HeaderPanelGrid" RequestedTheme="Dark"
+                                  Background="#E6202020"
                                   VerticalAlignment="Top"
                                   RenderTransformOrigin="0.5,0.5">
                                 <ContentPresenter Content="{TemplateBinding Header}"
                                                   HorizontalContentAlignment="Stretch"
                                                   VerticalContentAlignment="Stretch"/>
                             </Grid>
-                            <Grid x:Name="ControlPanelGrid"
-                                  Background="{ThemeResource SystemControlPageBackgroundAltMediumBrush}"
+                            <Grid x:Name="ControlPanelGrid" RequestedTheme="Dark"
+                                  Background="Transparent"
                                   VerticalAlignment="Bottom"
                                   RenderTransformOrigin="0.5,0.5">
                                 <Grid.RenderTransform>
@@ -1842,21 +1819,25 @@
                                 <ContentPresenter Content="{TemplateBinding Footer}"
                                                   HorizontalContentAlignment="Stretch"
                                                   VerticalContentAlignment="Stretch"
-                                                  Grid.RowSpan="2"/>
-                                <Grid Margin="{TemplateBinding Padding}"
+                                                  Grid.Row="0"/>
+                                <Grid Background="Transparent" Margin="{TemplateBinding Padding}"
                                       Visibility="{TemplateBinding TransportVisibility}"
                                       VerticalAlignment="Bottom"
                                       Grid.Row="1">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="*" />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
+                                    <!-- Keep the commands readable without covering the video
+                                         above the timeline with a solid strip. -->
+                                    <Border Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="2"
+                                            Background="#CC202020" IsHitTestVisible="False" />
                                     <Border x:Name="ErrorBorder"
                                             Width="320"
                                             Height="96"
@@ -1869,7 +1850,7 @@
                                                    TextWrapping="WrapWholeWords"
                                                    Margin="12" />
                                     </Border>
-                                    <Border x:Name="MediaTransportControls_Timeline_Border" Grid.Column="1" Grid.Row="1">
+                                    <Border x:Name="MediaTransportControls_Timeline_Border" Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="1">
                                         <Grid x:Name="MediaTransportControls_Timeline_Grid">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition />
@@ -1898,13 +1879,17 @@
                                                   Margin="12,0"
                                                   Grid.Row="1"
                                                   Height="15">
-                                                <TextBlock x:Name="TimeElapsedElement"
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TimeElapsedElement" TextTrimming="CharacterEllipsis"
                                                            Style="{StaticResource MediaTextBlockStyle}"
                                                            Margin="0"
                                                            Text="00:00"
                                                            HorizontalAlignment="Left" 
                                                            VerticalAlignment="Bottom"/>
-                                                <TextBlock x:Name="TimeRemainingElement"
+                                                <TextBlock x:Name="TimeRemainingElement" TextTrimming="CharacterEllipsis" Grid.Column="1"
                                                            Style="{StaticResource MediaTextBlockStyle}"
                                                            Text="00:00"
                                                            HorizontalAlignment="Right"
@@ -1925,21 +1910,8 @@
                                             </AppBarButton.Icon>
                                         </AppBarButton>
                                     </Border>
-                                    <Border x:Name="MediaTransportControls_Command_Border"
-                                            Grid.Column="1"
-                                            Grid.Row="2">
-                                        <Grid x:Name="MediaControlsCommandBar" Margin="0,0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <gallery:GalleryVolumeButton x:Name="VolumeMuteButton"
-                                                                         Value="{TemplateBinding Volume}"
+                                    <gallery:GalleryVolumeButton x:Name="VolumeMuteButton"
+                                                                         Grid.Column="0" Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="White" Value="{TemplateBinding Volume}"
                                                             MediaTransportControlsHelper.DropoutOrder="19">
                                                 <Button.Flyout>
                                                     <Flyout x:Name="VolumeFlyout" FlyoutPresenterStyle="{StaticResource FlyoutStyle}">
@@ -1974,6 +1946,35 @@
                                                     <SymbolIcon x:Name="VolumeMuteSymbol" Symbol="Volume" />
                                                 </AppBarButton.Icon>-->
                                             </gallery:GalleryVolumeButton>
+
+<StackPanel Grid.Column="2" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+<AppBarButton x:Name="FullButton"
+                                                            Style="{StaticResource AppBarButtonStyle}"
+                                                            MediaTransportControlsHelper.DropoutOrder="17"
+                                                          Width="36" MinWidth="0" Padding="0">
+                                                <AppBarButton.Icon>
+                                                    <SymbolIcon x:Name="FullWindowSymbol2" Symbol="FullScreen" />
+                                                </AppBarButton.Icon>
+                                            </AppBarButton>
+<ContentPresenter Content="{TemplateBinding VideoActions}"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Center"/>
+</StackPanel>
+                                    <Border x:Name="MediaTransportControls_Command_Border"
+                                            Grid.Column="1" HorizontalAlignment="Center"
+                                            Grid.Row="2">
+                                        <Grid x:Name="MediaControlsCommandBar" Margin="0,0">
+                                            <!-- Equal slots keep playback centered even when
+                                                 one of the skip commands is hidden. -->
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="0"/>
+                                                <ColumnDefinition Width="0"/>
+                                                <ColumnDefinition Width="40"/>
+                                                <ColumnDefinition Width="40"/>
+                                                <ColumnDefinition Width="40"/>
+                                                <ColumnDefinition Width="0"/>
+                                                <ColumnDefinition Width="0"/>
+                                            </Grid.ColumnDefinitions>
+
                                             <!--<AppBarButton x:Name="CCSelectionButton"
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="15"
@@ -1999,7 +2000,7 @@
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="7"
                                                             Visibility="Collapsed"/>-->
-                                            <AppBarButton x:Name="SkipBackwardButton"
+                                            <AppBarButton x:Name="SkipBackwardButton" Width="40" MinWidth="0" Padding="0"
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="5"
                                                             Visibility="Visible"
@@ -2021,14 +2022,7 @@
                                                     <FontIcon Glyph="&#xEB9E;"/>
                                                 </AppBarButton.Icon>
                                             </AppBarButton>-->
-                                            <AppBarButton x:Name="PlayPauseButton"
-                                                            Style="{StaticResource AppBarButtonStyle}"
-                                                            MediaTransportControlsHelper.DropoutOrder="23"
-                                                          Grid.Column="3">
-                                                <AppBarButton.Icon>
-                                                    <SymbolIcon x:Name="PlayPauseSymbol" Symbol="Play" />
-                                                </AppBarButton.Icon>
-                                            </AppBarButton>
+
                                             <!--<AppBarButton x:Name="FastForwardButton"
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="1"
@@ -2042,7 +2036,15 @@
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="3"
                                                             Visibility="Collapsed"/>-->
-                                            <AppBarButton x:Name="SkipForwardButton"
+                                            <AppBarButton x:Name="PlayPauseButton"
+                                                            Style="{StaticResource AppBarButtonStyle}"
+                                                            MediaTransportControlsHelper.DropoutOrder="23"
+                                                          Grid.Column="3" Width="40" MinWidth="0" Padding="0">
+                                                <AppBarButton.Icon>
+                                                    <SymbolIcon x:Name="PlayPauseSymbol" Symbol="Play" />
+                                                </AppBarButton.Icon>
+                                            </AppBarButton>
+<AppBarButton x:Name="SkipForwardButton" Width="40" MinWidth="0" Padding="0"
                                                             Style="{StaticResource AppBarButtonStyle}"
                                                             MediaTransportControlsHelper.DropoutOrder="5"
                                                             Visibility="Visible"
@@ -2077,14 +2079,7 @@
                                                     <FontIcon Glyph="&#xEC15;"/>
                                                 </AppBarButton.Icon>
                                             </AppBarButton>-->
-                                            <AppBarButton x:Name="FullButton"
-                                                            Style="{StaticResource AppBarButtonStyle}"
-                                                            MediaTransportControlsHelper.DropoutOrder="17"
-                                                          Grid.Column="6">
-                                                <AppBarButton.Icon>
-                                                    <SymbolIcon x:Name="FullWindowSymbol2" Symbol="FullScreen" />
-                                                </AppBarButton.Icon>
-                                            </AppBarButton>
+
                                         </Grid>
                                     </Border>
                                 </Grid>
@@ -2696,10 +2691,10 @@
                                 <VisualState x:Name="Disabled">
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Foreground" Storyboard.TargetName="ContentPresenter">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseLowBrush}"/>
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"/>
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Foreground" Storyboard.TargetName="BadgePresenter">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseLowBrush}"/>
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseMediumLowBrush}"/>
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -2718,7 +2713,10 @@
                                 </ContentControl.Clip>
                             </ContentControl>
                         </Grid>
-                        <Rectangle Fill="{TemplateBinding BorderBrush}" Height="1" Margin="{TemplateBinding Padding}"/>
+                        <Rectangle Fill="{TemplateBinding BorderBrush}"
+                                   Height="1"
+                                   Margin="{TemplateBinding Padding}"
+                                   Visibility="{TemplateBinding SeparatorVisibility}"/>
                     </StackPanel>
                 </ControlTemplate>
             </Setter.Value>
@@ -2739,7 +2737,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="chats:ChatBottomButton">
-                    <Grid Background="{TemplateBinding Background}">
+                    <Grid Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -2776,9 +2774,26 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="RootGrid">
+                        <Grid x:Name="RootGrid" Background="{TemplateBinding Background}" CornerRadius="14">
+                            <!-- The channel sound action is the footer button, so keep its
+                                 wave here while inline and reply-keyboard buttons stay solid. -->
+                            <Viewbox Height="{StaticResource TelegramToolBarHeight}"
+                                     VerticalAlignment="Bottom"
+                                     Stretch="Fill"
+                                     Visibility="{TemplateBinding WaveVisibility}"
+                                     IsHitTestVisible="False"
+                                     Opacity="0.5">
+                                <Canvas Width="720" Height="96">
+                                    <Path Data="M0,48 C72,58 122,75 184,66 C248,58 278,38 344,42 C409,46 435,74 496,72 C565,70 616,52 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                                          Fill="#FF159BE7" />
+                                    <Path Data="M0,48 C84,56 130,72 198,68 C258,64 286,48 348,52 C414,56 446,76 506,74 C576,72 622,54 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                                          Fill="#FF0874D1" />
+                                    <Path Data="M0,48 C90,54 140,68 208,66 C270,64 300,54 360,56 C424,58 460,72 520,72 C590,72 636,52 720,48 L720,66.8 C720,82.9 709.8,96 697.2,96 L22.8,96 C12.6,96 0,82.9 0,66.8 Z"
+                                          Fill="#FF00BCE5" />
+                                </Canvas>
+                            </Viewbox>
                             <ContentPresenter x:Name="ContentPresenter" AutomationProperties.AccessibilityView="Raw" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" ContentTemplate="{TemplateBinding ContentTemplate}" ContentTransitions="{TemplateBinding ContentTransitions}" Content="{TemplateBinding Content}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Grid.Column="1"/>
-                        </Border>
+                        </Grid>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -2788,10 +2803,10 @@
     <Style TargetType="chats:ChatTextBox">
         <Setter Property="MinWidth" Value="{ThemeResource TextControlThemeMinWidth}" />
         <Setter Property="MinHeight" Value="{ThemeResource TextControlThemeMinHeight}" />
-        <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}" />
+        <Setter Property="Foreground" Value="{ThemeResource PageHeaderForegroundBrush}" />
         <Setter Property="Background" Value="{ThemeResource TextControlBackground}" />
         <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource TextControlBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TelegramSeparatorMediumBrush}" />
         <Setter Property="BorderThickness" Value="{ThemeResource TextControlBorderThemeThickness}" />
         <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
         <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
@@ -2814,10 +2829,10 @@
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlHeaderForegroundDisabled}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBackgroundDisabled}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBorderBrushDisabled}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlForegroundDisabled}" />
@@ -3060,9 +3075,9 @@
     <Style TargetType="local:SearchTextBox">
         <Setter Property="MinWidth" Value="{ThemeResource TextControlThemeMinWidth}" />
         <Setter Property="MinHeight" Value="{ThemeResource TextControlThemeMinHeight}" />
-        <Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundBaseHighBrush}" />
-        <Setter Property="Background" Value="{ThemeResource SystemControlBackgroundAltHighBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource SystemControlForegroundChromeDisabledLowBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource PageHeaderForegroundBrush}" />
+        <Setter Property="Background" Value="{ThemeResource PageBackgroundDarkBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TelegramSeparatorMediumBrush}" />
         <Setter Property="SelectionHighlightColor" Value="{ThemeResource SystemControlHighlightAccentBrush}" />
         <Setter Property="BorderThickness" Value="{ThemeResource TextControlBorderThemeThickness}" />
         <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
@@ -3237,11 +3252,11 @@
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlPageTextChromeBlackMediumLowBrush}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundElement"
                                                                        Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlBackgroundChromeWhiteBrush}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageBackgroundDarkBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BackgroundElement"
                                                                        Storyboard.TargetProperty="Opacity">
@@ -3253,11 +3268,7 @@
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement"
                                                                        Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlForegroundChromeBlackHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement"
-                                                                       Storyboard.TargetProperty="RequestedTheme">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Light" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PageHeaderForegroundBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -5308,7 +5319,6 @@
                                               IsChevronVisible="True"
                                               BorderBrush="{TemplateBinding BorderBrush}"
                                               BorderThickness="{TemplateBinding BorderThickness}"
-                                              CornerRadius="{TemplateBinding Radius}"
                                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               Padding="0"
                                               MinHeight="{TemplateBinding MinHeight}"
@@ -5428,8 +5438,8 @@
 <!-- Desktop settings containers 2738a528: end -->
 <!-- Desktop settings CheckBox 2738a528: begin -->
     <x:Double x:Key="DesktopCheckBoxBorderThickness">1</x:Double>
-    <x:Double x:Key="DesktopCheckBoxSize">20</x:Double>
-    <x:Double x:Key="DesktopCheckBoxGlyphSize">12</x:Double>
+    <x:Double x:Key="DesktopCheckBoxSize">24</x:Double>
+    <x:Double x:Key="DesktopCheckBoxGlyphSize">15</x:Double>
     <x:Double x:Key="DesktopCheckBoxHeight">32</x:Double>
     <x:Double x:Key="DesktopCheckBoxMinWidth">120</x:Double>
     <Thickness x:Key="DesktopCheckBoxPadding">8,11,0,0</Thickness>
@@ -6390,7 +6400,6 @@
                                     UseLayoutRounding="False"
                                     Opacity="0"
                                     Background="{ThemeResource SystemControlForegroundAccentBrush}"
-                                    BackgroundSizing="OuterBorderEdge"
                                     BorderBrush="{ThemeResource RadioButtonCheckGlyphStroke}">
                             </Border>
                         </Grid>
@@ -6550,9 +6559,6 @@
                                 <Grid x:Name="MajorGrid"
                                       Opacity="0"
                                       IsHitTestVisible="False">
-                                    <Grid.OpacityTransition>
-                                        <ScalarTransition Duration="0:0:0.2" />
-                                    </Grid.OpacityTransition>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
                                         <ColumnDefinition />
@@ -6586,9 +6592,6 @@
                                 <Grid x:Name="MinorGrid"
                                       Opacity="0"
                                       IsHitTestVisible="False">
-                                    <Grid.OpacityTransition>
-                                        <ScalarTransition Duration="0:0:0.2" />
-                                    </Grid.OpacityTransition>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
                                         <ColumnDefinition />
@@ -7063,7 +7066,8 @@
            TargetType="local:DesktopSettingsButton">
         <Setter Property="Background"
                 Value="Transparent" />
-        <!--<Setter Property="Foreground" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>-->
+        <Setter Property="Foreground"
+                Value="{ThemeResource SystemControlForegroundBaseHighBrush}" />
         <Setter Property="BorderBrush"
                 Value="{ThemeResource TelegramSeparatorMediumBrush}" />
         <Setter Property="BorderThickness"
@@ -7146,6 +7150,7 @@
                                           ContentTransitions="{TemplateBinding ContentTransitions}"
                                           Content="{TemplateBinding Content}"
                                           HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          Foreground="{TemplateBinding Foreground}"
                                           Padding="0,9,12,10"
                                           VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Grid.Column="1" />

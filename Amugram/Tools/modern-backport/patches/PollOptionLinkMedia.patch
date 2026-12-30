@@ -1,0 +1,257 @@
+diff --git a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
+index ccdeac2..950e1b1 100644
+--- a/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
++++ b/Amugram/Amugram/Views/Popups/CreatePollPopup.xaml.cs
+@@ -342,6 +342,14 @@ namespace Amugram.Views.Popups
+ 
+             if (refreshOptionsFooter)
+             {
++                var link = new MenuFlyoutItem
++                {
++                    Text = media.Media is InputPollMediaLink
++                        ? Strings.Resources.PollOptionEditLink
++                        : Strings.Resources.PollOptionAddLink
++                };
++                link.Click += (s, args) => ShowPollOptionLinkEditor(button, media);
++                flyout.Items.Add(link);
+ 
+                 var animation = new MenuFlyoutItem { Text = Strings.Resources.AttachGif };
+                 animation.Click += async (s, args) => await PickPollAnimationAsync(media);
+@@ -377,6 +385,102 @@ namespace Amugram.Views.Popups
+             flyout.ShowAt(button);
+         }
+ 
++        private void ShowPollOptionLinkEditor(Button anchor, PollOptionViewModel target)
++        {
++            if (anchor == null || target == null)
++            {
++                return;
++            }
++
++            var existing = target.Media as InputPollMediaLink;
++            var input = new TextBox
++            {
++                Header = Strings.Resources.PollOptionLinkHeader,
++                PlaceholderText = Strings.Resources.PollOptionLinkPlaceholder,
++                Text = existing?.Url ?? string.Empty,
++                AcceptsReturn = false,
++                MinHeight = 48
++            };
++            var inputScope = new InputScope();
++            inputScope.Names.Add(new InputScopeName { NameValue = InputScopeNameValue.Url });
++            input.InputScope = inputScope;
++
++            var error = new TextBlock
++            {
++                Text = Strings.Resources.PollOptionLinkInvalid,
++                TextWrapping = TextWrapping.Wrap,
++                Visibility = Visibility.Collapsed,
++                Margin = new Thickness(0, 4, 0, 4)
++            };
++            input.TextChanged += (s, args) => error.Visibility = Visibility.Collapsed;
++            var save = new Button
++            {
++                Content = Strings.Resources.OK,
++                MinHeight = 48,
++                MinWidth = 96,
++                HorizontalAlignment = HorizontalAlignment.Stretch
++            };
++            var cancel = new Button
++            {
++                Content = Strings.Resources.Cancel,
++                MinHeight = 48,
++                MinWidth = 96,
++                HorizontalAlignment = HorizontalAlignment.Stretch
++            };
++            var content = new StackPanel
++            {
++                Width = 300,
++                Margin = new Thickness(12)
++            };
++            content.Children.Add(input);
++            content.Children.Add(error);
++            content.Children.Add(save);
++            content.Children.Add(cancel);
++
++            var flyout = new Flyout { Content = content };
++            flyout.Opened += (s, args) => input.Focus(FocusState.Programmatic);
++            save.Click += (s, args) =>
++            {
++                var media = CreatePollOptionLink(input.Text);
++                if (media == null)
++                {
++                    error.Visibility = Visibility.Visible;
++                    return;
++                }
++
++                InvalidatePollMediaSelection(target);
++                target.SetMedia(media, null);
++                RefreshOptionsFooter();
++                flyout.Hide();
++            };
++            cancel.Click += (s, args) => flyout.Hide();
++            flyout.ShowAt(anchor);
++        }
++
++        internal static Uri ParsePollOptionLinkUri(string value)
++        {
++            Uri uri;
++            if (string.IsNullOrWhiteSpace(value) || !Uri.TryCreate(value.Trim(), UriKind.Absolute, out uri))
++            {
++                return null;
++            }
++
++            if ((!string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase) &&
++                 !string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase)) ||
++                string.IsNullOrWhiteSpace(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo))
++            {
++                return null;
++            }
++
++            return uri;
++        }
++
++        internal static InputPollMediaLink CreatePollOptionLink(string value)
++        {
++            var uri = ParsePollOptionLinkUri(value);
++            return uri == null ? null : new InputPollMediaLink(uri.AbsoluteUri);
++        }
++
+         private async Task PickPollPhotoAsync(PollOptionViewModel target, bool refreshOptionsFooter)
+         {
+             var generation = BeginPollMediaSelection(target);
+@@ -931,9 +1035,16 @@ namespace Amugram.Views.Popups
+         public Visibility MediaPreviewVisibility => MediaPreview != null ? Visibility.Visible : Visibility.Collapsed;
+         public string MediaButtonName => Media is InputPollMediaLink
+             ? Strings.Resources.PollOptionEditLink
+-            : Strings.Resources.PollOptionAddLink;
++            : Media != null
++                ? Strings.Resources.PollOptionEditMedia
++                : Strings.Resources.PollOptionAddMedia;
++
+         public Symbol MediaIcon
+         {
+             get
+             {
++                if (Media is InputPollMediaLink)
++                {
++                    return Symbol.Link;
++                }
+                 if (Media is InputPollMediaVideo)
+diff --git a/Amugram/Amugram/Strings/en/Resources.cs b/Amugram/Amugram/Strings/en/Resources.cs
+--- a/Amugram/Amugram/Strings/en/Resources.cs
++++ b/Amugram/Amugram/Strings/en/Resources.cs
+@@ -31081,1 +31081,77 @@
++        /// <summary>
++        /// Localized resource similar to "Add link"
++        /// </summary>
++        public static string PollOptionAddLink
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionAddLink");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Add media to answer"
++        /// </summary>
++        public static string PollOptionAddMedia
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionAddMedia");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Edit link"
++        /// </summary>
++        public static string PollOptionEditLink
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionEditLink");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Change answer media"
++        /// </summary>
++        public static string PollOptionEditMedia
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionEditMedia");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Answer link"
++        /// </summary>
++        public static string PollOptionLinkHeader
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionLinkHeader");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "Enter a valid http or https link."
++        /// </summary>
++        public static string PollOptionLinkInvalid
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionLinkInvalid");
++            }
++        }
++
++        /// <summary>
++        /// Localized resource similar to "https://example.com"
++        /// </summary>
++        public static string PollOptionLinkPlaceholder
++        {
++            get
++            {
++                return resourceLoader.GetString("PollOptionLinkPlaceholder");
++            }
++        }
+         public static string PollOptions
+diff --git a/Amugram/Amugram/Strings/en/Resources.resw b/Amugram/Amugram/Strings/en/Resources.resw
+index ec834d2..56a162d 100644
+--- a/Amugram/Amugram/Strings/en/Resources.resw
++++ b/Amugram/Amugram/Strings/en/Resources.resw
+@@ -12022,6 +12022,13 @@ If you forget your password, you will lose access to your Telegram account. Ther
+   <data name="WelcomeMessagesTypeVenue" xml:space="preserve"><value>Place</value></data>
+   <data name="WelcomeMessagesTypeContact" xml:space="preserve"><value>Contact</value></data>
+   <data name="WelcomeMessagesTypeOther" xml:space="preserve"><value>Other message</value></data>
++  <data name="PollOptionAddLink" xml:space="preserve"><value>Add link</value></data>
++  <data name="PollOptionEditLink" xml:space="preserve"><value>Edit link</value></data>
++  <data name="PollOptionLinkHeader" xml:space="preserve"><value>Answer link</value></data>
++  <data name="PollOptionLinkPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
++  <data name="PollOptionLinkInvalid" xml:space="preserve"><value>Enter a valid http or https link.</value></data>
++  <data name="PollOptionAddMedia" xml:space="preserve"><value>Add media to answer</value></data>
++  <data name="PollOptionEditMedia" xml:space="preserve"><value>Change answer media</value></data>
+   <data name="StoryShare" xml:space="preserve"><value>Share story</value></data>
+   <data name="StoryReaction" xml:space="preserve"><value>React to story</value></data>
+   <data name="StoryReactionRemove" xml:space="preserve"><value>Remove reaction</value></data>
+diff --git a/Amugram/Amugram/Strings/ru/Resources.resw b/Amugram/Amugram/Strings/ru/Resources.resw
+index 2ebfc67..14af151 100644
+--- a/Amugram/Amugram/Strings/ru/Resources.resw
++++ b/Amugram/Amugram/Strings/ru/Resources.resw
+@@ -11941,6 +11941,13 @@
+   <data name="WelcomeMessagesTypeVenue" xml:space="preserve"><value>Место</value></data>
+   <data name="WelcomeMessagesTypeContact" xml:space="preserve"><value>Контакт</value></data>
+   <data name="WelcomeMessagesTypeOther" xml:space="preserve"><value>Другое сообщение</value></data>
++  <data name="PollOptionAddLink" xml:space="preserve"><value>Добавить ссылку</value></data>
++  <data name="PollOptionEditLink" xml:space="preserve"><value>Изменить ссылку</value></data>
++  <data name="PollOptionLinkHeader" xml:space="preserve"><value>Ссылка в ответе</value></data>
++  <data name="PollOptionLinkPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
++  <data name="PollOptionLinkInvalid" xml:space="preserve"><value>Введите корректную ссылку http или https.</value></data>
++  <data name="PollOptionAddMedia" xml:space="preserve"><value>Добавить медиа к варианту</value></data>
++  <data name="PollOptionEditMedia" xml:space="preserve"><value>Изменить медиа варианта</value></data>
+   <data name="StoryShare" xml:space="preserve"><value>Переслать историю</value></data>
+   <data name="StoryReaction" xml:space="preserve"><value>Поставить реакцию</value></data>
+   <data name="StoryReactionRemove" xml:space="preserve"><value>Убрать реакцию</value></data>

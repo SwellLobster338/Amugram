@@ -5,6 +5,10 @@
 #include <mfapi.h>
 #include <mfidl.h>
 
+#if defined(_M_X64)
+#include <wrl.h>
+#endif
+
 #include <functional>
 #include <mutex>
 #include <vector>
@@ -17,9 +21,13 @@ namespace winrt::Telegram::Native::Calls::implementation
     //
     // Ref-counted because the queued MF work item holds a reference of its own: hold it
     // through the com_ptr that make_self returns, never by value.
+    #if defined(_M_X64)
+    struct VoipLoopbackCapture : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IMFAsyncCallback, IActivateAudioInterfaceCompletionHandler>
+#else
     struct VoipLoopbackCapture : implements<VoipLoopbackCapture,
         IMFAsyncCallback,
         IActivateAudioInterfaceCompletionHandler>
+#endif
     {
         // Called on the capture queue with 16-bit mono samples at 48kHz. That format is
         // not ours to pick: it is what tgcalls' ExternalAudioRecorder reads back out of

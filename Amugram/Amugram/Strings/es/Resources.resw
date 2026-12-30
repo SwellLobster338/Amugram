@@ -8725,7 +8725,7 @@ Por favor, activa los servicios de ubicación para usar esta característica.</v
     <value>Política de privacidad y términos de servicio</value>
   </data>
   <data name="PrivacyPolicyUrl" xml:space="preserve">
-    <value>https://github.com/SwellLobster338/Amugram/blob/main/PRIVACY-POLICY.md</value>
+    <value>https://swelllobster338.github.io/Amugram-Privacy/</value>
   </data>
   <data name="PrivacyProfilePhoto" xml:space="preserve">
     <value>Foto de perfil</value>

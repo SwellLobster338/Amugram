@@ -89,6 +89,9 @@ namespace Amugram.Views
                 var result = await vm.ProtoService.SendAsync(new TranslateMessageText(message.ChatId, targetId, language, ""));
                 if (generation != _translationGeneration || !ReferenceEquals(vm, ViewModel) || vm.Chat?.Id != chat.Id
                     || (ApplicationData.Current.LocalSettings.Values[key] as string) != language) return;
+                // A message may have been edited while TDLib was translating it.
+                // Never attach an old translation or failure backoff to the new text.
+                if (message.Content?.GetCaption()?.Text != original) return;
                 if (result is FormattedText text) vm.SetMessageTranslation(message.Id, original, language, text);
                 else
                 {
@@ -97,7 +100,11 @@ namespace Amugram.Views
                     if (result is Error error && error.Code == 429) _modernTranslationRetry = DateTimeOffset.UtcNow.AddSeconds(60);
                 }
             }
-            catch { _modernTranslationRetry = DateTimeOffset.UtcNow.AddSeconds(15); }
+            catch
+            {
+                if (generation == _translationGeneration && ReferenceEquals(vm, ViewModel) && vm.Chat?.Id == chat.Id)
+                    _modernTranslationRetry = DateTimeOffset.UtcNow.AddSeconds(15);
+            }
             finally
             {
                 _modernTranslationBusy = false;

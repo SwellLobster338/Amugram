@@ -76,6 +76,7 @@ namespace Amugram.Services
         }
 
         readonly List<Handler> handlers = new List<Handler>();
+        private volatile Handler[] _snapshot = Array.Empty<Handler>();
 
         /// <summary>
         ///   Gets or sets the default publication thread marshaller.
@@ -93,7 +94,7 @@ namespace Amugram.Services
         /// <returns>True if any handler is found, false if not.</returns>
         public bool HandlerExistsFor(Type messageType)
         {
-            return handlers.Any(handler => handler.Handles(messageType) & !handler.IsDead);
+            return _snapshot.Any(handler => handler.Handles(messageType) && !handler.IsDead);
         }
 
         /// <summary>
@@ -114,6 +115,7 @@ namespace Amugram.Services
                 }
 
                 handlers.Add(new Handler(subscriber));
+                _snapshot = handlers.ToArray();
             }
         }
 
@@ -134,6 +136,7 @@ namespace Amugram.Services
                 if (found != null)
                 {
                     handlers.Remove(found);
+                    _snapshot = handlers.ToArray();
                 }
             }
         }
@@ -149,15 +152,13 @@ namespace Amugram.Services
                 throw new ArgumentNullException("message");
             }
 
-            Handler[] toNotify;
-            lock (handlers)
-            {
-                toNotify = handlers.ToArray();
-            }
+            // Publish uses the immutable subscription snapshot. Copy only when
+            // subscriptions change, never for every TDLib update.
+            var toNotify = _snapshot;
 
             var messageType = message.GetType();
 
-            var dead = new HashSet<Handler>();
+            HashSet<Handler> dead = null;
 
             foreach (var handler in toNotify)
             {
@@ -165,14 +166,14 @@ namespace Amugram.Services
                 {
                     if (!handler.Handle(messageType, message))
                     {
-                        dead.Add(handler);
+                        (dead ?? (dead = new HashSet<Handler>())).Add(handler);
                     }
                     else
                     {
                         // Do not keep showing an old error forever after the same
                         // subscriber has recovered on a later update.
-                        var prefix = $"{messageType.Name}>{handler.Name}:";
-                        if (LastPublishError != null && LastPublishError.StartsWith(prefix))
+                        var lastError = LastPublishError;
+                        if (lastError != null && lastError.StartsWith($"{messageType.Name}>{handler.Name}:", StringComparison.Ordinal))
                         {
                             LastPublishError = null;
                         }
@@ -196,16 +197,17 @@ namespace Amugram.Services
 
                     if (handler.IsDead)
                     {
-                        dead.Add(handler);
+                        (dead ?? (dead = new HashSet<Handler>())).Add(handler);
                     }
                 }
             }
 
-            if (dead.Count > 0)
+            if (dead != null && dead.Count > 0)
             {
                 lock (handlers)
                 {
                     handlers.RemoveAll(x => dead.Contains(x));
+                    _snapshot = handlers.ToArray();
                 }
             }
         }

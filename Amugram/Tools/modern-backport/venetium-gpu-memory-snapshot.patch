@@ -1,0 +1,66 @@
+--- a/venetium_w10m/browser/vw_tab.h
++++ b/venetium_w10m/browser/vw_tab.h
+@@ -169,6 +169,7 @@
+       base::TerminationStatus status) override;
+ 
+  private:
++  void SampleGpuMemory(base::UnguessableToken document, unsigned sample);
+   void RetryInitialDocument();
+   void NoteRetrySkip(unsigned reason);
+   // Makes this tab the delegate and the observer of |contents_| and gives it
+--- a/venetium_w10m/browser/vw_tab.cc
++++ b/venetium_w10m/browser/vw_tab.cc
+@@ -10,6 +10,10 @@
+ #include "base/functional/bind.h"
+ #include "base/json/json_reader.h"
++#include "base/location.h"
++#include "base/task/single_thread_task_runner.h"
+ #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
++#include "content/public/browser/gpu_data_manager.h"
++#include "gpu/ipc/common/memory_stats.h"
+ #include "content/public/browser/file_select_listener.h"
+ #include "content/public/browser/media_stream_request.h"
+ #include "content/public/browser/navigation_controller.h"
+@@ -167,6 +169,22 @@
+ 
+ aura::Window* VwTab::view() {
+   return contents_->GetNativeView();
++}
++
++// Request Chromium's existing GPU resource accounting asynchronously. These
++// are tracked resource bytes, not a measurement of total driver memory.
++void VwTab::SampleGpuMemory(base::UnguessableToken document, unsigned sample) {
++  const auto* current = webapp_document_state_.current(id_);
++  if (!current || current->token != document ||
++      !content::GpuDataManager::Initialized()) {
++    return;
++  }
++  content::GpuDataManager::GetInstance()->RequestVideoMemoryUsageStatsUpdate(
++      base::BindOnce([](unsigned sample, const gpu::VideoMemoryUsageStats& stats) {
++        NoteF("webapp: memory gpu_sample=%u gpu_tracked=%llu gpu_processes=%llu",
++              sample, static_cast<unsigned long long>(stats.bytes_allocated),
++              static_cast<unsigned long long>(stats.process_map.size()));
++      }, sample));
+ }
+ 
+ void VwTab::Navigate(const GURL& url) {
+@@ -656,6 +674,19 @@
+     const bool accepted = webapp_document_state_.Commit(
+         id_, navigation_handle->GetNavigationId(), committed_origin,
+         current_primary, current_primary, false);
++    if (accepted) {
++      if (const auto* current = webapp_document_state_.current(id_)) {
++        // Two requests per committed authorized document; weak pointers and
++        // token checks discard work after navigation or tab destruction.
++        for (unsigned sample = 0; sample < 2; ++sample) {
++          base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
++              FROM_HERE, base::BindOnce(&VwTab::SampleGpuMemory,
++                                       weak_factory_.GetWeakPtr(),
++                                       current->token, sample),
++              base::Seconds(sample == 0 ? 2 : 5));
++        }
++      }
++    }
+     if (accepted && initial_retry_eligible_ && !initial_document_token_) {
+       if (const auto* current = webapp_document_state_.current(id_)) {
+         initial_document_token_ = current->token;

@@ -1,0 +1,71 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Amugram'">
+    <AppxAutoIncrementPackageRevision>false</AppxAutoIncrementPackageRevision>
+    <!-- The ARM SDK's ResGen crashes on repeated references to portable libraries. The app's
+         own .resw/PRI resources are still generated normally by the package targets. -->
+    <AppxGeneratePrisForPortableLibrariesEnabled>false</AppxGeneratePrisForPortableLibrariesEnabled>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Amugram'">
+    <!-- Workstation-local test signer used for ARM device installs. Release builds should use the release key. -->
+    <PackageCertificateThumbprint>21CF763660C7458CD35E1CBDDA365F041A1BA68A</PackageCertificateThumbprint>
+  </PropertyGroup>
+  <!-- Use the checked-in ARM32 native outputs; don't invoke legacy C++ GetTargetPath. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(Platform)' == 'ARM'" Label="SkipLegacyNativeProjectBuild291">
+    <ProjectReference Remove="..\Amugram.Native.Media\Amugram.Native.Media.vcxproj" />
+    <ProjectReference Remove="..\Amugram.Native\Amugram.Native.vcxproj" />
+    <ProjectReference Remove="..\Telegram.Native.Calls\Telegram.Native.Calls.vcxproj" />
+  </ItemGroup>
+  <Target Name="UseStagedNativeBinaries291" BeforeTargets="AssignProjectConfiguration" Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(Platform)' == 'ARM'">
+    <ItemGroup>
+      <ProjectReference Update="..\Amugram.Native.Media\Amugram.Native.Media.vcxproj">
+        <BuildReference>false</BuildReference>
+        <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      </ProjectReference>
+      <ProjectReference Update="..\Amugram.Native\Amugram.Native.vcxproj">
+        <BuildReference>false</BuildReference>
+        <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      </ProjectReference>
+      <ProjectReference Update="..\Telegram.Native.Calls\Telegram.Native.Calls.vcxproj">
+        <BuildReference>false</BuildReference>
+        <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      </ProjectReference>
+      <Reference Include="Unigram.Native">
+        <HintPath>$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native\Unigram.Native.winmd</HintPath>
+        <Implementation>Unigram.Native.dll</Implementation>
+      </Reference>
+      <Reference Include="Unigram.Native.Media">
+        <HintPath>$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native.Media\Unigram.Native.Media.winmd</HintPath>
+        <Implementation>Unigram.Native.Media.dll</Implementation>
+      </Reference>
+      <ReferenceCopyLocalPaths Include="$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native\Unigram.Native.dll" />
+      <ReferenceCopyLocalPaths Include="$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native\Unigram.Native.pri" />
+      <ReferenceCopyLocalPaths Include="$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native.Media\Unigram.Native.Media.dll" />
+      <ReferenceCopyLocalPaths Include="$(SolutionDir)\$(Platform)\$(Configuration)\Amugram.Native.Media\Unigram.Native.Media.pri" />
+    </ItemGroup>
+  </Target>
+  <Target Name="PinRequested291Version" AfterTargets="AmugramAutoPackageVersion" BeforeTargets="ResolveAssemblyReferences" Condition="'$(MSBuildProjectName)' == 'Amugram'">
+    <XmlPoke XmlInputPath="$(MSBuildProjectDirectory)\Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version"
+             Value="26.10.6012.291" />
+  </Target>
+  <!-- The staged ARM32 native binaries use the Debug CRT, including Release app builds. -->
+  <Target Name="PreserveNativeRuntimeForRelease291" BeforeTargets="ResolveSDKReferences" Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <SDKReference Update="Microsoft.VCLibs, Version=14.0">
+        <TargetedSDKConfiguration>Debug</TargetedSDKConfiguration>
+      </SDKReference>
+    </ItemGroup>
+  </Target>
+  <!-- The ARM references can be listed twice. GenerateResource indexes these by assembly
+       identity and throws if duplicate paths are passed through to the portable PRI step. -->
+  <Target Name="DeduplicateArmReferencePath291" AfterTargets="ResolveReferences"
+          Condition="'$(MSBuildProjectName)' == 'Amugram' and '$(Platform)' == 'ARM'">
+    <RemoveDuplicates Inputs="@(ReferencePath)">
+      <Output TaskParameter="Filtered" ItemName="_ReferencePathUnique291" />
+    </RemoveDuplicates>
+    <ItemGroup>
+      <ReferencePath Remove="@(ReferencePath)" />
+      <ReferencePath Include="@(_ReferencePathUnique291)" />
+    </ItemGroup>
+  </Target>
+</Project>

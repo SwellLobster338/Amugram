@@ -33,6 +33,41 @@ namespace Amugram
 {
     sealed partial class App : BootStrapper
     {
+#if VENETIUM_MINIAPP
+        private static readonly object MiniLifecycleGate = new object();
+
+        // Keep only fixed event names and numeric error codes. Write synchronously
+        // because the OS can terminate the process immediately after suspension.
+        private static void MarkMiniLifecycle(string stage, int error = 0)
+        {
+            try
+            {
+                lock (MiniLifecycleGate)
+                {
+                    var path = System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "MiniAppAppLifecycle.txt");
+                    using (var stream = new System.IO.FileStream(path, System.IO.FileMode.OpenOrCreate,
+                        System.IO.FileAccess.Write, System.IO.FileShare.Read))
+                    {
+                        if (stream.Length >= 8192) stream.SetLength(0);
+                        stream.Seek(0, System.IO.SeekOrigin.End);
+                        var line = System.Text.Encoding.UTF8.GetBytes(DateTime.UtcNow.ToString("O") + " "
+                            + stage + " hresult=" + error.ToString("X8") + "\n");
+                        stream.Write(line, 0, line.Length);
+                        stream.Flush(true);
+                    }
+                }
+            }
+            catch { } // Diagnostics must not affect application lifecycle.
+        }
+#endif
+        internal static void ExitWithMiniDiagnostic(string reason)
+        {
+#if VENETIUM_MINIAPP
+            MarkMiniLifecycle(reason);
+#endif
+            Windows.UI.Xaml.Application.Current.Exit();
+        }
+
         public static ShareOperation ShareOperation { get; set; }
         public static Window ShareWindow { get; set; }
 
@@ -58,8 +93,18 @@ namespace Amugram
         /// </summary>
         public App()
         {
+#if VENETIUM_MINIAPP
+            MarkMiniLifecycle("App.Constructor");
+            Windows.ApplicationModel.Core.CoreApplication.Suspending += (sender, args) =>
+                MarkMiniLifecycle("CoreApplication.Suspending");
+            Windows.ApplicationModel.Core.CoreApplication.EnteredBackground += (sender, args) =>
+                MarkMiniLifecycle("CoreApplication.EnteredBackground");
+#endif
             UnhandledException += (s, args) =>
             {
+#if VENETIUM_MINIAPP
+                MarkMiniLifecycle("Application.UnhandledException", args.Exception?.HResult ?? 0);
+#endif
                 StartupDiagnostics.Failure(args.Exception, "Application.UnhandledException");
 #if DEBUG
                 // During the TDLib port keep the Debug build alive long enough to
@@ -128,7 +173,13 @@ namespace Amugram
 
             StartupDiagnostics.Begin();
             StartupDiagnostics.Stage("App.constructor");
-            TaskScheduler.UnobservedTaskException += (sender, e) => StartupDiagnostics.Failure(e.Exception, "TaskScheduler.UnobservedTaskException");
+            TaskScheduler.UnobservedTaskException += (sender, e) =>
+            {
+#if VENETIUM_MINIAPP
+                MarkMiniLifecycle("TaskScheduler.UnobservedTaskException", e.Exception?.HResult ?? 0);
+#endif
+                StartupDiagnostics.Failure(e.Exception, "TaskScheduler.UnobservedTaskException");
+            };
             try
             {
                 if (SettingsService.Current.Appearance.RequestedTheme != ElementTheme.Default)
@@ -267,6 +318,13 @@ namespace Amugram
                 CustomXamlResourceLoader.Current = new XamlResourceLoader();
                 StartupDiagnostics.Stage("Window.base.begin");
                 base.OnWindowCreated(args);
+#if VENETIUM_MINIAPP
+                if (args.Window?.CoreWindow != null)
+                {
+                    args.Window.CoreWindow.Closed += (sender, eventArgs) =>
+                        MarkMiniLifecycle("CoreWindow.Closed");
+                }
+#endif
                 StartupDiagnostics.Stage("Window.base.done");
                 // Begin file/session/TDLib setup as soon as the foreground view
                 // exists. The startup splash still gets its first frame before
@@ -279,6 +337,7 @@ namespace Amugram
                     EnsureServicesConfigured();
                     StartupDiagnostics.Stage("Startup.services.preinitialize.done");
                 });
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 var samples = 0;
                 timer.Tick += (sender, e) =>
@@ -286,9 +345,10 @@ namespace Amugram
                     StartupDiagnostics.UiPulse();
                     // The background startup monitor stops after 60 samples;
                     // UI pulses beyond that point cannot affect its trace.
-                    if (++samples >= 60) timer.Stop();
+                    if (++samples >= 60 || !StartupDiagnostics.IsMetricsWindowActive) timer.Stop();
                 };
                 timer.Start();
+#endif
                 StartupDiagnostics.Stage("Window.ready");
             }
             catch (Exception ex)
@@ -383,7 +443,12 @@ namespace Amugram
                 foreach (var network in TLContainer.Current.ResolveAll<INetworkService>()) network.Reconnect();
                 _ = Toast.RegisterBackgroundTasks();
             }
-            HandleActivated(e.Visible);
+            // Visibility is not the same as foreground activation on Windows
+            // Mobile (the app can remain visible while the lock screen or a
+            // system call surface is in front). Let Window_Activated decide
+            // when a visible window is truly active; only visibility loss is
+            // authoritative here.
+            if (!e.Visible) HandleActivated(false);
 
             if (e.Visible && TLContainer.Current.Passcode.IsLockscreenRequired)
             {
@@ -503,9 +568,20 @@ namespace Amugram
 
                     if (TLContainer.Current.TryResolve(session.Value, out IProtoService service))
                     {
+                        // The VoIP handler is normally created lazily by the UI. A
+                        // raw push can arrive while the app is suspended, before a
+                        // call screen or MainViewModel has resolved it. Subscribe
+                        // the routed account before handing the payload to TDLib so
+                        // UpdateCall is observed during this background activation.
+                        TLContainer.Current.Resolve<IVoIPService>(session.Value);
+                        StartupDiagnostics.Trace("push.background.raw.voipHandlerReady session=" + session.Value);
                         var response = await service.SendAsync(new ProcessPushNotification(notification.Content));
                         StartupDiagnostics.Trace("push.background.raw.process="
-                            + (response is Error pushError ? pushError.Code + ":" + pushError.Message : response?.GetType().Name ?? "null"));
+                            + (response is Error pushError ? pushError.Code.ToString() : response?.GetType().Name ?? "null"));
+                        // TDLib may acknowledge ProcessPushNotification before its
+                        // update callbacks have been dispatched. Give the callback
+                        // queue a short window before draining notification work.
+                        await Task.Delay(250);
                         // TDLib acknowledging the payload does not mean the async
                         // toast callbacks have finished. Keep the Windows deferral
                         // until actual delivery completes, within its time budget.
@@ -546,7 +622,7 @@ namespace Amugram
         {
             if (args.Request.Message.TryGetValue("Exit", out object exit))
             {
-                Application.Current.Exit();
+                ExitWithMiniDiagnostic("exit_app_service");
             }
         }
 
@@ -811,6 +887,10 @@ namespace Amugram
 
         public override void OnResuming(object s, object e, AppExecutionState previousExecutionState)
         {
+#if VENETIUM_MINIAPP
+            MarkMiniLifecycle("resume");
+            Amugram.Venetium.MiniAppView.SetApplicationSuspended(false);
+#endif
             Logs.Logger.Info(Logs.Target.Lifecycle, "OnResuming");
             _ = Toast.RegisterBackgroundTasks();
 
@@ -825,6 +905,10 @@ namespace Amugram
 
         public override Task OnSuspendingAsync(object s, SuspendingEventArgs e, bool prelaunchActivated)
         {
+#if VENETIUM_MINIAPP
+            MarkMiniLifecycle("suspend");
+            Amugram.Venetium.MiniAppView.SetApplicationSuspended(true);
+#endif
             StartupDiagnostics.Stage("App.suspend");
             try { if (TLContainer.Current?.Passcode?.IsEnabled == true) Amugram.Services.LiveTile.HidePreviews(); } catch { }
             Logs.Logger.Info(Logs.Target.Lifecycle, "OnSuspendingAsync");

@@ -2,6 +2,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:Amugram.Controls">
 <DataTemplate x:Key="DesktopStoryCell">    <controls:AspectView x:Name="LayoutRoot"
                          Background="{ThemeResource AppContentBackgroundBrush}">
+        <Border x:Name="PreviewFallback"
+                Visibility="{Binding PreviewVisibility}"
+                Background="{ThemeResource PageSubHeaderBackgroundBrush}">
+            <SymbolIcon Symbol="Pictures"
+                        Width="32"
+                        Height="32"
+                        Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+        </Border>
         <Border>
             <Border.Background>
                 <ImageBrush x:Name="ThumbnailTexture"

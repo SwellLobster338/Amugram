@@ -35,7 +35,7 @@ namespace Amugram.Views.Settings
             var info = sender.ItemsSourceView.GetAt(args.Index) as ShortcutInfo;
             //var info = button.DataContext as ShortcutInfo;
 
-            button.Content = info.Command;
+            button.Content = info.DisplayName;
             //button.Badge = info.Shortcut;
             button.Command = ViewModel.EditCommand;
             button.CommandParameter = info;

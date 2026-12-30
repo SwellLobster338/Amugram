@@ -15,27 +15,35 @@ namespace Amugram.Views
 
         public ChatPage()
         {
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var constructorStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            Amugram.Common.StartupDiagnostics.Trace("chat.page.ctor.begin");
             Amugram.Common.StartupDiagnostics.ChatStage = "P0";
 #endif
             InitializeComponent();
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var pageXamlMs = (System.Diagnostics.Stopwatch.GetTimestamp() - constructorStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency;
+            Amugram.Common.StartupDiagnostics.Trace("chat.page.xaml.ms=" + pageXamlMs);
             Amugram.Common.StartupDiagnostics.ChatStage = "P1";
 #endif
 
             Content = new ChatView(deleg =>
             {
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                Amugram.Common.StartupDiagnostics.Trace("chat.page.viewmodel.resolve");
                 Amugram.Common.StartupDiagnostics.ChatStage = "PV";
 #endif
                 return (DataContext = TLContainer.Current.Resolve<DialogViewModel, IDialogDelegate>(deleg)) as DialogViewModel;
             });
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var chatViewMs = (System.Diagnostics.Stopwatch.GetTimestamp() - constructorStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency;
+            Amugram.Common.StartupDiagnostics.Trace("chat.page.chatview.ready.totalMs=" + chatViewMs);
             Amugram.Common.StartupDiagnostics.ChatStage = "P2";
 #endif
             Header = View.Header;
             NavigationCacheMode = NavigationCacheMode.Required;
-#if DEBUG
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            Amugram.Common.StartupDiagnostics.Trace("chat.page.ctor.end.totalMs=" + ((System.Diagnostics.Stopwatch.GetTimestamp() - constructorStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
             Amugram.Common.StartupDiagnostics.ChatStage = "P3";
 #endif
         }

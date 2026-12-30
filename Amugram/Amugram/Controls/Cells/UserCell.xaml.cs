@@ -25,7 +25,7 @@ namespace Amugram.Controls.Cells
 
             if (args.Phase == 0)
             {
-                TitleLabel.Text = user.GetFullName();
+                EmojiFontFallback.ApplySelectedEmoji(TitleLabel, user.GetFullName());
                 CustomEmojiInlineHelper.UpdateEmojiStatus(protoService, user, EmojiStatusIcon, 17);
             }
             else if (args.Phase == 1)

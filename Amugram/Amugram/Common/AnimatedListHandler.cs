@@ -179,10 +179,9 @@ namespace Amugram.Common
                 }
             }
 
-            if (animations.Count > 0)
-            {
-                Play(animations, !intermediate);
-            }
+            // An empty viewport still needs to retire players from the previous
+            // viewport, particularly when containers have been recycled.
+            Play(animations, !intermediate);
         }
 
         public void UnloadVisibleItems()
@@ -282,7 +281,8 @@ namespace Amugram.Common
                 }
             }
 
-            foreach (var item in _old.Keys.Except(news.Keys).ToList())
+            foreach (var item in _old.Keys.Where(key => !news.ContainsKey(key) ||
+                !ReferenceEquals(_old[key].Container, news[key].Container)).ToList())
             {
                 var presenter = _old[item].Presenter;
                 if (presenter != null)
@@ -293,7 +293,8 @@ namespace Amugram.Common
                 var container = _old[item].Container;
                 if (container != null && presenter != null)
                 {
-                    container.Children[0].Opacity = 1;
+                    if (container.Children.Count > 0) container.Children[0].Opacity = 1;
+                    try { presenter.Pause(); } catch { }
                     container.Children.Remove(_old[item].PresenterElement);
                 }
 

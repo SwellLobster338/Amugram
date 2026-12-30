@@ -37,6 +37,7 @@ namespace Amugram.Controls.Drawers
 
             _handler = new AnimatedRepeaterHandler<Animation>(Repeater, ScrollingHost);
             _handler.DownloadFile = DownloadFile;
+            _handler.IgnoreGifPreviewSetting = true;
 
             // Only for Desktop or Continuum
             if (ApiInfo.IsFullExperience || Windows.UI.ViewManagement.UIViewSettings.GetForCurrentView().UserInteractionMode == Windows.UI.ViewManagement.UserInteractionMode.Mouse)

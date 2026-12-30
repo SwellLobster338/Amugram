@@ -21,6 +21,7 @@ namespace Amugram.Views.Popups
 
         private AnimatedListHandler<Sticker> _handler;
         private ZoomableListHandler _zoomer;
+        private object _requestParameter;
 
         private StickerSetPopup()
         {
@@ -44,6 +45,7 @@ namespace Amugram.Views.Popups
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            StartupDiagnostics.TraceImmediate("stickerPopup.loaded");
             ViewModel.Aggregator.Subscribe(this);
         }
 
@@ -90,20 +92,29 @@ namespace Amugram.Views.Popups
 
         public Task<ContentDialogResult> ShowAsync(long parameter, ItemClickEventHandler callback)
         {
-            ViewModel.IsLoading = true;
-            ViewModel.StickerSet = new StickerSet();
-            ViewModel.Items.Clear();
+            _requestParameter = parameter;
+            StartupDiagnostics.TraceImmediate("stickerPopup.show.request source=id");
+            ViewModel.ResetRequestState();
 
             RoutedEventHandler handler = null;
             handler = new RoutedEventHandler(async (s, args) =>
             {
                 Loaded -= handler;
                 ItemClick = callback;
-                await ViewModel.OnNavigatedToAsync(parameter, NavigationMode.New, null);
+                    StartupDiagnostics.TraceImmediate("stickerPopup.load.begin source=id");
+                    try
+                    {
+                        await ViewModel.OnNavigatedToAsync(parameter, NavigationMode.New, null);
+                        StartupDiagnostics.TraceImmediate("stickerPopup.load.returned source=id");
+                    }
+                    catch (Exception ex)
+                    {
+                        StartupDiagnostics.TraceImmediate("stickerPopup.load.exception source=id type=" + ex.GetType().Name);
+                    }
             });
 
             Loaded += handler;
-            return this.ShowQueuedAsync();
+            return ShowTrackedAsync("id");
         }
 
         public Task<ContentDialogResult> ShowAsync(string parameter)
@@ -113,20 +124,51 @@ namespace Amugram.Views.Popups
 
         public Task<ContentDialogResult> ShowAsync(string parameter, ItemClickEventHandler callback)
         {
-            ViewModel.IsLoading = true;
-            ViewModel.StickerSet = new StickerSet();
-            ViewModel.Items.Clear();
+            _requestParameter = parameter;
+            StartupDiagnostics.TraceImmediate("stickerPopup.show.request source=name");
+            ViewModel.ResetRequestState();
 
             RoutedEventHandler handler = null;
             handler = new RoutedEventHandler(async (s, args) =>
             {
                 Loaded -= handler;
                 ItemClick = callback;
-                await ViewModel.OnNavigatedToAsync(parameter, NavigationMode.New, null);
+                    StartupDiagnostics.TraceImmediate("stickerPopup.load.begin source=name");
+                    try
+                    {
+                        await ViewModel.OnNavigatedToAsync(parameter, NavigationMode.New, null);
+                        StartupDiagnostics.TraceImmediate("stickerPopup.load.returned source=name");
+                    }
+                    catch (Exception ex)
+                    {
+                        StartupDiagnostics.TraceImmediate("stickerPopup.load.exception source=name type=" + ex.GetType().Name);
+                    }
             });
 
             Loaded += handler;
-            return this.ShowQueuedAsync();
+            return ShowTrackedAsync("name");
+        }
+
+        private async void Retry_Click(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel.IsLoadingStickerSet || _requestParameter == null) return;
+            await ViewModel.OnNavigatedToAsync(_requestParameter, NavigationMode.New, null);
+        }
+
+        private async Task<ContentDialogResult> ShowTrackedAsync(string source)
+        {
+            try
+            {
+                StartupDiagnostics.TraceImmediate("stickerPopup.dialog.await source=" + source);
+                var result = await this.ShowQueuedAsync();
+                StartupDiagnostics.TraceImmediate("stickerPopup.dialog.completed source=" + source);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.TraceImmediate("stickerPopup.dialog.exception source=" + source + " type=" + ex.GetType().Name);
+                return ContentDialogResult.None;
+            }
         }
 
         #endregion

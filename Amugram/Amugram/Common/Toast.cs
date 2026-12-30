@@ -205,6 +205,9 @@ namespace Amugram.Common
 
         public static int? GetSession(IActivatedEventArgs args)
         {
+            if (MiniAppHomeScreen.TryGetActivation(args, out var miniAppSession, out _, out _))
+                return miniAppSession;
+
             string arguments = null;
 
             switch (args)

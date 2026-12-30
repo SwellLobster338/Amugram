@@ -1,0 +1,7 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="PinRequested267Version" AfterTargets="PreBuildEvent" BeforeTargets="ResolveAssemblyReferences" Condition="'$(MSBuildProjectName)' == 'Amugram'">
+    <XmlPoke XmlInputPath="$(MSBuildProjectDirectory)\Package.appxmanifest"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version"
+             Value="26.10.6012.267" />
+  </Target>
+</Project>

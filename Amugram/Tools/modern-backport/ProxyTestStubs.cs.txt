@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+namespace Telegram.Td.Api {
+ public class BaseObject {} public class Function : BaseObject {}
+ public class ProxyType {} public class ProxyTypeSocks5:ProxyType {} public class ProxyTypeHttp:ProxyType {} public class ProxyTypeMtproto:ProxyType {}
+ public class Proxy { public string Server; public int Port; public ProxyType Type; public Proxy(string s,int p,ProxyType t){Server=s;Port=p;Type=t;} }
+ public class AddedProxy:BaseObject {public int Id,LastUsedDate;public bool IsEnabled;public Proxy Proxy;}
+ public class AddedProxies:BaseObject {public List<AddedProxy> Proxies;}
+ public class Error:BaseObject {public string Message;public Error(int c,string m){Message=m;}}
+ public class Ok:BaseObject {} public class Seconds:BaseObject {public double SecondsValue=0.1;}
+ public class GetProxies:Function {} public class PingProxy:Function {public PingProxy(Proxy p){}}
+ public class AddProxy:Function {public Proxy Proxy;public bool Enable;public AddProxy(Proxy p,bool e,string c){Proxy=p;Enable=e;}}
+ public class EditProxy:Function {public int Id;public Proxy Proxy;public bool Enable;public EditProxy(int id,Proxy p,bool e,string c){Id=id;Proxy=p;Enable=e;}}
+ public class EnableProxy:Function {public int Id;public EnableProxy(int id){Id=id;}}
+ public class DisableProxy:Function {} public class RemoveProxy:Function {public int Id;public RemoveProxy(int id){Id=id;}}
+ public class ConnectionState {} public class ConnectionStateReady:ConnectionState {} public class ConnectionStateWaitingForNetwork:ConnectionState {}
+ public class ConnectionStateConnecting:ConnectionState {} public class ConnectionStateConnectingToProxy:ConnectionState {} public class ConnectionStateUpdating:ConnectionState {}
+ public class UpdateConnectionState {public ConnectionState State=new ConnectionStateReady();}
+ public class UpdateOption {public string Name;}
+ public class InternalLinkTypeProxy {public InternalLinkTypeProxy(Proxy p){}}
+ public class GetInternalLink:Function {public GetInternalLink(InternalLinkTypeProxy p,bool b){}}
+ public class HttpUrl:BaseObject {public string Url="https://example.com";}
+}
+namespace Amugram.Navigation {public class BindableBase { protected void Set<T>(ref T field,T value){ProxyTestState.CheckUI();field=value;} }}
+namespace Windows.UI.Xaml.Navigation {public enum NavigationMode {New}}
+namespace Windows.UI.Xaml.Controls {public enum ContentDialogResult {None,Primary}}
+namespace Windows.ApplicationModel.DataTransfer {public class DataPackage {public void SetText(string text){}}}
+namespace Amugram.Common {
+ public class RelayCommand {readonly Action a;public RelayCommand(Action action){a=action;}public void Execute(object x=null){a();}}
+ public class RelayCommand<T> {readonly Action<T> a;public RelayCommand(Action<T> action){a=action;}public void Execute(T x){a(x);}}
+ public static class ClipboardEx {public static void TrySetContent(object x){}}
+ public static class StartupDiagnostics {public static void Failure(Exception e,string where){Interlocked.Increment(ref ProxyTestState.Errors);}}
+}
+namespace Amugram.Collections {
+ public class MvxObservableCollection<T>:System.Collections.ObjectModel.ObservableCollection<T> {
+  public void ReplaceWith(IEnumerable<T> values){Clear();foreach(var value in values)Add(value);}
+  protected override void InsertItem(int i,T value){ProxyTestState.CheckUI();base.InsertItem(i,value);}
+  protected override void SetItem(int i,T value){ProxyTestState.CheckUI();base.SetItem(i,value);}
+  protected override void ClearItems(){ProxyTestState.CheckUI();base.ClearItems();}
+  protected override void RemoveItem(int i){ProxyTestState.CheckUI();base.RemoveItem(i);}
+ }
+}
+namespace Amugram.Services {
+ public static class WarpProxyService {
+  public static Task EnsureEntryAsync(IProtoService proto){return Task.CompletedTask;}
+  public static bool IsBuiltIn(Telegram.Td.Api.Proxy proxy){return proxy?.Server=="warp.test";}
+ }
+ public class LocaleService {
+  public static LocaleService Current=new LocaleService();
+  public string GetString(string key){return key;}
+ }
+ public static class TgWsProxyService {
+  public static Task EnsureEntryAsync(IProtoService proto){return Task.CompletedTask;}
+  public static bool IsBuiltIn(Telegram.Td.Api.Proxy proxy){return proxy != null && proxy.Server=="embedded.test";}
+ }
+
+ public interface IProtoService {Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.Function f);}
+ public interface ICacheService {Telegram.Td.Api.ConnectionState GetConnectionState();}
+ public interface ISettingsService {} public interface IEventAggregator {void Subscribe(object o);}
+ public interface IHandle<T> {}
+}
+namespace Amugram.ViewModels {
+ public class TLViewModelBase:Amugram.Navigation.BindableBase {
+  protected Amugram.Services.IProtoService ProtoService; protected Amugram.Services.ICacheService CacheService;
+  public TLViewModelBase(Amugram.Services.IProtoService p,Amugram.Services.ICacheService c,Amugram.Services.ISettingsService s,Amugram.Services.IEventAggregator a){ProtoService=p;CacheService=c;}
+  protected void BeginOnUIThread(Action action,Action fallback=null){
+   lock(ProxyTestState.UIBatch){bool old=ProxyTestState.UI.Value;ProxyTestState.UI.Value=true;try{action();}finally{ProxyTestState.UI.Value=old;}}
+  }
+  public virtual Task OnNavigatedToAsync(object p,Windows.UI.Xaml.Navigation.NavigationMode m,IDictionary<string,object>s){return Task.CompletedTask;}
+ }
+}
+namespace Amugram.Controls {
+ public static class MessagePopup {public static Task<Windows.UI.Xaml.Controls.ContentDialogResult> ShowAsync(params string[] x){return Task.FromResult(Windows.UI.Xaml.Controls.ContentDialogResult.Primary);}}
+}
+namespace Amugram.Views.Popups {
+ public class ProxyPopup {
+  public string Server="proxy.test";public int Port=443;public Telegram.Td.Api.ProxyType Type=new Telegram.Td.Api.ProxyTypeMtproto();
+  public ProxyPopup(){}public ProxyPopup(Amugram.ViewModels.Settings.ProxyViewModel p){Server=p.Server;Port=p.Port;Type=p.Type;}
+  public Task<Windows.UI.Xaml.Controls.ContentDialogResult> ShowQueuedAsync(){return Task.FromResult(Windows.UI.Xaml.Controls.ContentDialogResult.Primary);}
+ }
+ public class SharePopup {public static SharePopup GetForCurrentView(){return new SharePopup();}public Task ShowAsync(Uri u,string t){return Task.CompletedTask;}}
+}
+namespace Strings {
+ public static class Resources {
+  public const string ProxySettings="Proxy",OK="OK",DeleteProxy="Delete",AppName="App",Cancel="Cancel",Proxy="Proxy",LinkCopied="Copied",UseProxyTelegram="Proxy";
+ }
+}
+public static class ProxyTestState {
+ public static AsyncLocal<bool> UI=new AsyncLocal<bool>(); public static object UIBatch=new object(); public static int Errors;
+ public static void CheckUI(){if(!UI.Value)throw new Exception("UI mutation on worker");}
+}
+public class ProxyStore:Amugram.Services.IProtoService,Amugram.Services.ICacheService,Amugram.Services.IEventAggregator {
+ public List<Telegram.Td.Api.AddedProxy> Items=new List<Telegram.Td.Api.AddedProxy>();
+ public bool FailEnable,ThrowPing; public bool LastEditEnabled; int active,max;
+ public void Subscribe(object o){} public Telegram.Td.Api.ConnectionState GetConnectionState(){return new Telegram.Td.Api.ConnectionStateReady();}
+ public async Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.Function f){
+  await Task.Delay(5).ConfigureAwait(false);
+  if(f is Telegram.Td.Api.GetProxies)return new Telegram.Td.Api.AddedProxies{Proxies=Items};
+  if(f is Telegram.Td.Api.PingProxy){if(ThrowPing)throw new Exception("ping failed");return new Telegram.Td.Api.Seconds();}
+  if(f is Telegram.Td.Api.EnableProxy enable){
+   if(FailEnable)return new Telegram.Td.Api.Error(400,"enable failed");
+   foreach(var item in Items)item.IsEnabled=item.Id==enable.Id; return new Telegram.Td.Api.Ok();
+  }
+  if(f is Telegram.Td.Api.DisableProxy){foreach(var i in Items)i.IsEnabled=false;return new Telegram.Td.Api.Ok();}
+  if(f is Telegram.Td.Api.EditProxy edit){
+   LastEditEnabled=edit.Enable;var p=new Telegram.Td.Api.AddedProxy{Id=edit.Id,IsEnabled=edit.Enable,Proxy=edit.Proxy};
+   Items[Items.FindIndex(x=>x.Id==edit.Id)]=p;return p;
+  }
+  if(f is Telegram.Td.Api.AddProxy add){
+   int count=Interlocked.Increment(ref active);max=Math.Max(max,count);await Task.Delay(20);
+   if(add.Enable)foreach(var p in Items)p.IsEnabled=false;
+   var item=new Telegram.Td.Api.AddedProxy{Id=Items.Count+1,IsEnabled=add.Enable,Proxy=add.Proxy};
+   Items.Add(item);Interlocked.Decrement(ref active);return item;
+  }
+  return new Telegram.Td.Api.Ok();
+ }
+ public int MaxConcurrentAdds=>max;
+}
+public static class ProxyTests {
+ static void Assert(bool value,string message){if(!value)throw new Exception(message);}
+ static void UI(Action action){lock(ProxyTestState.UIBatch){ProxyTestState.UI.Value=true;try{action();}finally{ProxyTestState.UI.Value=false;}}}
+ static async Task Wait(Func<bool> done){for(int i=0;i<200&&!done();i++)await Task.Delay(10);Assert(done(),"Command did not finish");}
+ public static void Run(){RunAsync().GetAwaiter().GetResult();}
+ static async Task RunAsync(){
+  var store=new ProxyStore();store.Items.Add(new Telegram.Td.Api.AddedProxy{Id=1,IsEnabled=true,Proxy=new Telegram.Td.Api.Proxy("saved.test",443,new Telegram.Td.Api.ProxyTypeMtproto())});
+  Amugram.ViewModels.Settings.SettingsProxiesViewModel vm=null;
+  UI(()=>vm=new Amugram.ViewModels.Settings.SettingsProxiesViewModel(store,store,null,store));
+  await Task.Run(()=>vm.OnNavigatedToAsync(null,Windows.UI.Xaml.Navigation.NavigationMode.New,new Dictionary<string,object>()));
+  Assert(vm.SelectedItem.Id==1&&vm.Items[1].IsEnabled,"Loaded enabled proxy not retained on worker navigation");
+  vm.Handle(new Telegram.Td.Api.UpdateConnectionState());Assert(vm.Items[1].IsEnabled,"Connection update reset proxy");
+  UI(()=>vm.EditCommand.Execute(vm.Items[1]));await Wait(()=>store.LastEditEnabled);
+  await Task.Delay(40);Assert(vm.Items[1].IsEnabled,"Editing disabled saved proxy");
+  int before=ProxyTestState.Errors;store.FailEnable=true;
+  UI(()=>vm.EnableCommand.Execute(vm.Items[1]));await Wait(()=>ProxyTestState.Errors>before);
+  Assert(vm.SelectedItem.Id==1,"Failed enable changed selection");
+  store.ThrowPing=true;await Task.Run(()=>vm.OnNavigatedToAsync(null,Windows.UI.Xaml.Navigation.NavigationMode.New,new Dictionary<string,object>()));
+  Assert(vm.Items[1].Status is Amugram.ViewModels.Settings.ConnectionStatusError,"Ping exception not converted to status");
+  store.ThrowPing=false;store.FailEnable=false;
+  UI(()=>{vm.AddCommand.Execute();vm.AddCommand.Execute();});await Wait(()=>vm.Items.Count==4);
+  Assert(store.MaxConcurrentAdds==1,"Parallel commands not serialized");
+  store.ThrowPing=true;
+  store.Items.Add(new Telegram.Td.Api.AddedProxy{Id=4,IsEnabled=false,Proxy=new Telegram.Td.Api.Proxy("embedded.test",24000,new Telegram.Td.Api.ProxyTypeMtproto())});
+  var reopened=new Amugram.ViewModels.Settings.SettingsProxiesViewModel(store,store,null,store);
+  await Task.Run(()=>reopened.OnNavigatedToAsync(null,Windows.UI.Xaml.Navigation.NavigationMode.New,new Dictionary<string,object>()));
+  Assert(reopened.Items[4].Status is Amugram.ViewModels.Settings.ConnectionStatusReady,"Inactive embedded proxy pinged");
+  Assert(reopened.SelectedItem.Id==3,"Saved proxy not restored from TDLib after reopening");
+ }
+}
+

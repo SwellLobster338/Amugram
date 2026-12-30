@@ -42,6 +42,39 @@ namespace Amugram.ViewModels.Settings
         private string _storageUsage, _networkUsage;
         public string StorageUsage { get => _storageUsage; private set => Set(ref _storageUsage, value); }
         public string NetworkUsage { get => _networkUsage; private set => Set(ref _networkUsage, value); }
+
+        private bool _isAutoDownloadSectionLoaded;
+        public bool IsAutoDownloadSectionLoaded
+        {
+            get => _isAutoDownloadSectionLoaded;
+            set { if (Set(ref _isAutoDownloadSectionLoaded, value)) RaisePropertyChanged(nameof(IsDetailsLoading)); }
+        }
+
+        private bool _isDownloadAndStreamingSectionLoaded;
+        public bool IsDownloadAndStreamingSectionLoaded
+        {
+            get => _isDownloadAndStreamingSectionLoaded;
+            set { if (Set(ref _isDownloadAndStreamingSectionLoaded, value)) RaisePropertyChanged(nameof(IsDetailsLoading)); }
+        }
+
+        private bool _isAutoplaySectionLoaded;
+        public bool IsAutoplaySectionLoaded
+        {
+            get => _isAutoplaySectionLoaded;
+            set { if (Set(ref _isAutoplaySectionLoaded, value)) RaisePropertyChanged(nameof(IsDetailsLoading)); }
+        }
+
+        private bool _isOtherPreferencesSectionLoaded;
+        public bool IsOtherPreferencesSectionLoaded
+        {
+            get => _isOtherPreferencesSectionLoaded;
+            set { if (Set(ref _isOtherPreferencesSectionLoaded, value)) RaisePropertyChanged(nameof(IsDetailsLoading)); }
+        }
+
+        public bool IsDetailsLoading => !IsAutoDownloadSectionLoaded
+            || !IsDownloadAndStreamingSectionLoaded
+            || !IsAutoplaySectionLoaded
+            || !IsOtherPreferencesSectionLoaded;
         private SettingsDataAutoViewModel CreateAutoViewModel(IProtoService service, ICacheService cache, ISettingsService settings, IEventAggregator aggregator)
         {
             var child = new SettingsDataAutoViewModel(service, cache, settings, aggregator) { AutoSave = true };

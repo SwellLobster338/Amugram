@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build" ToolsVersion="15.0">
   <Import Project="..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.props" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.props')" />
   <PropertyGroup Label="Globals">
@@ -73,6 +73,7 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup />
+  <PropertyGroup Condition="'$(Platform)'=='x64'"><AmugramX64CallDefinitions>TGCALLS_W10M_CAMERA_ONLY=1;USE_RNNOISE=0;</AmugramX64CallDefinitions><AmugramX64FfmpegIncludes>..\Libraries\ffmpeg\include;</AmugramX64FfmpegIncludes></PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -81,9 +82,9 @@
       <WarningLevel>Level4</WarningLevel>
       <AdditionalOptions>%(AdditionalOptions) /bigobj</AdditionalOptions>
       <DisableSpecificWarnings>4996</DisableSpecificWarnings>
-      <PreprocessorDefinitions>_WINRT_DLL;WIN32_LEAN_AND_MEAN;WINRT_LEAN_AND_MEAN;_SILENCE_CXX17_RESULT_OF_DEPRECATION_WARNING;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;_USE_MATH_DEFINES;TGCALLS_UWP_DESKTOP;TGCALLS_W10M_AUDIO_ONLY=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_WINRT_DLL;WIN32_LEAN_AND_MEAN;WINRT_LEAN_AND_MEAN;_SILENCE_CXX17_RESULT_OF_DEPRECATION_WARNING;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;_USE_MATH_DEFINES;TGCALLS_UWP_DESKTOP;TGCALLS_W10M_AUDIO_ONLY=1;$(AmugramX64CallDefinitions)%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalUsingDirectories>$(WindowsSDK_WindowsMetadata);$(AdditionalUsingDirectories)</AdditionalUsingDirectories>
-      <AdditionalIncludeDirectories>..\Libraries\tgcalls\tgcalls;..\Libraries\tgcalls;$(WebRtcSrc);$(WebRtcOut)\gen;$(WebRtcSrc)\third_party\abseil-cpp;$(WebRtcSrc)\third_party\boringssl\src\include;$(WebRtcSrc)\third_party\libyuv\include;$(WebRtcSrc)\third_party\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(AmugramX64FfmpegIncludes)..\Libraries\tgcalls\tgcalls;..\Libraries\tgcalls;$(WebRtcSrc);$(WebRtcOut)\gen;$(WebRtcSrc)\third_party\abseil-cpp;$(WebRtcSrc)\third_party\boringssl\src\include;$(WebRtcSrc)\third_party\libyuv\include;$(WebRtcSrc)\third_party\zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
@@ -91,7 +92,7 @@
       <SubSystem>Console</SubSystem>
       <GenerateWindowsMetadata>false</GenerateWindowsMetadata>
       <ModuleDefinitionFile>VoipManager.def</ModuleDefinitionFile>
-      <AdditionalDependencies Condition="'$(Platform)'!='ARM'">avcodec.lib;avformat.lib;avutil.lib;swscale.lib;ole32.lib;oleaut32.lib;Kernel32.lib;mfreadwrite.lib;mfplat.lib;mfuuid.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies Condition="'$(Platform)'=='x64'">$(WebRtcLib);$(AmugramX64MediaLibDir)/avcodec.lib;$(AmugramX64MediaLibDir)/avformat.lib;$(AmugramX64MediaLibDir)/avutil.lib;$(AmugramX64MediaLibDir)/swscale.lib;$(AmugramX64MediaLibDir)/swresample.lib;$(AmugramX64MediaLibDir)/chromium-zlib.lib;bcrypt.lib;crypt32.lib;iphlpapi.lib;ws2_32.lib;runtimeobject.lib;ole32.lib;oleaut32.lib;Kernel32.lib;mfreadwrite.lib;mfplat.lib;mfuuid.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <DelayLoadDLLs>Mfplat.dll;MFReadWrite.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
     </Link>
   </ItemDefinitionGroup>
@@ -171,7 +172,7 @@
       <DependentUpon>GroupNetworkStateChangedEventArgs.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClInclude>
-    <ClInclude Include="GroupAudioLevelUpdatedEventArgs.h" Condition="'$(Platform)'=='ARM'">
+    <ClInclude Include="GroupAudioLevelUpdatedEventArgs.h">
       <DependentUpon>GroupAudioLevelUpdatedEventArgs.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClInclude>
@@ -304,7 +305,7 @@
     </ClCompile>
     <ClCompile Include="..\Libraries\tgcalls\tgcalls\platform\uwp\UwpScreenCapturer.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <ExcludedFromBuild Condition="'$(Platform)'=='ARM'">true</ExcludedFromBuild></ClCompile>
+      <ExcludedFromBuild Condition="'$(Platform)'=='ARM' or '$(Platform)'=='x64'">true</ExcludedFromBuild></ClCompile>
     <ClCompile Include="..\Libraries\tgcalls\tgcalls\group\GroupJoinPayloadInternal.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="..\Libraries\tgcalls\tgcalls\third-party\json11.cpp">
@@ -381,7 +382,7 @@
     <ClCompile Include="FrameReceivedEventArgs.cpp">
       <DependentUpon>FrameReceivedEventArgs.idl</DependentUpon>
       <SubType>Code</SubType></ClCompile>
-    <ClCompile Include="GroupAudioLevelUpdatedEventArgs.cpp" Condition="'$(Platform)'=='ARM'">
+    <ClCompile Include="GroupAudioLevelUpdatedEventArgs.cpp">
       <DependentUpon>GroupAudioLevelUpdatedEventArgs.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
@@ -458,7 +459,7 @@
     <Midl Include="BroadcastTimeRequestedEventArgs.idl" Condition="'$(Platform)'!='ARM'" />
     <Midl Include="FrameReceivedEventArgs.idl" />
     <Midl Include="GroupNetworkStateChangedEventArgs.idl" />
-    <Midl Include="GroupAudioLevelUpdatedEventArgs.idl" Condition="'$(Platform)'=='ARM'" />
+    <Midl Include="GroupAudioLevelUpdatedEventArgs.idl" />
     <Midl Include="VoipGroupDescriptorAudio.idl" Condition="'$(Platform)'=='ARM'" />
     <Midl Include="VoipGroupManagerAudio.idl" Condition="'$(Platform)'=='ARM'" />
     <Midl Include="MediaChannelDescriptionsRequestedEventArgs.idl" Condition="'$(Platform)'!='ARM'" />
@@ -534,5 +535,9 @@
     <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.props')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.props'))" />
     <Error Condition="!Exists('..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.CppWinRT.2.0.190620.2\build\native\Microsoft.Windows.CppWinRT.targets'))" />
     <Error Condition="!Exists('..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\Microsoft.Windows.ImplementationLibrary.1.0.260126.7\build\native\Microsoft.Windows.ImplementationLibrary.targets'))" />
+  </Target>
+  <Target Name="ValidateAmugramX64MediaInputs" BeforeTargets="Link" Condition="'$(Platform)'=='x64'">
+    <Error Condition="'$(AmugramX64MediaLibDir)'==''" Text="Set AmugramX64MediaLibDir to the verified x64 media input directory." />
+    <Error Condition="!Exists('$(AmugramX64MediaLibDir)/avcodec.lib') or !Exists('$(AmugramX64MediaLibDir)/avformat.lib') or !Exists('$(AmugramX64MediaLibDir)/avutil.lib') or !Exists('$(AmugramX64MediaLibDir)/swscale.lib') or !Exists('$(AmugramX64MediaLibDir)/swresample.lib') or !Exists('$(AmugramX64MediaLibDir)/chromium-zlib.lib')" Text="The x64 FFmpeg and zlib libraries are required." />
   </Target>
 </Project>

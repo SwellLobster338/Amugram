@@ -21,7 +21,8 @@
         <controls:PageHeader Text="{CustomResource Desktop.DataSettings}" />
     </local:HostedPage.Header>
 
-    <Grid Background="{StaticResource AmugramMobileCanvasBrush}">
+    <Grid Background="{StaticResource AmugramMobileCanvasBrush}"
+          Loaded="Page_Loaded">
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       VerticalScrollMode="Auto"
                       HorizontalScrollBarVisibility="Disabled"
@@ -55,6 +56,8 @@
                     </StackPanel>
                 </Border>
 
+                <StackPanel x:Name="AutoDownloadSection"
+                            x:Load="{x:Bind ViewModel.IsAutoDownloadSectionLoaded, Mode=OneWay}">
                 <TextBlock Text="{CustomResource AutomaticMediaDownload}"
                            Style="{StaticResource AmugramMobileSectionTextStyle}"
                            Margin="12,0,12,8" />
@@ -68,7 +71,6 @@
                                       Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                                       Margin="12,0"
                                       Style="{StaticResource CheckButtonStyle}" />
-                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0" />
                         <controls:DesktopSettingsButton
                             Description="{x:Bind ConvertAutoDownload(settings:AutoDownloadType.Photos, ViewModel.AutoDownload.Photos, 0), Mode=OneWay}"
                             IsEnabled="{x:Bind ViewModel.AutoDownloadEnabled, Mode=OneWay}"
@@ -132,7 +134,10 @@
                            TextWrapping="Wrap"
                            TextTrimming="None"
                            Margin="12,4,12,16" />
+                </StackPanel>
 
+                <StackPanel x:Name="DownloadAndStreamingSection"
+                            x:Load="{x:Bind ViewModel.IsDownloadAndStreamingSectionLoaded, Mode=OneWay}">
                 <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
                         Margin="0,0,0,4">
                     <controls:DesktopSettingsButton
@@ -170,7 +175,10 @@
                            TextWrapping="Wrap"
                            TextTrimming="None"
                            Margin="12,4,12,16" />
+                </StackPanel>
 
+                <StackPanel x:Name="AutoplaySection"
+                            x:Load="{x:Bind ViewModel.IsAutoplaySectionLoaded, Mode=OneWay}">
                 <TextBlock Text="{CustomResource AutoplayMedia}"
                            Style="{StaticResource AmugramMobileSectionTextStyle}"
                            Margin="12,0,12,8" />
@@ -184,7 +192,6 @@
                                       Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"
                                       Margin="12,0"
                                       Style="{StaticResource CheckButtonStyle}" />
-                        <Rectangle Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0" />
                         <ToggleSwitch IsOn="{x:Bind ViewModel.IsAutoPlayVideosEnabled, Mode=TwoWay}"
                                       Header="{CustomResource AutoplayVideo}"
                                       MinHeight="{StaticResource AmugramMobileRowMinimum}"
@@ -199,7 +206,10 @@
                            TextWrapping="Wrap"
                            TextTrimming="None"
                            Margin="12,0,12,16" />
+                </StackPanel>
 
+                <StackPanel x:Name="OtherPreferencesSection"
+                            x:Load="{x:Bind ViewModel.IsOtherPreferencesSectionLoaded, Mode=OneWay}">
                 <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
                         Margin="0,0,0,16">
                     <controls:DesktopSettingsButton
@@ -254,7 +264,31 @@
                         MinHeight="{StaticResource AmugramMobileRowMinimum}"
                         FontSize="{StaticResource AmugramMobileTypeBody}" />
                 </Border>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
+        <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
+                CornerRadius="{StaticResource AmugramMobileRadiusCard}"
+                Padding="16"
+                Margin="24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False"
+                AutomationProperties.Name="{CustomResource Loading}"
+                Visibility="{x:Bind ViewModel.IsDetailsLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                <ProgressRing Width="24"
+                              Height="24"
+                              IsActive="True"
+                              IsHitTestVisible="False" />
+                <TextBlock Text="{CustomResource Loading}"
+                           Style="{StaticResource AmugramMobileBodyTextStyle}"
+                           TextWrapping="Wrap"
+                           MaxWidth="220"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0" />
+            </StackPanel>
+        </Border>
     </Grid>
 </local:HostedPage>

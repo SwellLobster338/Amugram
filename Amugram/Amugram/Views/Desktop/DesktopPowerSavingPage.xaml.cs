@@ -12,6 +12,7 @@ using Amugram.Services;
 using Amugram.Controls;
 using Amugram.ViewModels.Settings;
 using Windows.System;
+using Windows.UI.Xaml;
 
 namespace Amugram.Views.Desktop
 {
@@ -42,7 +43,7 @@ namespace Amugram.Views.Desktop
 
         #endregion
 
-        private async void HeaderedControl_Click(object sender, DesktopTextUrlClickEventArgs e)
+        private async void HeaderedControl_Click(object sender, RoutedEventArgs e)
         {
             await Launcher.LaunchUriAsync(new Uri("ms-settings://easeofaccess-visualeffects"));
         }

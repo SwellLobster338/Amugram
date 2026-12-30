@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using System.Reactive.Linq;
 using Telegram.Td.Api;
@@ -31,6 +32,73 @@ namespace Amugram.Views.Chats
 {
     public sealed partial class ChatSharedMediaView : UserControl, INavigablePage, IFileDelegate
     {
+        private readonly ConditionalWeakTable<MediaCollection, MediaMonthGroups> _mediaGroups =
+            new ConditionalWeakTable<MediaCollection, MediaMonthGroups>();
+
+        private object CreateMediaGroups(MediaCollection source)
+        {
+            if (source == null) return null;
+            return _mediaGroups.GetValue(source, collection => new MediaMonthGroups(collection)).View;
+        }
+
+        [Windows.UI.Xaml.Data.Bindable]
+        public sealed class MediaMonth : ObservableCollection<Message>
+        {
+            public string Key { get; set; }
+            public DateTime Month { get; set; }
+        }
+
+        private sealed class MediaMonthGroups : ObservableCollection<MediaMonth>
+        {
+            private readonly MediaCollection _source;
+            private readonly Windows.UI.Xaml.Data.CollectionViewSource _viewSource;
+            public object View => _viewSource.View;
+
+            public MediaMonthGroups(MediaCollection source)
+            {
+                _source = source;
+                foreach (var message in source) AddMessage(message);
+                source.CollectionChanged += SourceChanged;
+                _viewSource = new Windows.UI.Xaml.Data.CollectionViewSource
+                {
+                    IsSourceGrouped = true,
+                    Source = this
+                };
+            }
+
+            private void SourceChanged(object sender, NotifyCollectionChangedEventArgs args)
+            {
+                if (args.Action == NotifyCollectionChangedAction.Add)
+                {
+                    foreach (var item in args.NewItems)
+                        if (item is Message message) AddMessage(message);
+                }
+                else
+                {
+                    Clear();
+                    foreach (var message in _source) AddMessage(message);
+                }
+            }
+
+            private void AddMessage(Message message)
+            {
+                if (message == null || message.Content is MessageHeaderDate) return;
+                var date = Utils.UnixTimestampToDateTime(message.Date);
+                var month = new DateTime(date.Year, date.Month, 1);
+                var group = this.FirstOrDefault(x => x.Month == month);
+                if (group == null)
+                {
+                    group = new MediaMonth { Month = month, Key = BindConvert.MonthGrouping(date) };
+                    var index = 0;
+                    while (index < Count && this[index].Month > month) index++;
+                    Insert(index, group);
+                }
+                if (group.Any(x => x.Id == message.Id)) return;
+                var position = group.Count;
+                while (position > 0 && group[position - 1].Id < message.Id) position--;
+                group.Insert(position, message);
+            }
+        }
         public ChatSharedMediaViewModel ViewModel => DataContext as ChatSharedMediaViewModel;
 
         public ChatSharedMediaView()
@@ -48,9 +116,6 @@ namespace Amugram.Views.Chats
             _tabs.Add(_musicHeader = new ChatSharedMediaTab { Title = Strings.Resources.SharedMusicTab2 });
             _tabs.Add(_voiceHeader = new ChatSharedMediaTab { Title = Strings.Resources.SharedVoiceTab2 });
             _tabs.Add(new ChatSharedMediaTab { Title = Services.LocaleService.Current.GetString("Additional.SharedPollTab") });
-
-            if (Services.SettingsService.Current.Diagnostics.LoadMediaImmediately)
-                LoadMedia.Visibility = Visibility.Collapsed;
 
             Header.ItemsSource = _tabs;
             Header.SelectedIndex = 0;
@@ -84,6 +149,9 @@ namespace Amugram.Views.Chats
         private MediaCollection _emptyStateVoice;
         private MediaCollection _emptyStatePolls;
         private bool _emptyStateUpdatePending;
+        private string _lastFilesStateTrace;
+        private int? _mediaTotalCount;
+        private long? _mediaStateChatId;
         private int _searchLifetime;
         private readonly List<IDisposable> _searchSubscriptions = new List<IDisposable>();
         private readonly List<ScrollViewer> _gestureScrollViewers = new List<ScrollViewer>();
@@ -123,7 +191,7 @@ namespace Amugram.Views.Chats
             {
                 var stories = Services.LocaleService.Current.GetString("Additional.BackportText230");
                 var archive = Services.LocaleService.Current.GetString("Desktop.ProfileStoriesArchive");
-                AddModernTab(stories, () => new ProfileStoriesGrid(ViewModel.ProtoService, chat.Id, true), navigation);
+                AddModernTab(stories, () => new ProfileStoriesGrid(ViewModel.ProtoService, chat.Id, true, false, false), navigation);
                 AddModernTab(archive, () => new ProfileStoriesGrid(ViewModel.ProtoService, chat.Id, true, true), navigation);
                 SelectModernTab(_modernTabs[0]);
                 return;
@@ -217,6 +285,8 @@ namespace Amugram.Views.Chats
             ActivateModernTab();
             AttachGestureToActiveScrollViewer();
             LoadPollsIfSelected();
+            EnsureSelectedLegacyCollection();
+            UpdateEmptyStateVisibility();
         }
 
         private void View_Unloaded(object sender, RoutedEventArgs e)
@@ -263,16 +333,38 @@ namespace Amugram.Views.Chats
                 return;
             }
 
+            if (_mediaStateChatId != chat.Id)
+            {
+                _mediaStateChatId = chat.Id;
+                _mediaTotalCount = null;
+                _mediaHeader.Subtitle = null;
+                _filesHeader.Subtitle = null;
+                _linksHeader.Subtitle = null;
+                _musicHeader.Subtitle = null;
+                _voiceHeader.Subtitle = null;
+                QueueEmptyStateUpdate();
+            }
+
             ViewModel.ProtoService.Send(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chat.Id, string.Empty, null, 0, 0, 1, new SearchMessagesFilterPhotoAndVideo(), 0), result =>
             {
+                if (!IsCurrentSharedCountChat(chat.Id)) return;
                 if (result is FoundChatMessages found)
+                {
                     _mediaHeader.Subtitle = found.TotalCount.ToString();
+                    _mediaTotalCount = found.TotalCount;
+                    QueueEmptyStateUpdate();
+                }
                 else if (result is Messages messages)
+                {
                     _mediaHeader.Subtitle = messages.TotalCount.ToString();
+                    _mediaTotalCount = messages.TotalCount;
+                    QueueEmptyStateUpdate();
+                }
             });
 
             ViewModel.ProtoService.Send(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chat.Id, string.Empty, null, 0, 0, 1, new SearchMessagesFilterDocument(), 0), result =>
             {
+                if (!IsCurrentSharedCountChat(chat.Id)) return;
                 if (result is FoundChatMessages found)
                     _filesHeader.Subtitle = found.TotalCount.ToString();
                 else if (result is Messages messages)
@@ -281,6 +373,7 @@ namespace Amugram.Views.Chats
 
             ViewModel.ProtoService.Send(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chat.Id, string.Empty, null, 0, 0, 1, new SearchMessagesFilterUrl(), 0), result =>
             {
+                if (!IsCurrentSharedCountChat(chat.Id)) return;
                 if (result is FoundChatMessages found)
                     _linksHeader.Subtitle = found.TotalCount.ToString();
                 else if (result is Messages messages)
@@ -289,6 +382,7 @@ namespace Amugram.Views.Chats
 
             ViewModel.ProtoService.Send(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chat.Id, string.Empty, null, 0, 0, 1, new SearchMessagesFilterAudio(), 0), result =>
             {
+                if (!IsCurrentSharedCountChat(chat.Id)) return;
                 if (result is FoundChatMessages found)
                     _musicHeader.Subtitle = found.TotalCount.ToString();
                 else if (result is Messages messages)
@@ -297,11 +391,17 @@ namespace Amugram.Views.Chats
 
             ViewModel.ProtoService.Send(Amugram.Common.TdExtensions.CreateLegacySearchChatMessages(chat.Id, string.Empty, null, 0, 0, 1, new SearchMessagesFilterVoiceNote(), 0), result =>
             {
+                if (!IsCurrentSharedCountChat(chat.Id)) return;
                 if (result is FoundChatMessages found)
                     _voiceHeader.Subtitle = found.TotalCount.ToString();
                 else if (result is Messages messages)
                     _voiceHeader.Subtitle = messages.TotalCount.ToString();
             });
+        }
+
+        private bool IsCurrentSharedCountChat(long chatId)
+        {
+            return _mediaStateChatId == chatId;
         }
 
         private readonly ObservableCollection<ChatSharedMediaTab> _tabs;
@@ -408,7 +508,7 @@ namespace Amugram.Views.Chats
             HeaderPanel.Margin = new Thickness(0);
 
             HeaderMedia.Padding = new Thickness(0, embedded ? 12 : embedded ? 12 + 8 : 8, 0, 0);
-            HeaderFiles.Padding = HeaderLinks.Padding = HeaderMusic.Padding = HeaderVoice.Padding = HeaderPolls.Padding = new Thickness(0, embedded ? 12 : embedded ? 12 + 16 : 16, 0, 8);
+            HeaderFiles.Padding = HeaderLinks.Padding = HeaderMusic.Padding = HeaderVoice.Padding = HeaderPolls.Padding = new Thickness(0);
             HeaderFiles.Radius = HeaderLinks.Radius = HeaderMusic.Radius = HeaderVoice.Radius = HeaderPolls.Radius = new CornerRadius(embedded ? 0 : 8, embedded ? 0 : 8, 8, 8);
         }
 
@@ -591,6 +691,7 @@ namespace Amugram.Views.Chats
 
         private IDisposable InitializeSearch(TextBox field, Func<SearchMessagesFilter> filter, int lifetime)
         {
+            // Layout is supplied by SharedMediaSearchStyle before the tab is shown.
             var observable = Observable.FromEventPattern<TextChangedEventArgs>(field, "TextChanged");
             return observable.Throttle(TimeSpan.FromMilliseconds(Constants.TypingTimeout)).ObserveOnDispatcher().Subscribe(x =>
             {
@@ -711,7 +812,7 @@ namespace Amugram.Views.Chats
 
         private void EmptyStateCollection_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(MediaCollection.IsLoading)) QueueEmptyStateUpdate();
+            if (e.PropertyName == nameof(MediaCollection.IsLoading) || e.PropertyName == nameof(MediaCollection.HasLoadError)) QueueEmptyStateUpdate();
         }
 
         private void QueueEmptyStateUpdate()
@@ -735,22 +836,34 @@ namespace Amugram.Views.Chats
 
         private void UpdateEmptyStateVisibility()
         {
-            MediaEmptyState.Visibility = ShouldShowEmptyState(_emptyStateMedia != null,
+            var mediaIsEmpty = ShouldShowMediaEmptyState(_emptyStateMedia != null && !_emptyStateMedia.HasLoadError,
                 _emptyStateMedia?.IsLoading ?? false, _emptyStateMedia?.Count ?? 0,
-                _emptyStateMedia?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
-            FilesEmptyState.Visibility = ShouldShowEmptyState(_emptyStateFiles != null,
+                _emptyStateMedia?.HasMoreItems ?? false, _mediaTotalCount);
+            MediaEmptyState.Visibility = mediaIsEmpty ? Visibility.Visible : Visibility.Collapsed;
+            var filesSelected = _selectedModernTab == null && ReferenceEquals(Header.SelectedItem, _filesHeader);
+            var filesWaiting = filesSelected && ViewModel?.Chat != null && (_emptyStateFiles == null || (_emptyStateFiles.Count == 0 && _emptyStateFiles.HasMoreItems && !_emptyStateFiles.HasLoadError));
+            FilesLoadingRing.IsActive = filesWaiting;
+            FilesLoadingRing.Visibility = filesWaiting ? Visibility.Visible : Visibility.Collapsed;
+            FilesLoadState.Visibility = filesWaiting || (filesSelected && (_emptyStateFiles?.HasLoadError ?? false)) ? Visibility.Visible : Visibility.Collapsed;
+            var filesStateTrace = "selected=" + filesSelected + ",headerIndex=" + Header.SelectedIndex + ",hasHeader=" + (_filesHeader != null) + ",collection=" + (_emptyStateFiles != null) + ",count=" + (_emptyStateFiles?.Count ?? -1) + ",loading=" + (_emptyStateFiles?.IsLoading ?? false) + ",more=" + (_emptyStateFiles?.HasMoreItems ?? false) + ",error=" + (_emptyStateFiles?.HasLoadError ?? false) + ",ring=" + FilesLoadingRing.Visibility + ",overlay=" + FilesLoadState.Visibility;
+            if (!string.Equals(_lastFilesStateTrace, filesStateTrace, StringComparison.Ordinal))
+            {
+                _lastFilesStateTrace = filesStateTrace;
+                StartupDiagnostics.Trace("shared.filesState " + filesStateTrace);
+            }
+            FilesEmptyState.Visibility = ShouldShowEmptyState(_emptyStateFiles != null && !_emptyStateFiles.HasLoadError,
                 _emptyStateFiles?.IsLoading ?? false, _emptyStateFiles?.Count ?? 0,
                 _emptyStateFiles?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
-            LinksEmptyState.Visibility = ShouldShowEmptyState(_emptyStateLinks != null,
+            LinksEmptyState.Visibility = ShouldShowEmptyState(_emptyStateLinks != null && !_emptyStateLinks.HasLoadError,
                 _emptyStateLinks?.IsLoading ?? false, _emptyStateLinks?.Count ?? 0,
                 _emptyStateLinks?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
-            MusicEmptyState.Visibility = ShouldShowEmptyState(_emptyStateMusic != null,
+            MusicEmptyState.Visibility = ShouldShowEmptyState(_emptyStateMusic != null && !_emptyStateMusic.HasLoadError,
                 _emptyStateMusic?.IsLoading ?? false, _emptyStateMusic?.Count ?? 0,
                 _emptyStateMusic?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
-            VoiceEmptyState.Visibility = ShouldShowEmptyState(_emptyStateVoice != null,
+            VoiceEmptyState.Visibility = ShouldShowEmptyState(_emptyStateVoice != null && !_emptyStateVoice.HasLoadError,
                 _emptyStateVoice?.IsLoading ?? false, _emptyStateVoice?.Count ?? 0,
                 _emptyStateVoice?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
-            PollsEmptyState.Visibility = ShouldShowEmptyState(_emptyStatePolls != null,
+            PollsEmptyState.Visibility = ShouldShowEmptyState(_emptyStatePolls != null && !_emptyStatePolls.HasLoadError,
                 _emptyStatePolls?.IsLoading ?? false, _emptyStatePolls?.Count ?? 0,
                 _emptyStatePolls?.HasMoreItems ?? false) ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -758,6 +871,18 @@ namespace Amugram.Views.Chats
         private static bool ShouldShowEmptyState(bool hasCollection, bool isLoading, int itemCount, bool hasMoreItems)
         {
             return hasCollection && !isLoading && itemCount == 0 && !hasMoreItems;
+        }
+
+        private static bool ShouldShowMediaEmptyState(bool hasCollection, bool isLoading, int itemCount, bool hasMoreItems, int? knownTotalCount)
+        {
+            return hasCollection && (ShouldShowEmptyState(hasCollection, isLoading, itemCount, hasMoreItems) ||
+                (knownTotalCount.HasValue && knownTotalCount.Value == 0 && !isLoading && itemCount == 0));
+        }
+
+        private async void RetryMedia_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.Tag is MediaCollection collection)
+                await collection.RetryAsync();
         }
 
         public void OnBackRequested(HandledRoutedEventArgs args)
@@ -930,7 +1055,22 @@ namespace Amugram.Views.Chats
             }
 
             args.ItemContainer.ContentTemplate = sender.ItemTemplateSelector.SelectTemplate(args.Item, args.ItemContainer);
+            if (ReferenceEquals(sender, ScrollingMedia))
+            {
+                args.ItemContainer.Width = double.NaN;
+                args.ItemContainer.Height = double.NaN;
+                args.ItemContainer.Margin = new Thickness(4);
+            }
             args.IsContainerPrepared = true;
+        }
+
+        private void MediaItemsPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!(sender is ItemsWrapGrid panel) || e.NewSize.Width <= 0) return;
+            var size = Math.Floor(e.NewSize.Width / 4);
+            if (size <= 0) return;
+            if (double.IsNaN(panel.ItemWidth) || Math.Abs(panel.ItemWidth - size) > 0.1) panel.ItemWidth = size;
+            if (double.IsNaN(panel.ItemHeight) || Math.Abs(panel.ItemHeight - size) > 0.1) panel.ItemHeight = size;
         }
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -997,7 +1137,7 @@ namespace Amugram.Views.Chats
                 subtitle.Text = type + " · " + BindConvert.Current.DateExtended(message.Date);
                 AutomationProperties.SetName(args.ItemContainer, title.Text + ", " + subtitle.Text);
             }
-            else if (message.Content is MessageHeaderDate && args.ItemContainer.ContentTemplateRoot is Border content && content.Child is TextBlock header)
+            else if (message.Content is MessageHeaderDate && args.ItemContainer.ContentTemplateRoot is TextBlock header)
             {
                 header.Text = BindConvert.MonthGrouping(Utils.UnixTimestampToDateTime(message.Date));
             }
@@ -1131,6 +1271,8 @@ namespace Amugram.Views.Chats
             SyncHeaderSelection();
             ActivateModernTab();
             if (_selectedModernTab == null) ScrollingHost_SelectionChanged(ScrollingHost, null);
+            EnsureSelectedLegacyCollection();
+            UpdateEmptyStateVisibility();
         }
 
         private int GetSwipeTarget(double horizontal, double vertical)
@@ -1261,20 +1403,45 @@ namespace Amugram.Views.Chats
             SyncHeaderSelection();
             LoadPollsIfSelected();
             AttachGestureToActiveScrollViewer();
-            if (!Services.SettingsService.Current.Diagnostics.LoadMediaImmediately &&
-                sender is FrameworkElement fe && fe.DataContext is ChatSharedMediaViewModel viewModel && viewModel.Chat != null)
-            { // Load all data, but media
-                if (ViewModel.Files == null)
-                    ViewModel.Find(new SearchMessagesFilterDocument(), null);
-                if (ViewModel.Links == null)
-                    ViewModel.Find(new SearchMessagesFilterUrl(), null);
-                if (ViewModel.Music == null)
-                    ViewModel.Find(new SearchMessagesFilterAudio(), null);
-                if (ViewModel.Voice == null)
-                    ViewModel.Find(new SearchMessagesFilterVoiceNote(), null);
+            var vm = ViewModel;
+            if (vm?.Chat == null) return;
+            switch (ScrollingHost.SelectedIndex)
+            {
+                case 0: if (vm.Media == null) vm.Find(new SearchMessagesFilterPhotoAndVideo(), null); break;
+                case 1:
+                    if (vm.Files == null) vm.Find(new SearchMessagesFilterDocument(), null);
+                    RefreshEmptyStateCollections();
+                    break;
+                case 2: if (vm.Links == null) vm.Find(new SearchMessagesFilterUrl(), null); break;
+                case 3: if (vm.Music == null) vm.Find(new SearchMessagesFilterAudio(), null); break;
+                case 4: if (vm.Voice == null) vm.Find(new SearchMessagesFilterVoiceNote(), null); break;
             }
         }
 
+        private void EnsureSelectedLegacyCollection()
+        {
+            var viewModel = ViewModel;
+            if (_selectedModernTab != null || viewModel?.Chat == null) return;
+
+            if (ReferenceEquals(Header.SelectedItem, _filesHeader))
+            {
+                if (viewModel.Files == null) viewModel.Find(new SearchMessagesFilterDocument(), null);
+                RefreshEmptyStateCollections();
+                UpdateEmptyStateVisibility();
+                return;
+            }
+
+            var index = Header.SelectedIndex - _modernTabs.Count;
+            if (index < 0 || index >= ScrollingHost.Items.Count) return;
+            switch (index)
+            {
+                case 0: if (viewModel.Media == null) viewModel.Find(new SearchMessagesFilterPhotoAndVideo(), null); break;
+                case 2: if (viewModel.Links == null) viewModel.Find(new SearchMessagesFilterUrl(), null); break;
+                case 3: if (viewModel.Music == null) viewModel.Find(new SearchMessagesFilterAudio(), null); break;
+                case 4: if (viewModel.Voice == null) viewModel.Find(new SearchMessagesFilterVoiceNote(), null); break;
+            }
+            RefreshEmptyStateCollections();
+        }
         private void LoadPollsIfSelected()
         {
             var viewModel = ViewModel;
@@ -1287,6 +1454,15 @@ namespace Amugram.Views.Chats
 
         private void Scrolling_Loaded(object sender, RoutedEventArgs e)
         {
+            if (ReferenceEquals(sender, ScrollingMedia))
+            {
+                var viewer = ScrollingMedia.GetScrollViewer();
+                if (viewer != null)
+                {
+                    viewer.ViewChanged -= ScrollViewer_ViewChanged;
+                    viewer.ViewChanged += ScrollViewer_ViewChanged;
+                }
+            }
             if (!_isEmbedded)
             {
                 return;
@@ -1297,7 +1473,7 @@ namespace Amugram.Views.Chats
 
             if (selector == ScrollingMedia)
             {
-                selector.ItemsPanelRoot.SizeChanged += ScrollingMedia_SizeChanged;
+                // Preserve offset zero so the first month and tile remain visible.
             }
             else if (selector == ScrollingFiles)
             {
@@ -1346,8 +1522,27 @@ namespace Amugram.Views.Chats
             scrollViewer.ViewChanged += ScrollViewer_ViewChanged;
         }
 
+        public void UpdateMediaViewport(ScrollViewer viewer)
+        {
+            if (viewer == null || _selectedModernTab != null || LegacyTabIndex() != 0) return;
+            if (viewer.ScrollableHeight - viewer.VerticalOffset < Math.Max(240, viewer.ViewportHeight))
+                LoadNextMediaPage();
+        }
+        private async void LoadNextMediaPage()
+        {
+            var media = ViewModel?.Media;
+            if (media == null || media.IsLoading || media.HasLoadError || !media.HasMoreItems) return;
+            try { await media.LoadMoreItemsAsync(50); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
+        }
         private void ScrollViewer_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
+            if (sender is ScrollViewer viewer && ScrollingMedia != null &&
+                ReferenceEquals(viewer, ScrollingMedia.GetScrollViewer()) &&
+                viewer.ScrollableHeight - viewer.VerticalOffset < Math.Max(240, viewer.ViewportHeight))
+            {
+                LoadNextMediaPage();
+            }
             ViewChanged?.Invoke(sender, e);
         }
 
@@ -1364,7 +1559,6 @@ namespace Amugram.Views.Chats
             if (ScrollingMedia?.ItemsPanelRoot != null)
             {
                 ScrollingMedia.ItemsPanelRoot.MinHeight = e.NewSize.Height + 12;
-                ScrollingMedia.GetScrollViewer().ChangeView(null, 12, null, true);
             }
 
             if (ScrollingFiles?.ItemsPanelRoot != null)
@@ -1405,15 +1599,6 @@ namespace Amugram.Views.Chats
             {
                 _tab.GetSelector().ItemsPanelRoot.SizeChanged -= Tab_SizeChanged;
                 _tab.GetScrollViewer().ChangeView(null, 12, null, true);
-            }
-        }
-
-        private void ScrollingMedia_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            if (ScrollingMedia.GetScrollViewer().VerticalOffset < 12)
-            {
-                ScrollingMedia.ItemsPanelRoot.SizeChanged -= ScrollingMedia_SizeChanged;
-                ScrollingMedia.GetScrollViewer().ChangeView(null, 12, null, true);
             }
         }
 
@@ -1467,27 +1652,36 @@ namespace Amugram.Views.Chats
             }
         }
 
-        private async void Button_Click(object sender, RoutedEventArgs e)
-        {
-            LoadMedia.IsEnabled = false;
 
-            try
-            {
-                await ViewModel.LoadAllMediaAsync();
-                LoadMedia.Visibility = Visibility.Collapsed;
-            }
-            finally
-            {
-                LoadMedia.IsEnabled = true;
-            }
-        }
     }
 
-    public class ChatSharedMediaTab
+    public class ChatSharedMediaTab : INotifyPropertyChanged
     {
+        private readonly CoreDispatcher _dispatcher = Window.Current?.Dispatcher;
+        private string _subtitle;
+
         public string Title { get; set; }
 
-        public string Subtitle { get; set; }
+        public string Subtitle
+        {
+            get => _subtitle;
+            set
+            {
+                if (_subtitle == value) return;
+                _subtitle = value;
+                if (_dispatcher != null && !_dispatcher.HasThreadAccess)
+                {
+                    _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Subtitle))));
+                }
+                else
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Subtitle)));
+                }
+            }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
     }
 
     public interface IProfileTab

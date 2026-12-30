@@ -268,6 +268,24 @@ namespace Amugram.Common
                 return;
             }
 
+            if (MiniAppHomeScreen.TryGetActivation(args, out var miniAppSession, out var botId, out var link))
+            {
+                var active = _lifetime.ActiveItem;
+                var origin = service.Frame.Content;
+                bool IsCurrent() => _lifetime.ActiveItem.Id == miniAppSession &&
+                    ReferenceEquals(_lifetime.ActiveItem.ProtoService, active.ProtoService) &&
+                    ReferenceEquals(service.Frame.Content, origin);
+                if (active.Id != miniAppSession || !IsCurrent()) return;
+                if (!await MiniAppHomeScreen.VerifyActivationAsync(active.ProtoService, botId, link, IsCurrent) || !IsCurrent())
+                {
+                    if (IsCurrent() && !(service.Frame.Content is MainPage)) service.NavigateToMain(null);
+                    return;
+                }
+                if (service.Frame.Content is MainPage mainPage) mainPage.Activate(link.AbsoluteUri);
+                else service.NavigateToMain(link.AbsoluteUri);
+                return;
+            }
+
             if (args is ShareTargetActivatedEventArgs share)
             {
                 var package = new DataPackage();

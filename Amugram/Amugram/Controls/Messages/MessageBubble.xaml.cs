@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -78,6 +78,20 @@ namespace Amugram.Controls.Messages
                 UpdateMessageHeader(message);
                 UpdateMessageReply(message);
                 UpdateMessageContent(message);
+                var content = message.GeneratedContent ?? message.Content;
+                if (content is MessageVideoNote)
+                {
+                    // Video notes are light media and have no speech bubble to
+                    // establish their edge. Keep their media frame on the same
+                    // trailing/leading edge as the enclosing message row.
+                    Media.HorizontalAlignment = message.IsOutgoing
+                        ? HorizontalAlignment.Right
+                        : HorizontalAlignment.Left;
+                }
+                else
+                {
+                    Media.HorizontalAlignment = HorizontalAlignment.Stretch;
+                }
                 UpdateMediaSpoiler(message);
                 UpdateMessageInteractionInfo(message);
 
@@ -400,7 +414,7 @@ namespace Amugram.Controls.Messages
                     shown = true;
                 }
             }
-            else if (!light && message.IsChannelPost && chat.Type is ChatTypeSupergroup && string.IsNullOrEmpty(message.ForwardInfo?.PublicServiceAnnouncementType))
+            else if (!light && message.IsChannelPost && chat.Type is ChatTypeSupergroup && message.ForwardInfo == null)
             {
                 var hyperlink = new Hyperlink();
                 hyperlink.Inlines.Add(new Run { Text = message.ProtoService.GetTitle(chat) });
@@ -488,7 +502,7 @@ namespace Amugram.Controls.Messages
                 {
                     paragraph.Inlines.Add(new Run
                     {
-                        Text = "Переслано от:\u00A0",
+                        Text = string.Format(LocaleService.Current.GetString("Additional.TopicHistoryForwardContext"), string.Empty).TrimEnd(),
                         FontWeight = FontWeights.Normal
                     });
 
@@ -496,6 +510,7 @@ namespace Amugram.Controls.Messages
                     {
                         PsaInfo.Visibility = Visibility.Collapsed;
                     }
+                    paragraph.Inlines.Add(new LineBreak());
                 }
 
                 if (message.ForwardInfo.PublicServiceAnnouncementType.Length > 0)
@@ -519,7 +534,6 @@ namespace Amugram.Controls.Messages
                         {
                             ForwardPhoto.Source = PlaceholderHelper.GetUser(message.ProtoService, photoUser, 22);
                             ForwardPhoto.Visibility = Visibility.Visible;
-                            HeaderLabel.Margin = new Thickness(28, 0, 0, 2);
                         }
                     }
                     else if (message.ForwardInfo?.Origin is MessageOriginChat photoChatOrigin &&
@@ -527,14 +541,12 @@ namespace Amugram.Controls.Messages
                     {
                         ForwardPhoto.Source = PlaceholderHelper.GetChat(message.ProtoService, photoChat, 22);
                         ForwardPhoto.Visibility = Visibility.Visible;
-                        HeaderLabel.Margin = new Thickness(28, 0, 0, 2);
                     }
                     else if (message.ForwardInfo?.Origin is MessageOriginChannel photoChannelOrigin &&
                         message.ProtoService.GetChat(photoChannelOrigin.ChatId) is Chat photoChannel)
                     {
                         ForwardPhoto.Source = PlaceholderHelper.GetChat(message.ProtoService, photoChannel, 22);
                         ForwardPhoto.Visibility = Visibility.Visible;
-                        HeaderLabel.Margin = new Thickness(28, 0, 0, 2);
                     }
                 }
 
@@ -560,6 +572,11 @@ namespace Amugram.Controls.Messages
                     bold = false;
                 }
 
+                if (ForwardPhoto?.Visibility == Visibility.Visible)
+                {
+                    paragraph.Inlines.Add(new InlineUIContainer { Child = new Border { Width = 28, Height = 1 } });
+                }
+
                 var hyperlink = new Hyperlink();
                 hyperlink.Inlines.Add(new Run { Text = title, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal });
                 hyperlink.UnderlineStyle = UnderlineStyle.None;
@@ -572,6 +589,12 @@ namespace Amugram.Controls.Messages
                     message.ProtoService.GetUser(forwardedUser.SenderUserId) is User forwardedStatusUser)
                 {
                     AppendEmojiStatus(message, forwardedStatusUser, paragraph, 18);
+                }
+
+                if (message.ForwardInfo?.Origin is MessageOriginChannel forwardedChannel &&
+                    message.ProtoService.GetChat(forwardedChannel.ChatId) is Chat forwardedChat)
+                {
+                    AppendEmojiStatus(message, forwardedChat, paragraph, 18);
                 }
 
                 forward = true;
@@ -1004,7 +1027,7 @@ namespace Amugram.Controls.Messages
                     row.Children.Add(new TextBlock
                     {
                         Text = emoji.Emoji,
-                        FontFamily = App.Current.Resources["EmojiThemeFontFamily"] as FontFamily,
+                        FontFamily = App.Current.Resources["SelectedEmojiFontFamily"] as FontFamily,
                         FontSize = 16,
                         VerticalAlignment = VerticalAlignment.Center
                     });
@@ -1039,7 +1062,7 @@ namespace Amugram.Controls.Messages
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground = reaction.IsChosen
                         ? GetBrush("MessageForegroundLinkBrush")
-                        : GetBrush("MessageSubtleLabelBrush"),
+                        : GetBrush("MessageForegroundBrush"),
                     FontSize = 13
                 });
 
@@ -1365,14 +1388,14 @@ namespace Amugram.Controls.Messages
                     foreach (var entity in (bigEmoji.Text.Entities ?? new TextEntity[0]).Where(x => x?.Type is TextEntityTypeCustomEmoji).OrderBy(x => x.Offset))
                     {
                         if (entity.Offset < previous || entity.Offset < 0 || entity.Length <= 0 || (long)entity.Offset + entity.Length > bigEmoji.Text.Text.Length) continue;
-                        if (entity.Offset > previous) row.Children.Add(new TextBlock { Text = bigEmoji.Text.Text.Substring(previous, entity.Offset - previous), FontSize = 32, FontFamily = Message.FontFamily });
+                        if (entity.Offset > previous) row.Children.Add(CreateEmojiAwareTextBlock(bigEmoji.Text.Text.Substring(previous, entity.Offset - previous), 32));
                         var id = ((TextEntityTypeCustomEmoji)entity.Type).CustomEmojiId;
                         var holder = CustomEmojiInlineHelper.CreatePlaceholder(bigEmoji.Text.Text.Substring(entity.Offset, entity.Length), 40);
                         if (!targets.TryGetValue(id, out var holders)) targets[id] = holders = new List<ContentControl>();
                         holders.Add(holder); row.Children.Add(holder);
                         previous = entity.Offset + entity.Length;
                     }
-                    if (previous < bigEmoji.Text.Text.Length) row.Children.Add(new TextBlock { Text = bigEmoji.Text.Text.Substring(previous), FontSize = 32, FontFamily = Message.FontFamily });
+                    if (previous < bigEmoji.Text.Text.Length) row.Children.Add(CreateEmojiAwareTextBlock(bigEmoji.Text.Text.Substring(previous), 32));
                     Media.Child = row;
                     CustomEmojiInlineHelper.LoadAsync(message, targets, 40, false);
                 }
@@ -1457,7 +1480,11 @@ namespace Amugram.Controls.Messages
 
         public void UpdateFile(MessageViewModel message, File file)
         {
-            foreach (var rich in _richMedia.ToArray()) rich.UpdateFile(rich.Message, file);
+            if (_richMedia.Count > 0)
+            {
+                var snapshot = _richMediaSnapshot ?? (_richMediaSnapshot = _richMedia.ToArray());
+                foreach (var rich in snapshot) rich.UpdateFile(rich.Message, file);
+            }
             if (Media.Child is IContentWithFile content)
             {
                 content.UpdateFile(message, file);
@@ -1473,6 +1500,7 @@ namespace Amugram.Controls.Messages
         {
             _richTextGeneration++;
             _richMedia.Clear();
+            _richMediaSnapshot = null;
             Span.Inlines.Clear();
             Span.FontSize = Message.FontSize;
 
@@ -1614,7 +1642,6 @@ namespace Amugram.Controls.Messages
             var rich = new RichTextBlock
             {
                 Style = Message.Style,
-                FontFamily = Message.FontFamily,
                 Foreground = GetBrush("MessageForegroundBrush"),
                 TextAlignment = TextAlignment.DetectFromContent,
                 TextWrapping = TextWrapping.Wrap
@@ -1757,7 +1784,6 @@ namespace Amugram.Controls.Messages
             var block = new RichTextBlock
             {
                 Style = Message.Style,
-                FontFamily = Message.FontFamily,
                 Foreground = GetBrush("MessageForegroundBrush"),
                 TextAlignment = TextAlignment.DetectFromContent,
                 TextWrapping = TextWrapping.Wrap
@@ -1769,19 +1795,16 @@ namespace Amugram.Controls.Messages
 
             if (paragraph.Kind == TextParagraphKind.Code)
             {
+                block.TextWrapping = TextWrapping.NoWrap;
                 var data = paragraph.Text;
-                var hyperlink = new Hyperlink
-                {
-                    UnderlineStyle = UnderlineStyle.None,
-                    Foreground = GetBrush("MessageForegroundBrush")
-                };
-
-                hyperlink.Click += (s, args) => MessageHelper.CopyText(data);
-                hyperlink.Inlines.Add(new Run { Text = data });
+                var code = new Span();
+                if (!CodeSyntaxHighlighter.Apply(code, data, paragraph.Language, GetBrush("MessageForegroundBrush")))
+                    code.Inlines.Add(new Run { Text = data });
 
                 block.FontFamily = new FontFamily("Consolas");
                 block.FontSize = Math.Max(10, (double)App.Current.Resources["MessageFontSize"] - 1);
-                local = hyperlink;
+                block.IsTextSelectionEnabled = true;
+                local = code;
             }
             else
             {
@@ -1823,7 +1846,7 @@ namespace Amugram.Controls.Messages
             {
                 border.Background = MakeTranslucentBrush("MessageForegroundBrush", 0x14);
                 border.Padding = new Thickness(8, 5, 7, 7);
-                border.Child = WithCodeLanguage(block, paragraph.Language);
+                border.Child = WithCodeHeader(block, paragraph.Language, paragraph.Text);
             }
 
             return border;
@@ -1903,25 +1926,49 @@ namespace Amugram.Controls.Messages
             return grid;
         }
 
-        private FrameworkElement WithCodeLanguage(RichTextBlock block, string language)
+        private FrameworkElement WithCodeHeader(RichTextBlock block, string language, string code)
         {
-            if (string.IsNullOrEmpty(language))
+            var header = new Grid();
+            header.ColumnDefinitions.Add(new ColumnDefinition());
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (!string.IsNullOrEmpty(language))
             {
-                return block;
+                header.Children.Add(new TextBlock
+                {
+                    Text = language,
+                    Foreground = GetBrush("MessageHeaderForegroundBrush"),
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center
+                });
             }
 
-            var label = new TextBlock
+            var copy = new Button
             {
-                Text = language,
+                Content = Strings.Resources.Copy,
                 Foreground = GetBrush("MessageHeaderForegroundBrush"),
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 11,
-                Margin = new Thickness(0, 0, 0, 5)
+                Background = new SolidColorBrush(Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(8, 3, 0, 3),
+                FontSize = 12,
+                IsEnabled = !string.IsNullOrEmpty(code)
             };
+            copy.Click += (sender, args) => MessageHelper.CopyText(code);
+            Grid.SetColumn(copy, 1);
+            header.Children.Add(copy);
 
             var stack = new StackPanel();
-            stack.Children.Add(label);
-            stack.Children.Add(block);
+            stack.Children.Add(header);
+            var scroll = new ScrollViewer
+            {
+                Content = block,
+                MaxWidth = RichWidth,
+                HorizontalScrollMode = ScrollMode.Enabled,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollMode = ScrollMode.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+            };
+            stack.Children.Add(scroll);
             return stack;
         }
 
@@ -1956,7 +2003,7 @@ namespace Amugram.Controls.Messages
                     return ReplaceEntities(message, span, text, entities.Entities, out adjust);
                 }
 
-                Span.Inlines.Add(new Run { Text = text });
+                AppendEmojiAwareInlines(Span.Inlines, text);
 
                 adjust = false;
                 return true;
@@ -2010,7 +2057,7 @@ namespace Amugram.Controls.Messages
             {
                 if (entity.Offset > previous)
                 {
-                    span.Inlines.Add(new Run { Text = text.Substring(previous, entity.Offset - previous) });
+                    AppendEmojiAwareInlines(span.Inlines, text.Substring(previous, entity.Offset - previous));
                 }
 
                 if (entity.Length + entity.Offset > text.Length)
@@ -2203,7 +2250,8 @@ namespace Amugram.Controls.Messages
                         // Keep nested italic only when Telegram supplied an Italic entity.
                     }
 
-                    local.Inlines.Add(run);
+                    if (entity.HasFlag(TextStyle.Spoiler)) local.Inlines.Add(run);
+                    else AppendEmojiAwareInlines(local.Inlines, run);
 
                     if (entity.Type is TextEntityTypeHashtag)
                     {
@@ -2247,7 +2295,7 @@ namespace Amugram.Controls.Messages
 
             if (text.Length > previous)
             {
-                span.Inlines.Add(new Run { Text = text.Substring(previous) });
+                AppendEmojiAwareInlines(span.Inlines, text.Substring(previous));
             }
 
             if (customEmojiTargets.Count > 0)
@@ -2306,6 +2354,42 @@ namespace Amugram.Controls.Messages
             return true;
         }
 
+        private static void AppendEmojiAwareInlines(InlineCollection target, string text)
+        {
+            EmojiFontFallback.AppendSelectedEmojiInlines(target, text);
+        }
+
+        private static void AppendEmojiAwareInlines(InlineCollection target, Run styled)
+        {
+            var segments = EmojiFontFallback.SplitSelectedEmoji(styled.Text);
+            if (segments == null)
+            {
+                target.Add(styled);
+                return;
+            }
+
+            foreach (var segment in segments)
+            {
+                var run = new Run
+                {
+                    Text = styled.Text.Substring(segment.Start, segment.Length),
+                    FontWeight = styled.FontWeight,
+                    FontStyle = styled.FontStyle,
+                    Foreground = styled.Foreground,
+                    TextDecorations = styled.TextDecorations
+                };
+                if (segment.FontFamily != null) run.FontFamily = segment.FontFamily;
+                else if (styled.FontFamily != null) run.FontFamily = styled.FontFamily;
+                target.Add(run);
+            }
+        }
+
+        private static TextBlock CreateEmojiAwareTextBlock(string text, double fontSize)
+        {
+            var block = new TextBlock { FontSize = fontSize, TextWrapping = TextWrapping.NoWrap };
+            EmojiFontFallback.ApplySelectedEmoji(block, text);
+            return block;
+        }
         private bool AdjustEmojis(Span span, string text)
         {
             if (SettingsService.Current.IsLargeEmojiEnabled && Emoji.TryCountEmojis(text, out int count, 3))
@@ -2610,7 +2694,7 @@ namespace Amugram.Controls.Messages
             SetTextRow(2);
 
             Span.Inlines.Clear();
-            Span.Inlines.Add(new Run { Text = message });
+            AppendEmojiAwareInlines(Span.Inlines, message);
 
             if (ApiInfo.FlowDirection == FlowDirection.LeftToRight && MessageHelper.IsAnyCharacterRightToLeft(message))
             {
@@ -2638,7 +2722,7 @@ namespace Amugram.Controls.Messages
             Grid.SetRow(Footer, 2);
             SetTextRow(2);
             Span.Inlines.Clear();
-            Span.Inlines.Add(new Run { Text = message });
+            AppendEmojiAwareInlines(Span.Inlines, message);
 
             if (ApiInfo.FlowDirection == FlowDirection.LeftToRight && MessageHelper.IsAnyCharacterRightToLeft(message))
             {
@@ -2654,7 +2738,7 @@ namespace Amugram.Controls.Messages
             HeaderParagraph.Inlines.Add(new Run { Text = Strings.Resources.From + " ", FontWeight = FontWeights.Normal });
 
             var hyperlink = new Hyperlink();
-            hyperlink.Inlines.Add(new Run { Text = forwarded });
+            AppendEmojiAwareInlines(hyperlink.Inlines, forwarded);
             hyperlink.UnderlineStyle = UnderlineStyle.None;
             hyperlink.Foreground = GetBrush("MessageHeaderForegroundBrush");
             //hyperlink.Click += (s, args) => FwdFrom_Click(message);
@@ -2692,7 +2776,7 @@ namespace Amugram.Controls.Messages
             Grid.SetRow(Footer, 2);
             SetTextRow(2);
             Span.Inlines.Clear();
-            Span.Inlines.Add(new Run { Text = message });
+            AppendEmojiAwareInlines(Span.Inlines, message);
 
             if (ApiInfo.FlowDirection == FlowDirection.LeftToRight && MessageHelper.IsAnyCharacterRightToLeft(message))
             {

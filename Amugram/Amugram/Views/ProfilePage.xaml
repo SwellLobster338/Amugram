@@ -14,7 +14,7 @@
     <local:HostedPage.Resources>
         <Style x:Key="ProfileSectionStyle" TargetType="controls:HeaderedControl">
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Radius" Value="0"/>
+            <Setter Property="Radius" Value="{StaticResource AmugramMobileRadiusCard}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="controls:HeaderedControl">
@@ -105,7 +105,6 @@
                             x:Name="TitleInfo"
                             Foreground="{ThemeResource PageHeaderForegroundBrush}"
                             Style="{StaticResource BaseTextBlockStyle}"
-                            FontFamily="{ThemeResource EmojiThemeFontFamily}"
                             TextWrapping="NoWrap"
                             TextTrimming="CharacterEllipsis"
                             MaxLines="1"/>
@@ -270,7 +269,7 @@
                                                    TextTrimming="CharacterEllipsis"
                                                    IsTextSelectionEnabled="True"
                                                    Style="{StaticResource AmugramMobileTitleTextStyle}"
-                                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"/>
+                                                   />
                                         <ContentControl x:Name="EmojiStatus"
                                                         Grid.Column="1"
                                                         Width="19"
@@ -369,6 +368,28 @@
                         x:Name="ProfileDetailsSection"
                         EdgeToEdge="False"
                         Margin="0,8,0,0">
+                        <Button x:Name="MainMiniAppButton" Visibility="Collapsed"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                MinHeight="48" Padding="12,4" Style="{StaticResource EmptyButtonStyle}"
+                                Click="MainMiniApp_Click">
+                            <TextBlock x:Name="MainMiniAppLabel" Text="Open App" VerticalAlignment="Center"/>
+                        </Button>
+                        <Button x:Name="PersonalChatButton" Visibility="Collapsed"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                MinHeight="56" Padding="12,4" Style="{StaticResource EmptyButtonStyle}"
+                                Click="PersonalChat_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="48"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="24"/>
+                                </Grid.ColumnDefinitions>
+                                <controls:ProfilePicture x:Name="PersonalChatPhoto" Width="36" Height="36" HorizontalAlignment="Left"/>
+                                <TextBlock x:Name="PersonalChatTitle" Grid.Column="1" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Button>
                         <Grid x:Name="DescriptionPanel" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="48"/>
@@ -403,7 +424,6 @@
                                            ContextMenuOpening="About_ContextMenuOpening"
                                            Padding="0,12,12,12"
                                            Style="{StaticResource BodyRichTextBlockStyle}"
-                                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                            Grid.Column="1">
                                 <Paragraph>
                                     <Span x:Name="DescriptionSpan"/>
@@ -482,7 +502,8 @@
                         <Grid x:Name="NotificationsPanel">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="48"/>
-                                <ColumnDefinition/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock
                                 x:Name="NotificationGlyph"
@@ -493,13 +514,19 @@
                                 Text="&#xEA8F;"
                                 FontFamily="{StaticResource SymbolThemeFontFamily}"/>
 
+                            <TextBlock Grid.Column="1"
+                                       Text="{CustomResource Notifications}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap" />
                             <ToggleSwitch x:Name="Notifications"
-                                          Padding="48,8,12,8"
-                                          Header="{CustomResource Notifications}"
+                                          Grid.Column="2"
+                                          Padding="0"
+                                          MinWidth="56"
+                                          Width="56"
+                                          AutomationProperties.Name="{CustomResource Notifications}"
                                           Style="{StaticResource CheckButtonStyle}"
                                           Toggled="Notifications_Toggled"
-                                          MinHeight="56"
-                                          Grid.ColumnSpan="2"/>
+                                          MinHeight="56"/>
                         </Grid>
                     </controls:HeaderedControl>
 

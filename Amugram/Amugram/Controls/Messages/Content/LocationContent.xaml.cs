@@ -34,6 +34,9 @@ namespace Amugram.Controls.Messages.Content
             var latitude = location.Location.Latitude.ToString(CultureInfo.InvariantCulture);
             var longitude = location.Location.Longitude.ToString(CultureInfo.InvariantCulture);
 
+            Coordinates.Text = latitude + ", " + longitude;
+            MapFallback.Visibility = Visibility.Visible;
+            PinMarker.Visibility = Visibility.Collapsed;
             Texture.Source = new BitmapImage(new Uri(string.Format("https://dev.virtualearth.net/REST/v1/Imagery/Map/Road/{0},{1}/{2}?mapSize={3}&key=FgqXCsfOQmAn9NRf4YJ2~61a_LaBcS6soQpuLCjgo3g~Ah_T2wZTc8WqNe9a_yzjeoa5X00x4VJeeKH48wAO1zWJMtWg6qN-u4Zn9cmrOPcL", latitude, longitude, 15, "320,200")));
             Texture.Constraint = message;
 
@@ -73,6 +76,20 @@ namespace Amugram.Controls.Messages.Content
                 PinDot.Visibility = Visibility.Visible;
                 PinPhoto.Source = null;
             }
+        }
+
+        private void Map_ImageOpened(object sender, RoutedEventArgs e)
+        {
+            MapFallback.Visibility = Visibility.Collapsed;
+            PinMarker.Visibility = Visibility.Visible;
+        }
+
+        private void Map_ImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            // Keep the coordinates and the existing tap-to-open action usable
+            // when the map service, key or network is unavailable.
+            MapFallback.Visibility = Visibility.Visible;
+            PinMarker.Visibility = Visibility.Collapsed;
         }
 
         public bool IsValid(MessageContent content, bool primary)

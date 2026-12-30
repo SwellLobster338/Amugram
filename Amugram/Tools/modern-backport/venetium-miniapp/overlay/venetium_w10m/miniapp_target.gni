@@ -1,0 +1,154 @@
+# Copyright 2026 The Venetium-W10M Authors. GPL-3.0 (see LICENSE).
+#
+# Import from //venetium_w10m/BUILD.gn to build the Mini Apps-only embedder.
+# Unlike :venetium_engine, this target has no Chrome interface, Chrome browser
+# layer, Chrome resource paks, or Chrome browser resources. The generic engine
+# pak remains available for Content, Blink, and UI strings/resources.
+#
+# This is a candidate target: it intentionally reuses the existing Venetium
+# Content embedder implementation. No existing BUILD.gn target is changed here.
+
+
+
+template("venetium_miniapp_engine") {
+  shared_library(target_name) {
+    output_name = "venetium_engine"
+    defines = [ "VENETIUM_W10M_ENGINE_IMPLEMENTATION" ]
+
+    sources = [
+      "app/vw_content_client.cc",
+      "app/vw_content_client.h",
+      "app/vw_main.cc",
+      "app/vw_main_delegate.cc",
+      "app/vw_main_delegate.h",
+      "browser/vw_browser.cc",
+      "browser/vw_browser.h",
+      "browser/vw_browser_client.cc",
+      "browser/vw_browser_client.h",
+      "browser/vw_browser_context.cc",
+      "browser/vw_browser_context.h",
+      "browser/vw_browser_main_parts.cc",
+      "browser/vw_browser_main_parts.h",
+      "browser/vw_clipboard.cc",
+      "browser/vw_clipboard.h",
+      "browser/vw_dialogs.cc",
+      "browser/vw_dialogs.h",
+      "browser/vw_download_delegate.cc",
+      "browser/vw_download_delegate.h",
+      "browser/vw_engine.cc",
+      "browser/vw_engine.h",
+      "browser/vw_frame_sink.cc",
+      "browser/vw_frame_sink.h",
+      "browser/vw_hang_watch.cc",
+      "browser/vw_hang_watch.h",
+      "browser/vw_input_method.cc",
+      "browser/vw_input_method.h",
+      "browser/vw_interface_guard.cc",
+      "browser/vw_interface_guard.h",
+      "browser/vw_memory.cc",
+      "browser/vw_memory.h",
+      "browser/vw_panel.cc",
+      "browser/vw_panel.h",
+      "browser/vw_permission_manager.cc",
+      "browser/vw_permission_manager.h",
+      "browser/vw_platform.cc",
+      "browser/vw_platform.h",
+      "browser/vw_present_guard.cc",
+      "browser/vw_present_guard.h",
+      "browser/vw_tab.cc",
+      "browser/vw_tab.h",
+      "browser/vw_vsync.cc",
+      "browser/vw_vsync.h",
+      "browser/vw_window_manager.cc",
+      "browser/vw_window_manager.h",
+      "browser/webapp_document_state.cc",
+      "browser/webapp_document_state.h",
+      "browser/vw_webapp_host.cc",
+      "browser/vw_webapp_host.h",
+      "capi/venetium_w10m_capi.cc",
+      "capi/venetium_w10m_capi.h",
+      "common/vw_delay_load.cc",
+      "common/vw_log.cc",
+      "common/vw_log.h",
+      "common/vw_rt_divide.cc",
+      "common/vw_user_agent.cc",
+      "common/vw_user_agent.h",
+      "renderer/vw_renderer_client.cc",
+      "renderer/vw_renderer_client.h",
+      "renderer/vw_webapp_frame_observer.cc",
+      "renderer/vw_webapp_frame_observer.h",
+    ]
+
+    deps = [
+      "//base",
+      "//base:i18n",
+      "//cc",
+      "//components/discardable_memory/service",
+      "//components/download/public/common:public",
+      "//components/embedder_support:user_agent",
+      "//components/headless/clipboard",
+      "//components/keyed_service/content",
+      "//components/url_formatter",
+      "//components/version_info",
+      "//components/viz/service",
+      "//content/public/app",
+      "//content/public/browser",
+      "//content/public/child",
+      "//content/public/common",
+      "//content/public/gpu",
+      "//content/public/renderer",
+      "//content/public/utility",
+      "//gpu/config",
+      "//media",
+      "//net",
+      ":telegram_webapp_bridge",
+      "//mojo/public/cpp/bindings",
+      "//sandbox/policy",
+      "//sandbox/win:sandbox",
+      "//services/network:network_service",
+      "//services/network/public/cpp",
+      "//skia",
+      "//third_party/blink/public/common",
+      "//ui/aura",
+      "//ui/base",
+      "//ui/base/ime",
+      "//ui/display",
+      "//ui/events",
+      "//ui/gfx",
+      "//ui/gl",
+      "//ui/wm",
+      "//url",
+      "//v8",
+    ]
+
+    # Generic web-engine assets only. `:venetium_engine_pak` contains Content,
+    # Blink, networking, accessibility, and generic UI resources, not Chrome UI.
+    data_deps = [
+      ":venetium_engine_pak",
+      "//third_party/icu:icudata",
+    ]
+    if (invoker.use_v8_context_snapshot) {
+      data_deps += [ "//tools/v8_context_snapshot" ]
+    }
+
+    ldflags = [ "/APPCONTAINER" ]
+    libs = [
+      "d3d11.lib",
+      "dxgi.lib",
+    ]
+    configs += [ "//build/config/win:delayloads" ]
+    ldflags += [
+      "/DELAYLOAD:cfgmgr32.dll",
+      "/DELAYLOAD:crypt32.dll",
+      "/DELAYLOAD:dnsapi.dll",
+      "/DELAYLOAD:dwrite.dll",
+      "/DELAYLOAD:mf.dll",
+      "/DELAYLOAD:mfplat.dll",
+      "/DELAYLOAD:mfreadwrite.dll",
+      "/DELAYLOAD:powrprof.dll",
+      "/DELAYLOAD:version.dll",
+      "/DELAYLOAD:winmm.dll",
+      "/DELAYLOAD:ws2_32.dll",
+    ]
+  }
+}

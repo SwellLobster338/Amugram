@@ -155,15 +155,85 @@ namespace Amugram.Controls.Chats
                     }
 
                     var text = await package.GetTextAsync();
-                    var start = Document.Selection.StartPosition;
-
-                    Document.Selection.SetText(TextSetOptions.None, text);
-                    Document.Selection.SetRange(start + text.Length, start + text.Length);
+                    InsertText(text);
                 }
             }
             catch { }
         }
 
+        // RichEdit text uses the regular UI face. Emoji inserted from the picker
+        // or an autocomplete action gets its selected face only on its own range.
+        public new void InsertText(string text, bool allowPreceding = false, bool allowTrailing = false)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                base.InsertText(text, allowPreceding, allowTrailing);
+                return;
+            }
+
+            var start = Math.Min(Document.Selection.StartPosition, Document.Selection.EndPosition);
+            var originalFace = Document.Selection.CharacterFormat.Name;
+            var preceding = start > 0 && !char.IsWhiteSpace(Document.GetRange(start - 1, start).Character);
+            var end = Math.Max(Document.Selection.StartPosition, Document.Selection.EndPosition);
+            var trailing = !char.IsWhiteSpace(Document.GetRange(end, end + 1).Character)
+                || Document.GetRange(end, end + 1).Character == '\r';
+            var inserted = string.Format(CultureInfo.InvariantCulture, "{0}{1}{2}",
+                preceding && allowPreceding ? " " : "", text, trailing && allowTrailing ? " " : "");
+
+            base.InsertText(text, allowPreceding, allowTrailing);
+            ApplySelectedEmojiFace(start, inserted);
+            RestoreCaretFace(originalFace);
+        }
+
+        public new void InsertText(string text, IList<TextEntity> entities)
+        {
+            var start = Math.Min(Document.Selection.StartPosition, Document.Selection.EndPosition);
+            var originalFace = Document.Selection.CharacterFormat.Name;
+            base.InsertText(text, entities);
+            ApplySelectedEmojiFace(start, text);
+            RestoreCaretFace(originalFace);
+        }
+
+        private void ApplySelectedEmojiFace(int start, string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            var segments = EmojiFontFallback.SplitSelectedEmoji(value);
+            if (segments == null) return;
+
+            foreach (var segment in segments)
+            {
+                var family = segment.FontFamily;
+                if (family == null) continue;
+                var source = family.Source ?? string.Empty;
+                var marker = source.LastIndexOf('#');
+                var face = marker >= 0 ? source.Substring(marker + 1) : source;
+                var separator = face.IndexOf(',');
+                if (separator >= 0) face = face.Substring(0, separator).Trim();
+                if (string.IsNullOrWhiteSpace(face)
+                    || string.Equals(face, "XamlAutoFontFamily", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var range = Document.GetRange(start + segment.Start, start + segment.Start + segment.Length);
+                range.CharacterFormat.Name = face;
+            }
+        }
+
+        private void RestoreCaretFace(string face)
+        {
+            if (string.IsNullOrWhiteSpace(face))
+            {
+                face = FontFamily?.Source;
+            }
+            if (string.IsNullOrWhiteSpace(face)) return;
+            var marker = face.LastIndexOf('#');
+            if (marker >= 0) face = face.Substring(marker + 1);
+            var separator = face.IndexOf(',');
+            if (separator >= 0) face = face.Substring(0, separator).Trim();
+            if (string.Equals(face, "XamlAutoFontFamily", StringComparison.OrdinalIgnoreCase)) return;
+            var position = Document.Selection.EndPosition;
+            Document.Selection.SetRange(position, position);
+            Document.Selection.CharacterFormat.Name = face;
+        }
         public ListView Messages { get; set; }
         public OrientableListView Autocomplete { get; set; }
 

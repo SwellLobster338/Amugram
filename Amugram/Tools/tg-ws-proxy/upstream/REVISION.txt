@@ -1,0 +1,3 @@
+Flowseal/tg-ws-proxy
+a232472cbe2baf0a328af06a9c23904ed961e68d
+https://github.com/Flowseal/tg-ws-proxy

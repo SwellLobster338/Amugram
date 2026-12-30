@@ -18,12 +18,6 @@ namespace Amugram.Views.Popups
         private readonly bool _own;
         private readonly string _profileTitle;
         private readonly HashSet<int> _seen = new HashSet<int>();
-        private readonly TextBlock _modeLabel = new TextBlock
-        {
-            FontSize = 14,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(12, 0, 12, 4)
-        };
         private readonly TextBlock _emptyState = new TextBlock
         {
             Text = Strings.Resources.NoResult,
@@ -47,11 +41,9 @@ namespace Amugram.Views.Popups
             _profileTitle = Title;
             UseDesktopStoryTemplate();
 
-            Panel.Children.Insert(1, _modeLabel);
             if (own)
             {
                 Action(Symbol.Send, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText123"), CreateStoryAsync);
-                Action(Symbol.Clock, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText348"), SwitchArchiveAsync);
             }
             _retry = Action(Symbol.Refresh, Strings.Resources.Retry, RetryAsync);
             _retry.Visibility = Visibility.Collapsed;
@@ -62,9 +54,6 @@ namespace Amugram.Views.Popups
 
         private void UpdateModeLabel()
         {
-            _modeLabel.Text = Amugram.Services.LocaleService.Current.GetString(_archive
-                ? "Additional.BackportText354"
-                : "Additional.BackportText355");
             Title = _archive
                 ? Amugram.Services.LocaleService.Current.GetString("Desktop.ProfileStoriesArchive")
                 : _profileTitle;
@@ -140,6 +129,9 @@ namespace Amugram.Views.Popups
                     .ToArray();
                 if (page.Length == 0)
                 {
+                    // A repeated cursor must remain retryable without discarding loaded stories.
+                    if (result.StoriesValue.Any(story => story != null))
+                        throw new InvalidOperationException(Strings.Resources.UnknownError);
                     End = true;
                     Status.Text = string.Empty;
                     Status.Visibility = Visibility.Collapsed;
@@ -403,6 +395,36 @@ namespace Amugram.Views.Popups
                 catch (Exception ex) { if (!IsClosed) await MessagePopup.ShowAsync(ex.Message, Title, Strings.Resources.OK); }
             };
             menu.Items.Add(rename);
+            var delete = new MenuFlyoutItem { Text = Strings.Resources.Delete };
+            delete.Click += async (sender, args) =>
+            {
+                if (!_canEdit || IsClosed) return;
+                var generation = _generation;
+                var confirm = new Amugram.Controls.ContentPopup
+                {
+                    Title = Strings.Resources.Delete,
+                    Content = new TextBlock { Text = album.Name, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12) },
+                    PrimaryButtonText = Strings.Resources.Delete,
+                    SecondaryButtonText = Strings.Resources.Cancel
+                };
+                if (await confirm.ShowQueuedAsync() != ContentDialogResult.Primary || IsClosed || generation != _generation) return;
+                button.IsEnabled = false;
+                try
+                {
+                    var result = await Request(new DeleteStoryAlbum(_chatId, album.Id));
+                    if (!(result is Ok)) throw new InvalidOperationException(Strings.Resources.UnknownError);
+                    if (IsClosed || generation != _generation) return;
+                    Panel.Children.Remove(button);
+                    _albumButtons.Remove(button);
+                }
+                catch (Exception ex)
+                {
+                    if (!IsClosed && generation == _generation)
+                        await MessagePopup.ShowAsync(ex.Message, Title, Strings.Resources.OK);
+                }
+                finally { button.IsEnabled = true; }
+            };
+            menu.Items.Add(delete);
             button.ContextFlyout = menu;
         }
 

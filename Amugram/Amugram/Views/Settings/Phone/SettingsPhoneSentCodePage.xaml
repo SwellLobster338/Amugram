@@ -104,7 +104,7 @@
                     Content="{CustomResource DidNotGetTheCode}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
-                    MinHeight="44"
+                    MinHeight="{StaticResource AmugramMobileTouchPreferred}"
                     Padding="12,8"
                     TabIndex="3"
                     Grid.Row="6" />

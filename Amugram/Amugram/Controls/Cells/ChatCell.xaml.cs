@@ -43,7 +43,14 @@ namespace Amugram.Controls.Cells
 
     public sealed partial class ChatCell : ToggleButton
     {
+        // The small Windows Mobile app quota is shared with the Mini App engine.
+        private static bool UseCompactResources =>
+            Windows.System.MemoryManager.AppMemoryUsageLimit > 0 &&
+            Windows.System.MemoryManager.AppMemoryUsageLimit <= 512UL * 1024 * 1024;
+
         private Chat _chat;
+        private string _titleText;
+        private string _briefInfoText;
         private ChatList _chatList;
 
         private IProtoService _protoService;
@@ -60,6 +67,7 @@ namespace Amugram.Controls.Cells
         private string _photoTitle;
         private bool _photoIsSavedMessages;
         private bool _photoIsReplies;
+        private bool _photoIsDeletedAccount;
 
         private bool _expanded = false;
         private DateTime _ignoreClickUntil;
@@ -72,12 +80,14 @@ namespace Amugram.Controls.Cells
         private int _forumPreviewLoadingGeneration;
         private long _forumDisplayedTopicsChatId;
         private List<ForumTopicPreview> _forumDisplayedTopics;
-        private readonly List<ContentControl> _previewEmojiHolders = new List<ContentControl>();
+        private List<ContentControl> _previewEmojiHolders;
         private double _previewNaturalWidth;
 
         private const int ForumPreviewCacheLimit = 128;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private static int _startupConstructionSamples;
         private static int _startupFastUpdateSamples;
+#endif
         private static readonly object _forumPreviewSync = new object();
         private static readonly Dictionary<long, ForumPreviewCacheEntry> _forumPreviewCache = new Dictionary<long, ForumPreviewCacheEntry>();
         private static readonly Comparison<TextEntity> _textEntityOffsetComparer = CompareTextEntityOffsets;
@@ -97,12 +107,22 @@ namespace Amugram.Controls.Cells
 
         public ChatCell()
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var sample = Interlocked.Increment(ref _startupConstructionSamples);
             var measureStartup = sample <= 11;
             var constructionStart = measureStartup ? Stopwatch.GetTimestamp() : 0;
+#else
+            const bool measureStartup = false;
+#endif
 
             InitializeComponent();
+            // Cached account frames may be detached while downloads complete.
+            // Reconcile the overlay when this row returns to the visual tree.
+            Loaded += (s, e) => { if (_chat != null) UpdateAvatarFallback(_chat); };
+            Photo.AvatarFileReady += OnAvatarFileReady;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var xamlComplete = measureStartup ? Stopwatch.GetTimestamp() : 0;
+#endif
             InitializeSelection();
             InitializeTicks();
             BriefRichInfo.Clip = _briefRichClip;
@@ -116,6 +136,7 @@ namespace Amugram.Controls.Cells
             _onlineBadge.Opacity = 0;
             _onlineBadge.Scale = new Vector3(0);
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var constructorComplete = Stopwatch.GetTimestamp();
@@ -125,6 +146,7 @@ namespace Amugram.Controls.Cells
                     + ":xamlMs=" + xamlMilliseconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
                     + ":restMs=" + constructorMilliseconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
             }
+#endif
         }
 
         protected override AutomationPeer OnCreateAutomationPeer()
@@ -148,15 +170,21 @@ namespace Amugram.Controls.Cells
 
         public void UpdateChatFast(IProtoService protoService, IChatListDelegate delegato, Chat chat, ChatList chatList)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var measureStartup = _startupFastUpdateSamples < 11;
             var sample = measureStartup ? ++_startupFastUpdateSamples : 0;
             var stepStart = measureStartup ? Stopwatch.GetTimestamp() : 0;
+#else
+            const bool measureStartup = false;
+#endif
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var positionTicks = 0L;
             var identityTicks = 0L;
             var previewTicks = 0L;
             var unreadTicks = 0L;
             var resetTicks = 0L;
             var transientTicks = 0L;
+#endif
 
             _protoService = protoService;
             _delegate = delegato;
@@ -170,39 +198,47 @@ namespace Amugram.Controls.Cells
             Tag = chat;
 
             var position = chat.GetPosition(chatList);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var now = Stopwatch.GetTimestamp();
                 positionTicks = now - stepStart;
                 stepStart = now;
             }
+#endif
 
-            TitleLabel.Text = _protoService.GetTitle(chat);
+            SetTitleText(_protoService.GetTitle(chat));
             EmojiStatusIcon.Visibility = Visibility.Collapsed;
             UpdateChatPhoto(chat);
             UpdateChatType(chat);
             UpdateForumMode(chat, false);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var now = Stopwatch.GetTimestamp();
                 identityTicks = now - stepStart;
                 stepStart = now;
             }
+#endif
 
             UpdateChatLastMessage(chat, position, false, false, measureStartup);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var now = Stopwatch.GetTimestamp();
                 previewTicks = now - stepStart;
                 stepStart = now;
             }
+#endif
             UpdateChatUnreadMentionCount(chat, position);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var now = Stopwatch.GetTimestamp();
                 unreadTicks = now - stepStart;
                 stepStart = now;
             }
+#endif
 
             // A recycled cell may have been displaying a typing or rich-media
             // preview. Reset optional preview visuals until phase 2 refreshes
@@ -212,12 +248,14 @@ namespace Amugram.Controls.Cells
             ForumBody.Visibility = _isForum ? Visibility.Visible : Visibility.Collapsed;
             MinithumbnailPanel.Visibility = Visibility.Collapsed;
             Minithumbnail.Visibility = Visibility.Collapsed;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 var now = Stopwatch.GetTimestamp();
                 resetTicks = now - stepStart;
                 stepStart = now;
             }
+#endif
 
             // Don't query transient chat actions or notification settings on
             // the first pass. Reset recycled-container state so stale typing
@@ -229,6 +267,7 @@ namespace Amugram.Controls.Cells
             _onlineBadgeVisible = null;
             OnlineBadge.Visibility = Visibility.Collapsed;
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (measureStartup)
             {
                 transientTicks = Stopwatch.GetTimestamp() - stepStart;
@@ -240,12 +279,15 @@ namespace Amugram.Controls.Cells
                     + ":resetMs=" + StartupMilliseconds(resetTicks)
                     + ":transientMs=" + StartupMilliseconds(transientTicks));
             }
+#endif
         }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private static string StartupMilliseconds(long ticks)
         {
             return (ticks * 1000.0 / Stopwatch.Frequency).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         }
+#endif
 
         private static int CompareTextEntityOffsets(TextEntity left, TextEntity right)
         {
@@ -275,9 +317,9 @@ namespace Amugram.Controls.Cells
             UnreadBadge.Visibility = Visibility.Collapsed;
             UnreadMentionsBadge.Visibility = Visibility.Collapsed;
 
-            DraftLabel.Text = string.Empty;
-            FromLabel.Text = UpdateFromLabel(chat, message) ?? string.Empty;
-            BriefLabel.Text = UpdateBriefLabel(chat, message, true, false) ?? string.Empty;
+            SetSelectedEmojiText(BriefInfo.Inlines, DraftLabel, string.Empty);
+            SetSelectedEmojiText(BriefInfo.Inlines, FromLabel, UpdateFromLabel(chat, message) ?? string.Empty);
+            SetSelectedEmojiText(BriefInfo.Inlines, BriefLabel, UpdateBriefLabel(chat, message, true, false) ?? string.Empty);
             UpdateCustomEmojiBrief(chat, message, false);
             TimeLabel.Text = UpdateTimeLabel(message) ?? string.Empty;
             StateIcon.Glyph = UpdateStateIcon(chat.LastReadOutboxMessageId, chat, null, message, message.SendingState);
@@ -295,8 +337,19 @@ namespace Amugram.Controls.Cells
             BriefInfo.Visibility = Visibility.Visible;
             BriefRichInfo.Visibility = Visibility.Collapsed;
 
-            TitleLabel.Text = Strings.Resources.ArchivedChats;
+            SetTitleText(Strings.Resources.ArchivedChats);
             ResetChatPhotoFingerprint();
+            // This template is also recycled from ordinary chats. Reset every
+            // account/peer adornment before assigning the fixed archive glyph,
+            // otherwise a visible fallback or status can cover it.
+            AvatarFallback.Visibility = Visibility.Collapsed;
+            SavedMessagesBookmarkIcon.Visibility = Visibility.Collapsed;
+            DeletedAccountIcon.Visibility = Visibility.Collapsed;
+            AvatarFallbackLabel.Visibility = Visibility.Collapsed;
+            EmojiStatusIcon.Content = null;
+            EmojiStatusIcon.Visibility = Visibility.Collapsed;
+            _onlineBadgeVisible = null;
+            OnlineBadge.Visibility = Visibility.Collapsed;
             Photo.Source = PlaceholderHelper.GetGlyph(Icons.Archive, 0, 96);
 
             TypeIcon.Text = string.Empty;
@@ -305,7 +358,7 @@ namespace Amugram.Controls.Cells
             UnreadMentionsBadge.Visibility = Visibility.Collapsed;
             PinnedIcon.Visibility = Visibility.Collapsed;
 
-            DraftLabel.Text = string.Empty;
+            SetSelectedEmojiText(BriefInfo.Inlines, DraftLabel, string.Empty);
             TimeLabel.Text = string.Empty;
             StateIcon.Glyph = string.Empty;
             FailedBadge.Visibility = Visibility.Collapsed;
@@ -327,6 +380,7 @@ namespace Amugram.Controls.Cells
             {
                 Visibility = chats.ChatIds.Count > 0 || unreadCount.UnreadChatCount.TotalCount > 0 ? Visibility.Visible : Visibility.Collapsed;
                 BriefInfo.Inlines.Clear();
+                _briefInfoText = string.Empty;
 
                 foreach (var id in chats.ChatIds)
                 {
@@ -339,15 +393,18 @@ namespace Amugram.Controls.Cells
                     if (BriefInfo.Inlines.Count > 0)
                     {
                         BriefInfo.Inlines.Add(new Run { Text = ", " });
+                        _briefInfoText += ", ";
                     }
 
-                    var run = new Run { Text = chat.Title };
+                    var start = BriefInfo.Inlines.Count;
+                    AppendSelectedEmojiText(BriefInfo.Inlines, chat.Title);
+                    _briefInfoText += chat.Title;
                     if (chat.IsUnread())
                     {
-                        run.Foreground = App.Current.Resources["ListViewItemForegroundSelected"] as Brush;
+                        var foreground = App.Current.Resources["ListViewItemForegroundSelected"] as Brush;
+                        for (var index = start; index < BriefInfo.Inlines.Count; index++)
+                            if (BriefInfo.Inlines[index] is Run run) run.Foreground = foreground;
                     }
-
-                    BriefInfo.Inlines.Add(run);
                 }
             }
         }
@@ -480,11 +537,11 @@ namespace Amugram.Controls.Cells
             var timeTicks = 0L;
             var stateTicks = 0L;
 
-            DraftLabel.Text = UpdateDraftLabel(chat) ?? string.Empty;
+            SetSelectedEmojiText(BriefInfo.Inlines, DraftLabel, UpdateDraftLabel(chat) ?? string.Empty);
             if (traceStartup) { var now = Stopwatch.GetTimestamp(); draftTicks = now - sampleStart; sampleStart = now; }
-            FromLabel.Text = UpdateFromLabel(chat, position) ?? string.Empty;
+            SetSelectedEmojiText(BriefInfo.Inlines, FromLabel, UpdateFromLabel(chat, position) ?? string.Empty);
             if (traceStartup) { var now = Stopwatch.GetTimestamp(); fromTicks = now - sampleStart; sampleStart = now; }
-            BriefLabel.Text = UpdateBriefLabel(chat, position) ?? string.Empty;
+            SetSelectedEmojiText(BriefInfo.Inlines, BriefLabel, UpdateBriefLabel(chat, position) ?? string.Empty);
             if (traceStartup) { var now = Stopwatch.GetTimestamp(); briefTicks = now - sampleStart; sampleStart = now; }
             if (renderCustomEmoji)
             {
@@ -503,14 +560,16 @@ namespace Amugram.Controls.Cells
 
             if (_isForum)
             {
-                ForumBriefLabel.Text = (FromLabel.Text ?? string.Empty) + (BriefLabel.Text ?? string.Empty);
+                EmojiFontFallback.ApplySelectedEmoji(ForumBriefLabel, (FromLabel.Text ?? string.Empty) + (BriefLabel.Text ?? string.Empty));
             }
 
             if (updateMinithumbnail)
             {
                 UpdateMinithumbnail(chat.LastMessage);
             }
+            HidePreviewWhileTyping();
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             if (traceStartup)
             {
                 var otherTicks = Stopwatch.GetTimestamp() - sampleStart;
@@ -523,6 +582,7 @@ namespace Amugram.Controls.Cells
                     + ":stateMs=" + StartupMilliseconds(stateTicks)
                     + ":otherMs=" + StartupMilliseconds(otherTicks));
             }
+#endif
         }
 
         public void UpdateChatReadInbox(Chat chat, ChatPosition position = null)
@@ -546,7 +606,7 @@ namespace Amugram.Controls.Cells
 
         public void UpdateChatIsMarkedAsUnread(Chat chat)
         {
-
+            UpdateChatReadInbox(chat);
         }
 
         public void UpdateChatUnreadMentionCount(Chat chat, ChatPosition position = null)
@@ -562,9 +622,44 @@ namespace Amugram.Controls.Cells
             MutedIcon.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        private void SetTitleText(string title)
+        {
+            _titleText = title ?? string.Empty;
+            EmojiFontFallback.ApplySelectedEmoji(TitleLabel, _titleText);
+        }
+
+        private void SetSelectedEmojiText(InlineCollection inlines, Run target, string text)
+        {
+            if (inlines == null || target == null) return;
+            target.Text = text ?? string.Empty;
+            _briefInfoText = (FromLabel.Text ?? string.Empty) + (DraftLabel.Text ?? string.Empty) + (BriefLabel.Text ?? string.Empty);
+
+            inlines.Clear();
+            AppendSelectedEmojiText(inlines, FromLabel.Text, App.Current.Resources["ChatFromLabelBrush"] as Brush);
+            AppendSelectedEmojiText(inlines, DraftLabel.Text, App.Current.Resources["ChatDraftLabelBrush"] as Brush);
+            AppendSelectedEmojiText(inlines, BriefLabel.Text, App.Current.Resources["PageHeaderDisabledBrush"] as Brush);
+        }
+        private static void AppendSelectedEmojiText(InlineCollection inlines, string text, Brush foreground = null)
+        {
+            if (inlines == null || string.IsNullOrEmpty(text)) return;
+            var start = inlines.Count;
+            EmojiFontFallback.AppendSelectedEmojiInlines(inlines, text);
+            if (foreground == null) return;
+            for (var index = start; index < inlines.Count; index++)
+                if (inlines[index] is Run run) run.Foreground = foreground;
+        }
         public void UpdateChatTitle(Chat chat)
         {
-            TitleLabel.Text = _protoService.GetTitle(chat);
+            SetTitleText(_protoService.GetTitle(chat));
+            if (_protoService.IsSavedMessages(chat))
+            {
+                // Saved Messages is a virtual system chat, not a profile card.
+                // Do not append the active account's custom emoji status to its title.
+                EmojiStatusIcon.Content = null;
+                EmojiStatusIcon.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             var statusOwner = (object)_protoService.GetUser(chat) ?? chat;
             CustomEmojiInlineHelper.UpdateEmojiStatus(_protoService, statusOwner, EmojiStatusIcon, 18, chatListOnly: true);
         }
@@ -574,17 +669,20 @@ namespace Amugram.Controls.Cells
             var protoService = _protoService;
             var chatPhotoId = chat?.Photo?.Small?.Id ?? 0;
             var userPhotoId = 0;
-            if (chatPhotoId == 0 && chat != null && protoService != null && protoService.TryGetUser(chat, out User user))
+            User photoUser = null;
+            if (chat != null && protoService != null && protoService.TryGetUser(chat, out photoUser))
             {
-                userPhotoId = user.ProfilePhoto?.Small?.Id ?? 0;
+                if (chatPhotoId == 0)
+                {
+                    userPhotoId = photoUser.ProfilePhoto?.Small?.Id ?? 0;
+                }
             }
 
             // UpdateChatTitle runs immediately before this method in both row update paths.
-            var title = chat == null ? null : TitleLabel.Text ?? chat.Title;
+            var title = chat == null ? null : _titleText ?? chat.Title;
             var isSavedMessages = chat != null && protoService?.IsSavedMessages(chat) == true;
             var isReplies = chat != null && protoService?.IsRepliesChat(chat) == true;
-
-            UpdateAvatarFallback(chat);
+            var isDeletedAccount = photoUser != null && photoUser.Type is UserTypeDeleted;
 
             if (ReferenceEquals(_photoProtoService, protoService)
                 && _photoChatId == (chat?.Id ?? 0)
@@ -592,11 +690,13 @@ namespace Amugram.Controls.Cells
                 && _photoUserFileId == userPhotoId
                 && string.Equals(_photoTitle, title, StringComparison.Ordinal)
                 && _photoIsSavedMessages == isSavedMessages
-                && _photoIsReplies == isReplies)
+                && _photoIsReplies == isReplies
+                && _photoIsDeletedAccount == isDeletedAccount)
             {
                 return;
             }
 
+            UpdateAvatarFallback(chat);
             Photo.SetChat(protoService, chat, 48);
 
             _photoProtoService = protoService;
@@ -606,10 +706,20 @@ namespace Amugram.Controls.Cells
             _photoTitle = title;
             _photoIsSavedMessages = isSavedMessages;
             _photoIsReplies = isReplies;
+            _photoIsDeletedAccount = isDeletedAccount;
         }
 
-        private void UpdateAvatarFallback(Chat chat)
+        private void UpdateAvatarFallback(Chat chat, File completedFile = null)
         {
+            // Virtualized chat rows move between ordinary peers, Saved Messages,
+            // Replies and Deleted Account. Clear every identity layer first so
+            // a recycled container can never briefly keep the previous peer's
+            // glyph or badge while the next fallback is being composed.
+            AvatarFallback.Visibility = Visibility.Collapsed;
+            SavedMessagesBookmarkIcon.Visibility = Visibility.Collapsed;
+            DeletedAccountIcon.Visibility = Visibility.Collapsed;
+            AvatarFallbackLabel.Visibility = Visibility.Collapsed;
+
             var protoService = _protoService;
             File file = chat?.Photo?.Small;
             User photoUser = null;
@@ -618,30 +728,43 @@ namespace Amugram.Controls.Cells
                 if (file == null) file = photoUser.ProfilePhoto?.Small;
             }
             if (protoService is ProtoService owner) file = owner.GetAvatarFile(file);
+            if (completedFile != null && file?.Id == completedFile.Id)
+                file = completedFile;
 
             var isSavedMessages = chat != null && protoService?.IsSavedMessages(chat) == true;
             var isReplies = chat != null && protoService?.IsRepliesChat(chat) == true;
+            var isDeletedAccount = photoUser != null && photoUser.Type is UserTypeDeleted;
             // These virtual chats deliberately use their own identity glyphs,
             // even though Saved Messages resolves to the account's profile photo.
-            var hasPhoto = !isSavedMessages && !isReplies
+            var hasPhoto = !isSavedMessages && !isReplies && !isDeletedAccount
                 && file != null && file.Local.IsDownloadingCompleted && !string.IsNullOrEmpty(file.Local.Path);
             AvatarFallback.Visibility = hasPhoto ? Visibility.Collapsed : Visibility.Visible;
             AvatarFallback.Background = PlaceholderHelper.GetBrush(chat?.Id ?? 0);
+            DeletedAccountIcon.Visibility = isDeletedAccount ? Visibility.Visible : Visibility.Collapsed;
+            if (isDeletedAccount)
+            {
+                SavedMessagesBookmarkIcon.Visibility = Visibility.Collapsed;
+                AvatarFallbackLabel.Visibility = Visibility.Collapsed;
+                return;
+            }
 
             if (isSavedMessages)
             {
-                AvatarFallbackLabel.Text = "\uE8A4";
-                AvatarFallbackLabel.FontFamily = new FontFamily("Segoe MDL2 Assets");
-                AvatarFallbackLabel.FontSize = 22;
+                SavedMessagesBookmarkIcon.Visibility = Visibility.Visible;
+                AvatarFallbackLabel.Visibility = Visibility.Collapsed;
             }
             else if (isReplies)
             {
+                SavedMessagesBookmarkIcon.Visibility = Visibility.Collapsed;
+                AvatarFallbackLabel.Visibility = Visibility.Visible;
                 AvatarFallbackLabel.Text = "\u21A9";
                 AvatarFallbackLabel.FontFamily = new FontFamily("Segoe UI");
                 AvatarFallbackLabel.FontSize = 22;
             }
             else
             {
+                SavedMessagesBookmarkIcon.Visibility = Visibility.Collapsed;
+                AvatarFallbackLabel.Visibility = Visibility.Visible;
                 var initials = chat == null ? null : InitialNameStringConverter.Convert(chat);
                 AvatarFallbackLabel.Text = string.IsNullOrWhiteSpace(initials) ? "?" : initials;
                 AvatarFallbackLabel.FontFamily = new FontFamily("Segoe UI");
@@ -658,28 +781,45 @@ namespace Amugram.Controls.Cells
             _photoTitle = null;
             _photoIsSavedMessages = false;
             _photoIsReplies = false;
+            _photoIsDeletedAccount = false;
         }
 
-        public void UpdateFile(Chat chat, File file)
+        public void UpdateFile(Chat chat, File file, IProtoService proto)
         {
             // Refresh the XAML fallback when the profile picture file completes.
             // The ProfilePicture still owns image subscription and binding.
-            if (file != null && (file.Id == _photoChatFileId || file.Id == _photoUserFileId))
+            if (ReferenceEquals(_protoService, proto) && _photoChatId == chat?.Id &&
+                file != null && file.Local.IsDownloadingCompleted &&
+                (file.Id == _photoChatFileId || file.Id == _photoUserFileId))
             {
-                UpdateAvatarFallback(chat);
+                Photo.RefreshFile(proto, file);
+                UpdateAvatarFallback(chat, file);
             }
+        }
+
+        private void OnAvatarFileReady(IProtoService proto, File file)
+        {
+            if (ReferenceEquals(_protoService, proto) && _chat != null && file != null &&
+                (file.Id == _photoChatFileId || file.Id == _photoUserFileId))
+                UpdateAvatarFallback(_chat, file);
         }
 
         public void UpdateChatActions(Chat chat, IDictionary<MessageSender, ChatAction> actions, bool renderCustomEmoji = true)
         {
-            if (actions != null && actions.Count > 0)
+            var wasTyping = TypingLabel.Visibility == Visibility.Visible;
+            var typingText = actions != null && actions.Count > 0
+                ? CollapseRepeatedTypingText(InputChatActionManager.GetTypingString(chat, actions, _protoService.GetUser, _protoService.GetChat, out ChatAction commonAction))
+                : string.Empty;
+            EmojiFontFallback.ApplySelectedEmoji(TypingLabel, typingText);
+
+            if (!string.IsNullOrWhiteSpace(typingText))
             {
-                var typing = InputChatActionManager.GetTypingString(chat, actions, _protoService.GetUser, _protoService.GetChat, out ChatAction commonAction);
-                TypingLabel.Text = CollapseRepeatedTypingText(typing);
-                TypingLabel.Visibility = string.IsNullOrWhiteSpace(TypingLabel.Text) ? Visibility.Collapsed : Visibility.Visible;
+                TypingLabel.Visibility = Visibility.Visible;
                 BriefInfo.Visibility = Visibility.Collapsed;
                 BriefRichInfo.Visibility = Visibility.Collapsed;
+                BriefEmojiLayer.Visibility = Visibility.Collapsed;
                 ForumBody.Visibility = Visibility.Collapsed;
+                MinithumbnailPanel.Visibility = Visibility.Collapsed;
                 Minithumbnail.Visibility = Visibility.Collapsed;
             }
             else
@@ -697,6 +837,16 @@ namespace Amugram.Controls.Cells
                 {
                     UpdateCustomEmojiBrief(chat, chat.LastMessage, chat.DraftMessage != null);
                 }
+                else if (wasTyping)
+                {
+                    // A fast recycled-row refresh can end typing without rebuilding
+                    // the preview. Restore the already populated preview surface.
+                    BriefRichInfo.Visibility = BriefRichSpan.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    BriefInfo.Visibility = BriefRichInfo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                }
+                if (wasTyping && !_isForum)
+                    UpdateMinithumbnail(chat?.LastMessage);
+                HidePreviewWhileTyping();
             }
         }
 
@@ -748,7 +898,7 @@ namespace Amugram.Controls.Cells
         {
             var type = UpdateType(chat);
             TypeIcon.Text = type ?? string.Empty;
-            TypeIcon.Visibility = type == null ? Visibility.Collapsed : Visibility.Visible;
+            TypeIcon.Visibility = Visibility.Collapsed;
 
             var verified = false;
             if (chat.Type is ChatTypePrivate privata)
@@ -778,6 +928,15 @@ namespace Amugram.Controls.Cells
             _onlineBadgeVisible = visible;
             OnlineBadge.Visibility = Visibility.Visible;
 
+            if (UseCompactResources)
+            {
+                _onlineBadge.StopAnimation("Scale");
+                _onlineBadge.StopAnimation("Opacity");
+                _onlineBadge.Scale = new Vector3(visible ? 1 : 0);
+                _onlineBadge.Opacity = visible ? 1 : 0;
+                return;
+            }
+
             var scale = _onlineBadge.Compositor.CreateVector3KeyFrameAnimation();
             //scale.InsertKeyFrame(0, new System.Numerics.Vector3(visible ? 0 : 1));
             scale.InsertKeyFrame(1, new System.Numerics.Vector3(visible ? 1 : 0));
@@ -804,7 +963,8 @@ namespace Amugram.Controls.Cells
             }
 
             _isForum = isForum;
-            ForumBody.Visibility = isForum ? Visibility.Visible : Visibility.Collapsed;
+            ForumBody.Visibility = isForum && TypingLabel.Visibility != Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
             if (isForum)
             {
                 BriefInfo.Visibility = Visibility.Collapsed;
@@ -815,7 +975,7 @@ namespace Amugram.Controls.Cells
             if (isForum)
             {
                 TitleLabel.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
-                ForumBriefLabel.Text = (FromLabel.Text ?? string.Empty) + (BriefLabel.Text ?? string.Empty);
+                EmojiFontFallback.ApplySelectedEmoji(ForumBriefLabel, (FromLabel.Text ?? string.Empty) + (BriefLabel.Text ?? string.Empty));
                 if (loadTopics)
                 {
                     UpdateForumTopicsAsync(chat);
@@ -834,8 +994,8 @@ namespace Amugram.Controls.Cells
             {
                 InvalidateForumPreviewRequest();
                 ClearForumTopics();
-                ForumBriefLabel.Text = string.Empty;
-                TitleLabel.FontWeight = Windows.UI.Text.FontWeights.Normal;
+                EmojiFontFallback.ApplySelectedEmoji(ForumBriefLabel, string.Empty);
+                TitleLabel.FontWeight = Windows.UI.Text.FontWeights.SemiBold;
             }
         }
 
@@ -976,6 +1136,12 @@ namespace Amugram.Controls.Cells
 
             foreach (var topic in topics)
             {
+                // Keep the preview within the width available beside the avatar.
+                if (ForumTopicsPanel.Children.Count >= 2)
+                {
+                    break;
+                }
+
                 if (string.IsNullOrWhiteSpace(topic.Name))
                 {
                     continue;
@@ -1000,7 +1166,8 @@ namespace Amugram.Controls.Cells
                     FontSize = 12,
                     FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                     Foreground = chipForeground,
-                    MaxWidth = 92,
+                    MaxWidth = 72,
+                    TextWrapping = TextWrapping.NoWrap,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     VerticalAlignment = VerticalAlignment.Center,
                     Opacity = topic.IsClosed ? 0.65 : 1
@@ -1121,9 +1288,9 @@ namespace Amugram.Controls.Cells
                 {
                     var position = chat.GetPosition(_chatList);
 
-                    DraftLabel.Text = UpdateDraftLabel(chat) ?? string.Empty;
-                    FromLabel.Text = UpdateFromLabel(chat, position) ?? string.Empty;
-                    BriefLabel.Text = UpdateBriefLabel(chat, position) ?? string.Empty;
+                    SetSelectedEmojiText(BriefInfo.Inlines, DraftLabel, UpdateDraftLabel(chat) ?? string.Empty);
+                    SetSelectedEmojiText(BriefInfo.Inlines, FromLabel, UpdateFromLabel(chat, position) ?? string.Empty);
+                    SetSelectedEmojiText(BriefInfo.Inlines, BriefLabel, UpdateBriefLabel(chat, position) ?? string.Empty);
                     UpdateCustomEmojiBrief(chat, chat.LastMessage, chat.DraftMessage != null);
                 }
             }
@@ -1159,7 +1326,7 @@ namespace Amugram.Controls.Cells
 
         private async void UpdateMinithumbnail(Message message)
         {
-            if (_isForum)
+            if (_isForum || UseCompactResources)
             {
                 MinithumbnailPanel.Visibility = Visibility.Collapsed;
                 Minithumbnail.Source = null;
@@ -1179,13 +1346,14 @@ namespace Amugram.Controls.Cells
                 var bitmap = new BitmapImage { DecodePixelWidth = width, DecodePixelHeight = height, DecodePixelType = DecodePixelType.Logical };
                 var bytes = thumbnail.Data.ToArray();
 
-                var stream = new System.IO.MemoryStream(bytes);
-                var random = System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(stream);
-
-                Minithumbnail.Source = bitmap;
-                MinithumbnailPanel.Visibility = Visibility.Visible;
-
-                await bitmap.SetSourceAsync(random);
+                using (var stream = new System.IO.MemoryStream(bytes, false))
+                using (var random = System.IO.WindowsRuntimeStreamExtensions.AsRandomAccessStream(stream))
+                {
+                    Minithumbnail.Source = bitmap;
+                    MinithumbnailPanel.Visibility = TypingLabel.Visibility == Visibility.Visible
+                        ? Visibility.Collapsed : Visibility.Visible;
+                    await bitmap.SetSourceAsync(random);
+                }
             }
             else
             {
@@ -1195,6 +1363,33 @@ namespace Amugram.Controls.Cells
         }
 
         private void UpdateCustomEmojiBrief(Chat chat, Message message, bool hasDraft)
+        {
+            if (UseCompactResources)
+            {
+                ClearCustomEmojiBrief();
+                HidePreviewWhileTyping();
+                return;
+            }
+            UpdateCustomEmojiBriefCore(chat, message, hasDraft);
+            HidePreviewWhileTyping();
+        }
+
+        private void HidePreviewWhileTyping()
+        {
+            if (TypingLabel.Visibility != Visibility.Visible)
+            {
+                BriefEmojiLayer.Visibility = BriefRichInfo.Visibility;
+                return;
+            }
+            BriefInfo.Visibility = Visibility.Collapsed;
+            BriefRichInfo.Visibility = Visibility.Collapsed;
+            BriefEmojiLayer.Visibility = Visibility.Collapsed;
+            ForumBody.Visibility = Visibility.Collapsed;
+            MinithumbnailPanel.Visibility = Visibility.Collapsed;
+            Minithumbnail.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateCustomEmojiBriefCore(Chat chat, Message message, bool hasDraft)
         {
             ClearCustomEmojiBrief();
             if (message == null && !hasDraft)
@@ -1335,22 +1530,10 @@ namespace Amugram.Controls.Cells
                     prefix = prefix.Substring(0, prefix.Length - mediaLabel.Length - 2);
             }
             if (!hasDraft && !string.IsNullOrEmpty(prefix))
-            {
-                BriefRichSpan.Inlines.Add(new Run
-                {
-                    Text = prefix,
-                    Foreground = Application.Current.Resources["ChatFromLabelBrush"] as Brush
-                });
-            }
+                AppendSelectedEmojiText(BriefRichSpan.Inlines, prefix, Application.Current.Resources["ChatFromLabelBrush"] as Brush);
 
             if (!string.IsNullOrEmpty(DraftLabel.Text))
-            {
-                BriefRichSpan.Inlines.Add(new Run
-                {
-                    Text = DraftLabel.Text,
-                    Foreground = Application.Current.Resources["ChatDraftLabelBrush"] as Brush
-                });
-            }
+                AppendSelectedEmojiText(BriefRichSpan.Inlines, DraftLabel.Text, Application.Current.Resources["ChatDraftLabelBrush"] as Brush);
 
             var targets = new Dictionary<long, List<ContentControl>>();
             var emojiRuns = new Dictionary<Run, ContentControl>();
@@ -1367,10 +1550,7 @@ namespace Amugram.Controls.Cells
 
                 if (entity.Offset > cursor)
                 {
-                    BriefRichSpan.Inlines.Add(new Run
-                    {
-                        Text = source.Substring(cursor, entity.Offset - cursor)
-                    });
+                    EmojiFontFallback.AppendSelectedEmojiInlines(BriefRichSpan.Inlines, source.Substring(cursor, entity.Offset - cursor));
                 }
 
                 var customEmoji = entity.Type as TextEntityTypeCustomEmoji;
@@ -1389,6 +1569,10 @@ namespace Amugram.Controls.Cells
                     () => emojiOffsets[holder], () => _previewNaturalWidth > BriefRichInfo.ActualWidth + 0.5);
                 BriefRichSpan.Inlines.Add(emojiRun);
                 emojiRuns[emojiRun] = holder;
+                if (_previewEmojiHolders == null)
+                {
+                    _previewEmojiHolders = new List<ContentControl>();
+                }
                 _previewEmojiHolders.Add(holder);
 
                 cursor = entity.Offset + entity.Length;
@@ -1396,12 +1580,12 @@ namespace Amugram.Controls.Cells
 
             if (cursor < source.Length)
             {
-                BriefRichSpan.Inlines.Add(new Run { Text = source.Substring(cursor) });
+                EmojiFontFallback.AppendSelectedEmojiInlines(BriefRichSpan.Inlines, source.Substring(cursor));
             }
 
             if (truncated)
             {
-                BriefRichSpan.Inlines.Add(new Run { Text = "…" });
+                EmojiFontFallback.AppendSelectedEmojiInlines(BriefRichSpan.Inlines, "…");
             }
 
             // Measure the complete line once, preserving per-run font sizes.
@@ -1426,14 +1610,18 @@ namespace Amugram.Controls.Cells
 
         private void ClearCustomEmojiBrief()
         {
-            foreach (var old in _previewEmojiHolders) old.Opacity = 0;
-            _previewEmojiHolders.Clear();
+            if (_previewEmojiHolders != null)
+            {
+                foreach (var old in _previewEmojiHolders) old.Opacity = 0;
+                _previewEmojiHolders.Clear();
+            }
             BriefEmojiLayer.Children.Clear();
             _previewNaturalWidth = 0;
             BriefRichSpan.Inlines.Clear();
             BriefRichInfo.Visibility = Visibility.Collapsed;
             BriefInfo.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
             ForumBriefLabel.Visibility = Visibility.Visible;
+            HidePreviewWhileTyping();
         }
 
         private static bool IsPreviewEmojiVisible(double leadingWidth, double emojiWidth, double availableWidth)
@@ -1967,13 +2155,13 @@ namespace Amugram.Controls.Cells
             var tooltip = sender as ToolTip;
             if (tooltip != null)
             {
-                if (string.IsNullOrEmpty(BriefInfo.Text) || ApiInfo.CanCheckTextTrimming && !BriefInfo.IsTextTrimmed)
+                if (string.IsNullOrEmpty(_briefInfoText) || ApiInfo.CanCheckTextTrimming && !BriefInfo.IsTextTrimmed)
                 {
                     tooltip.IsOpen = false;
                 }
                 else
                 {
-                    tooltip.Content = BriefInfo.Text;
+                    tooltip.Content = _briefInfoText;
                 }
             }
         }
@@ -2041,12 +2229,12 @@ namespace Amugram.Controls.Cells
 
         public void Mockup(ChatType type, int color, string title, string from, string message, bool sent, int unread, bool muted, bool pinned, DateTime date, bool online = false)
         {
-            TitleLabel.Text = title;
+            SetTitleText(title);
             ResetChatPhotoFingerprint();
             Photo.Source = type is ChatTypeSupergroup ? PlaceholderHelper.GetNameForChat(title, 48, color) : PlaceholderHelper.GetNameForUser(title, 48, color);
             //UpdateChatType(chat);
             TypeIcon.Text = type is ChatTypeSupergroup ? Icons.Group : string.Empty;
-            TypeIcon.Visibility = type is ChatTypeSupergroup ? Visibility.Visible : Visibility.Collapsed;
+            TypeIcon.Visibility = Visibility.Collapsed;
 
             MutedIcon.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
             VisualStateManager.GoToState(this, muted ? "Muted" : "Unmuted", false);
@@ -2058,9 +2246,9 @@ namespace Amugram.Controls.Cells
             UnreadLabel.Text = unread.ToString();
             UnreadMentionsBadge.Visibility = Visibility.Collapsed;
 
-            DraftLabel.Text = string.Empty;
-            FromLabel.Text = from;
-            BriefLabel.Text = message;
+            SetSelectedEmojiText(BriefInfo.Inlines, DraftLabel, string.Empty);
+            SetSelectedEmojiText(BriefInfo.Inlines, FromLabel, from);
+            SetSelectedEmojiText(BriefInfo.Inlines, BriefLabel, message);
             TimeLabel.Text = BindConvert.Current.ShortTime.Format(date);
             StateIcon.Glyph = sent ? "\uE601" : string.Empty;
 
@@ -2193,7 +2381,7 @@ namespace Amugram.Controls.Cells
                 visual.Shapes.Add(shape2);
                 visual.Shapes.Add(shape1);
                 visual.Size = new Vector2(20, 20);
-                visual.Offset = new Vector3(48 - 19, 48 - 19, 0);
+                visual.Offset = new Vector3((float)(PhotoPanel.Width - 19), (float)(PhotoPanel.Height - 19), 0);
                 visual.CenterPoint = new Vector3(8);
                 visual.Scale = new Vector3(0);
 
@@ -2207,8 +2395,8 @@ namespace Amugram.Controls.Cells
 
             _selectionPhoto = ElementCompositionPreview.GetElementVisual(Photo);
             _selectionOutline = ElementCompositionPreview.GetElementVisual(SelectionOutline);
-            _selectionPhoto.CenterPoint = new Vector3(24);
-            _selectionOutline.CenterPoint = new Vector3(24);
+            _selectionPhoto.CenterPoint = new Vector3((float)(Photo.Width / 2), (float)(Photo.Height / 2), 0);
+            _selectionOutline.CenterPoint = new Vector3((float)(Photo.Width / 2), (float)(Photo.Height / 2), 0);
             _selectionOutline.Opacity = 0;
         }
 

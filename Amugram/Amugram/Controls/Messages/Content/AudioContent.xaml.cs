@@ -17,11 +17,15 @@ namespace Amugram.Controls.Messages.Content
         private MessageViewModel _message;
         private IPlaybackService _subscribedPlaybackService;
         private bool _isLoaded;
+        private bool _updatingSeek;
+        private bool _pointerSeeking;
+        private uint _seekPointerId;
         public MessageViewModel Message => _message;
 
         public AudioContent(MessageViewModel message)
         {
             InitializeComponent();
+            InitializeSeekInput();
             Loaded += OnLoaded;
             UpdateMessage(message);
         }
@@ -29,6 +33,7 @@ namespace Amugram.Controls.Messages.Content
         public AudioContent()
         {
             InitializeComponent();
+            InitializeSeekInput();
             Loaded += OnLoaded;
         }
 
@@ -48,6 +53,7 @@ namespace Amugram.Controls.Messages.Content
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _isLoaded = false;
+            _pointerSeeking = false;
             DetachPlaybackEvents();
         }
 
@@ -107,6 +113,8 @@ namespace Amugram.Controls.Messages.Content
             }
 
             _message = message;
+            _pointerSeeking = false;
+            SeekSlider.Visibility = Visibility.Collapsed;
             AttachPlaybackEvents();
 
             var audio = GetContent(message.Content);
@@ -116,6 +124,8 @@ namespace Amugram.Controls.Messages.Content
             }
 
             Title.Text = audio.GetTitle();
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(SeekSlider, Title.Text);
+            Subtitle.Text = audio.GetDuration();
 
             if (audio.AlbumCoverThumbnail != null)
             {
@@ -207,15 +217,75 @@ namespace Amugram.Controls.Messages.Content
 
             if (message.Equals(message.PlaybackService.CurrentItem) /*&& !_pressed*/)
             {
+                if (_pointerSeeking) return;
                 Subtitle.Text = FormatTime(message.PlaybackService.Position) + " / " + FormatTime(message.PlaybackService.Duration);
+                var duration = message.PlaybackService.Duration.TotalSeconds;
+                _updatingSeek = true;
+                try
+                {
+                    SeekSlider.Maximum = Math.Max(1, duration);
+                    SeekSlider.Value = Math.Max(0, Math.Min(duration, message.PlaybackService.Position.TotalSeconds));
+                    SeekSlider.Visibility = duration > 0 ? Visibility.Visible : Visibility.Collapsed;
+                }
+                finally { _updatingSeek = false; }
             }
+        }
+
+        private void SeekSlider_ValueChanged(object sender, Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+        {
+            if (_updatingSeek) return;
+            if (_pointerSeeking)
+            {
+                var message = _message;
+                if (message != null && Equals(message, message.PlaybackService.CurrentItem))
+                    Subtitle.Text = FormatTime(TimeSpan.FromSeconds(e.NewValue)) + " / " + FormatTime(message.PlaybackService.Duration);
+                return;
+            }
+            CommitSeek(e.NewValue);
+        }
+
+        private void InitializeSeekInput()
+        {
+            SeekSlider.AddHandler(UIElement.PointerPressedEvent, new Windows.UI.Xaml.Input.PointerEventHandler(SeekPointerPressed), true);
+            SeekSlider.AddHandler(UIElement.PointerReleasedEvent, new Windows.UI.Xaml.Input.PointerEventHandler(SeekPointerFinished), true);
+            SeekSlider.AddHandler(UIElement.PointerCaptureLostEvent, new Windows.UI.Xaml.Input.PointerEventHandler(SeekPointerFinished), true);
+            SeekSlider.AddHandler(UIElement.PointerCanceledEvent, new Windows.UI.Xaml.Input.PointerEventHandler(SeekPointerCanceled), true);
+        }
+
+        private void SeekPointerPressed(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            _pointerSeeking = true;
+            _seekPointerId = e.Pointer.PointerId;
+        }
+
+        private void SeekPointerFinished(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_pointerSeeking || _seekPointerId != e.Pointer.PointerId) return;
+            _pointerSeeking = false;
+            CommitSeek(SeekSlider.Value);
+        }
+
+        private void SeekPointerCanceled(object sender, Windows.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_pointerSeeking || _seekPointerId != e.Pointer.PointerId) return;
+            _pointerSeeking = false;
+            UpdatePosition();
+        }
+
+        private void CommitSeek(double value)
+        {
+            var message = _message;
+            if (!_isLoaded || message == null || !Equals(message, message.PlaybackService.CurrentItem)) return;
+            var duration = message.PlaybackService.Duration.TotalSeconds;
+            if (duration > 0)
+                message.PlaybackService.SetPosition(TimeSpan.FromSeconds(Math.Max(0, Math.Min(duration, value))));
         }
 
         private string FormatTime(TimeSpan span)
         {
             if (span.TotalHours >= 1)
             {
-                return span.ToString("h\\:mm\\:ss");
+                return ((long)span.TotalHours).ToString() + ":" + span.ToString("mm\\:ss");
             }
             else
             {
@@ -338,6 +408,7 @@ namespace Amugram.Controls.Messages.Content
             }
             else
             {
+                SeekSlider.Visibility = Visibility.Collapsed;
                 Button.SetGlyph(file.Id, MessageContentState.Play);
                 Button.Progress = 1;
 

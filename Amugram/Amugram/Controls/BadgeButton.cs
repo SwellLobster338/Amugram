@@ -58,6 +58,19 @@ namespace Amugram.Controls
 
         #endregion
 
+        #region SeparatorVisibility
+
+        public Visibility SeparatorVisibility
+        {
+            get { return (Visibility)GetValue(SeparatorVisibilityProperty); }
+            set { SetValue(SeparatorVisibilityProperty, value); }
+        }
+
+        public static readonly DependencyProperty SeparatorVisibilityProperty =
+            DependencyProperty.Register("SeparatorVisibility", typeof(Visibility), typeof(BadgeButton), new PropertyMetadata(Visibility.Visible));
+
+        #endregion
+
         protected override AutomationPeer OnCreateAutomationPeer()
         {
             if (_peer == null)

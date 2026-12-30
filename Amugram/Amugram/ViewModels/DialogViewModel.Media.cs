@@ -52,7 +52,7 @@ namespace Amugram.ViewModels
             }
 
             var options = await PickMessageSendOptionsAsync(schedule, silent);
-            if (options == null)
+            if (options == null || _chat?.Id != chat.Id)
             {
                 return;
             }
@@ -303,8 +303,9 @@ namespace Amugram.ViewModels
             }
 
             var options = await PickMessageSendOptionsAsync(dialog.Schedule, dialog.Silent, dialog.Items.Count);
-            if (options == null)
+            if (options == null || _chat?.Id != chat.Id)
             {
+                if (_chat?.Id == chat.Id && formattedText != null) TextField?.SetText(formattedText);
                 return;
             }
 
@@ -314,22 +315,18 @@ namespace Amugram.ViewModels
             }
             else if (dialog.Items.Count > 1 && dialog.IsAlbum && dialog.IsAlbumAvailable)
             {
-                var group = new List<StorageMedia>(Math.Min(dialog.Items.Count, 10));
-
-                foreach (var item in dialog.Items)
+                int offset = 0;
+                while (offset < dialog.Items.Count)
                 {
-                    group.Add(item);
-
-                    if (group.Count == 10)
+                    int count = GetMediaAlbumBatchSize(dialog.Items.Count - offset);
+                    var group = dialog.Items.Skip(offset).Take(count).ToList();
+                    var result = await SendGroupedAsync(group, offset == 0 ? dialog.Caption : null, options, dialog.HasSpoiler);
+                    if (result is Error error)
                     {
-                        await SendGroupedAsync(group, dialog.Caption, options, dialog.HasSpoiler);
-                        group = new List<StorageMedia>(Math.Min(dialog.Items.Count, 10));
+                        await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                        break;
                     }
-                }
-
-                if (group.Count > 0)
-                {
-                    await SendGroupedAsync(group, dialog.Caption, options, dialog.HasSpoiler);
+                    offset += count;
                 }
             }
             else if (dialog.Items.Count > 0)
@@ -406,36 +403,38 @@ namespace Amugram.ViewModels
             }
         }
 
-        public async Task SendVideoNoteAsync(Chat chat, StorageFile file, MediaEncodingProfile profile = null, VideoTransformEffectDefinition transform = null)
+        public async Task<BaseObject> SendVideoNoteAsync(Chat chat, StorageFile file, MediaEncodingProfile profile = null, VideoTransformEffectDefinition transform = null)
         {
             var options = await PickMessageSendOptionsAsync();
             if (options == null)
             {
-                return;
+                return new Error(400, "SEND_CANCELED");
             }
 
             var factory = await _messageFactory.CreateVideoNoteAsync(file, profile, transform);
-            if (factory != null)
+            if (factory == null)
             {
-                var reply = GetReply(true);
-                var input = factory.Delegate(factory.InputFile, null);
-
-                await SendMessageAsync(chat, reply, input, options);
+                return new Error(400, "VIDEO_NOTE_CREATION_FAILED");
             }
+
+            var reply = GetReply(true);
+            var input = factory.Delegate(factory.InputFile, null);
+
+            return await SendMessageAsync(chat, reply, input, options);
         }
 
-        public async Task SendVoiceNoteAsync(Chat chat, StorageFile file, int duration, FormattedText caption)
+        public async Task<BaseObject> SendVoiceNoteAsync(Chat chat, StorageFile file, int duration, FormattedText caption)
         {
             var options = await PickMessageSendOptionsAsync();
             if (options == null)
             {
-                return;
+                return new Error(400, "SEND_CANCELED");
             }
 
             var reply = GetReply(true);
             var input = new InputMessageVoiceNote(new InputVoiceNote(await file.ToGeneratedAsync(), duration, new byte[0]), caption, null);
 
-            await SendMessageAsync(chat, reply, input, options);
+            return await SendMessageAsync(chat, reply, input, options);
         }
 
         public RelayCommand SendCameraCommand { get; }
@@ -497,15 +496,16 @@ namespace Amugram.ViewModels
 
         private async Task SendStorage(IList<StorageMedia> items, bool media)
         {
-            if (items.IsEmpty())
+            if (items.IsEmpty() || _chat == null)
             {
                 return;
             }
 
+            var chat = _chat;
             var formattedText = GetFormattedText(true);
             var caption = formattedText.Substring(0, CacheService.Options.MessageCaptionLengthMax);
-            var self = CacheService.IsSavedMessages(_chat);
-            var dialog = new SendFilesPopup(items, media, _chat.Type is ChatTypePrivate && !self, _type == DialogType.History, self);
+            var self = CacheService.IsSavedMessages(chat);
+            var dialog = new SendFilesPopup(items, media, chat.Type is ChatTypePrivate && !self, _type == DialogType.History, self);
             dialog.ViewModel = this;
             dialog.Caption = caption;
             dialog.Closing += SendFilesPopup_Closing;
@@ -522,14 +522,9 @@ namespace Amugram.ViewModels
             }
 
             var options = await PickMessageSendOptionsAsync(dialog.Schedule, dialog.Silent, dialog.Items.Count);
-            if (options == null)
+            if (options == null || _chat?.Id != chat.Id)
             {
-                return;
-            }
-
-            var chat = _chat; //TODO: Use Cache?
-            if (chat == null)
-            {
+                if (_chat?.Id == chat.Id && formattedText != null) TextField?.SetText(formattedText);
                 return;
             }
 
@@ -539,39 +534,36 @@ namespace Amugram.ViewModels
             }
             else if (dialog.Items.Count > 1 && dialog.IsAlbum && dialog.IsAlbumAvailable)
             {
-                var group = new List<StorageMedia>(Math.Min(dialog.Items.Count, 10));
-
-                foreach (var item in dialog.Items)
+                int offset = 0;
+                while (offset < dialog.Items.Count)
                 {
-                    group.Add(item);
-
-                    if (group.Count == 10)
+                    int count = GetMediaAlbumBatchSize(dialog.Items.Count - offset);
+                    var group = dialog.Items.Skip(offset).Take(count).ToList();
+                    var result = await SendGroupedAsync(group, offset == 0 ? dialog.Caption : null, options, dialog.HasSpoiler);
+                    if (result is Error error)
                     {
-                        await SendGroupedAsync(group, dialog.Caption, options, dialog.HasSpoiler);
-                        group = new List<StorageMedia>(Math.Min(dialog.Items.Count, 10));
+                        await MessagePopup.ShowAsync(error.Message, Strings.Resources.AppName, Strings.Resources.OK);
+                        return;
                     }
-                }
-
-                if (group.Count > 0)
-                {
-                    await SendGroupedAsync(group, dialog.Caption, options, dialog.HasSpoiler);
+                    offset += count;
                 }
             }
             else if (dialog.Items.Count > 0)
             {
-                if (dialog.Caption != null)
+                for (int i = 0; i < dialog.Items.Count; i++)
                 {
-                    dialog.Items[0].Caption = dialog.Caption; //TODO: temp hack until #24 //await SendMessageAsync(dialog.Caption, options);
-                }
-
-                foreach (var file in dialog.Items)
-                {
-                    await SendStorageMediaAsync(chat, file, null, dialog.IsFilesSelected, options, dialog.HasSpoiler);
+                    await SendStorageMediaAsync(chat, dialog.Items[i], i == 0 ? dialog.Caption : null,
+                        dialog.IsFilesSelected, options, dialog.HasSpoiler);
                 }
             }
             Collections.MediaLibraryCollection.ResetForCurrentView(); //Reset probably edited media items //TODO: Update (reset) only those item that got sent
         }
 
+        private static int GetMediaAlbumBatchSize(int remaining)
+        {
+            int count = Math.Min(10, remaining);
+            return remaining - count == 1 ? count - 1 : count;
+        }
         public RelayCommand SendContactCommand { get; }
         private async void SendContactExecute()
         {

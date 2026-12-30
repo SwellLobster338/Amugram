@@ -277,7 +277,7 @@ namespace Amugram.Services
             var categories = new Dictionary<string, IList<ShortcutCommand>>
             {
                 {
-                    "App", new[]
+                LocaleService.Current.GetString("ShortcutCategoryApp"), new[]
                     {
                         ShortcutCommand.Close          ,
                         ShortcutCommand.Lock           ,
@@ -297,7 +297,7 @@ namespace Amugram.Services
                 //    "App", new[] { ShortcutCommand.Search }
                 //},
                 {
-                    "Chats", new[]
+                LocaleService.Current.GetString("ShortcutCategoryChats"), new[]
                     {
                         ShortcutCommand.ChatPrevious   ,
                         ShortcutCommand.ChatNext       ,
@@ -307,7 +307,7 @@ namespace Amugram.Services
                     }
                 },
                 {
-                    "Folders", new[]
+                LocaleService.Current.GetString("ShortcutCategoryFolders"), new[]
                     {
                         ShortcutCommand.FolderPrevious ,
                         ShortcutCommand.FolderNext     ,
@@ -558,6 +558,31 @@ namespace Amugram.Services
 
     public sealed class ShortcutInfo : BindableBase
     {
+        private static readonly Dictionary<ShortcutCommand, string> _displayNameKeys = new Dictionary<ShortcutCommand, string>
+        {
+            { ShortcutCommand.Close, "ShortcutClose" },
+            { ShortcutCommand.Lock, "ShortcutLock" },
+            { ShortcutCommand.Minimize, "ShortcutMinimize" },
+            { ShortcutCommand.Quit, "ShortcutQuit" },
+            { ShortcutCommand.Search, "ShortcutSearch" },
+            { ShortcutCommand.ChatPrevious, "ShortcutPreviousChat" },
+            { ShortcutCommand.ChatNext, "ShortcutNextChat" },
+            { ShortcutCommand.ChatFirst, "ShortcutFirstChat" },
+            { ShortcutCommand.ChatLast, "ShortcutLastChat" },
+            { ShortcutCommand.ChatSelf, "ShortcutSelfChat" },
+            { ShortcutCommand.FolderPrevious, "ShortcutPreviousFolder" },
+            { ShortcutCommand.FolderNext, "ShortcutNextFolder" },
+            { ShortcutCommand.ShowAllChats, "ShortcutAllChats" },
+            { ShortcutCommand.ShowFolder1, "ShortcutFolder1" },
+            { ShortcutCommand.ShowFolder2, "ShortcutFolder2" },
+            { ShortcutCommand.ShowFolder3, "ShortcutFolder3" },
+            { ShortcutCommand.ShowFolder4, "ShortcutFolder4" },
+            { ShortcutCommand.ShowFolder5, "ShortcutFolder5" },
+            { ShortcutCommand.ShowFolder6, "ShortcutFolder6" },
+            { ShortcutCommand.ShowFolderLast, "ShortcutLastFolder" },
+            { ShortcutCommand.ShowArchive, "ShortcutArchive" },
+        };
+
         public ShortcutInfo(Shortcut shortcut, ShortcutCommand command)
         {
             Shortcut = shortcut;
@@ -565,6 +590,17 @@ namespace Amugram.Services
         }
 
         public ShortcutCommand Command { get; private set; }
+
+        public string DisplayName
+        {
+            get
+            {
+                string resourceKey;
+                return _displayNameKeys.TryGetValue(Command, out resourceKey)
+                    ? LocaleService.Current.GetString(resourceKey)
+                    : Command.ToString();
+            }
+        }
 
         private Shortcut _shortcut;
         public Shortcut Shortcut

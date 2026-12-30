@@ -59,7 +59,6 @@
                     <TextBlock x:Name="DisplayLabel"
                                Grid.Column="0"
                                Foreground="{ThemeResource MessageForegroundBrush}"
-                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                FontSize="16"
                                FontWeight="SemiBold"
                                Style="{StaticResource BodyTextBlockStyle}"

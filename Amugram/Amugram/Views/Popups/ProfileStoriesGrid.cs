@@ -19,26 +19,16 @@ namespace Amugram.Views.Popups
         private int _from;
         private int _generation;
         private readonly HashSet<int> _storyIds = new HashSet<int>();
-        public ProfileStoriesGrid(IProtoService service, long chatId, bool own, bool archive = false) : base(service, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText230"), false)
+        public ProfileStoriesGrid(IProtoService service, long chatId, bool own, bool archive = false, bool showArchiveAction = true) : base(service, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText230"), false)
         {
             _chatId = chatId; _own = own; _archive = archive;
             UseDesktopStoryTemplate();
             SetEmptyState(LocaleService.Current.GetString("Additional.ProfileStoriesEmpty"));
             if (archive) Title = LocaleService.Current.GetString("Desktop.ProfileStoriesArchive");
-            if (own && !archive)
+            if (own && !archive && showArchiveAction)
             {
-                Action(Symbol.Send, Amugram.Services.LocaleService.Current.GetString("Additional.BackportText123"), async () =>
-                {
-                    await new CreateStoryPopup(service).ShowQueuedAsync();
-                    await Task.Yield(); // Let Frame finish restoring the parent before refreshing it.
-                    if (IsClosed) return;
-                    _from = 0; End = false; ++_generation; Tiles.Clear(); _storyIds.Clear();
-                    await LoadMoreSafelyAsync();
-                });
-                var start = Panel.Children.Count;
                 Action(Symbol.Clock, LocaleService.Current.GetString("Desktop.ProfileStoriesArchive"),
                     async () => await new ProfileStoriesGrid(service, chatId, true, true).ShowQueuedAsync());
-                Section(start, null, LocaleService.Current.GetString("Desktop.ProfileStoriesArchiveHint"));
             }
         }
         protected override async Task LoadMoreAsync()
@@ -46,7 +36,8 @@ namespace Amugram.Views.Popups
             var generation = _generation;
             var page = await Request(_archive ? (Function)new GetChatArchivedStories(_chatId, _from, 30)
                 : new GetChatPostedToChatPageStories(_chatId, _from, 30)) as Stories;
-            if (IsClosed || page == null) return;
+            if (IsClosed) return;
+            if (page == null) throw new InvalidOperationException(Strings.Resources.UnknownError);
             if (generation != _generation) { await LoadMoreAsync(); return; }
             foreach (var story in page.StoriesValue)
             {

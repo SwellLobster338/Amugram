@@ -87,11 +87,11 @@ namespace Amugram.Controls.Messages.Content
         {
             if (content is MessageSticker sticker)
             {
-                return !sticker.Sticker.IsAnimatedCompat();
+                return !sticker.Sticker.IsAnimatedOrVideoCompat();
             }
             else if (content is MessageText text && text.LinkPreview != null && !primary)
             {
-                return text.LinkPreview.GetSticker() != null && !text.LinkPreview.GetSticker().IsAnimatedCompat();
+                return text.LinkPreview.GetSticker() != null && !text.LinkPreview.GetSticker().IsAnimatedOrVideoCompat();
             }
 
             return false;

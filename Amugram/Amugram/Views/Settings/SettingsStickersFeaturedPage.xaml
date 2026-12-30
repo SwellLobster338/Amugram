@@ -12,24 +12,24 @@
     <local:HostedPage.Resources>
         <ResourceDictionary>
             <DataTemplate x:Key="FeaturedStickerSetItemTemplate" x:DataType="td:StickerSetInfo">
-                <Grid MinHeight="72" Padding="16,8" Background="Transparent">
+                <Grid MinHeight="72" Background="Transparent">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
                     <!-- Keep the first three children in sync with the phased recycler in code-behind. -->
-                    <Image Width="48" Height="48" Margin="0,0,16,0" VerticalAlignment="Center" Stretch="Uniform" Grid.RowSpan="2" IsHitTestVisible="False"/>
+                    <Image Width="48" Height="48" Margin="16,0,16,0" VerticalAlignment="Center" Stretch="Uniform" Grid.RowSpan="2" IsHitTestVisible="False"/>
                     <TextBlock VerticalAlignment="Bottom" FontSize="{StaticResource AmugramMobileTypeBody}" FontWeight="SemiBold" Foreground="{StaticResource AmugramMobileTextPrimaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Grid.Column="1"/>
                     <TextBlock VerticalAlignment="Top" FontSize="{StaticResource AmugramMobileTypeSecondary}" Foreground="{StaticResource AmugramMobileTextSecondaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Grid.Column="1" Grid.Row="1"/>
 
-                    <FontIcon Glyph="&#xE76C;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Foreground="{StaticResource AmugramMobileTextSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,4,0" Grid.Column="2" Grid.RowSpan="2" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
-                    <Border Background="{StaticResource AmugramMobileSeparatorBrush}" Height="1" VerticalAlignment="Bottom" Margin="64,0,0,0" Grid.ColumnSpan="3" IsHitTestVisible="False"/>
+                    <FontIcon Glyph="&#xE76C;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="12" Foreground="{StaticResource AmugramMobileTextSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,16,0" Grid.Column="2" Grid.RowSpan="2" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+                    <Border Background="{StaticResource AmugramMobileSeparatorBrush}" Height="1" VerticalAlignment="Bottom" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" IsHitTestVisible="False"/>
                 </Grid>
             </DataTemplate>
         </ResourceDictionary>
@@ -75,8 +75,27 @@
                     Margin="16,12,16,16"/>
             </ListView.Header>
             <ListView.Footer>
-                <Border Height="32"/>
+                <StackPanel MinHeight="32" HorizontalAlignment="Center">
+                    <ProgressRing Width="28" Height="28"
+                                  IsActive="{x:Bind ViewModel.Items.IsLoadingMore, Mode=OneWay}"
+                                  Visibility="{x:Bind ViewModel.Items.IsLoadingMore, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    <Button Content="{CustomResource Retry}" Click="Retry_Click"
+                            MinHeight="{StaticResource AmugramMobileTouchPreferred}"
+                            Visibility="{x:Bind ViewModel.Items.ShowMoreError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                </StackPanel>
             </ListView.Footer>
         </controls:TableListView>
+        <ProgressRing Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      IsActive="{x:Bind ViewModel.Items.IsInitialLoading, Mode=OneWay}"
+                      Visibility="{x:Bind ViewModel.Items.IsInitialLoading, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <TextBlock Text="{CustomResource NoStickers}" Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{x:Bind ViewModel.Items.IsEmpty, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.Items.ShowInitialError, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock Text="{CustomResource ErrorOccurred}" Style="{StaticResource AmugramMobileSecondaryTextStyle}" TextAlignment="Center"/>
+            <Button Content="{CustomResource Retry}" Click="Retry_Click"
+                    MinHeight="{StaticResource AmugramMobileTouchPreferred}" MinWidth="120"/>
+        </StackPanel>
     </Grid>
 </local:HostedPage>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -51,9 +51,26 @@ namespace Amugram.ViewModels.Chats
             // It was unsubscribed on navigation away but never subscribed on entry.
             Aggregator.Subscribe(this);
 
-            var chatId = (long)parameter;
+            // ProfileViewModel also passes its navigation context to child models.
+            // A profile opened from a chat uses "current-chat:<id>".
+            long chatId;
+            if (parameter is long id)
+            {
+                chatId = id;
+            }
+            else if (parameter is string route && route.StartsWith("current-chat:", StringComparison.Ordinal)
+                && long.TryParse(route.Substring("current-chat:".Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var routeId))
+            {
+                chatId = routeId;
+            }
+            else
+            {
+                Aggregator.Unsubscribe(this);
+                Chat = null;
+                return Task.CompletedTask;
+            }
 
-            if (state.TryGet("selectedIndex", out int selectedIndex))
+            if (state != null && state.TryGet("selectedIndex", out int selectedIndex))
             {
                 SelectedIndex = selectedIndex;
             }
@@ -62,11 +79,6 @@ namespace Amugram.ViewModels.Chats
             //With = Peer is TLInputPeerUser ? (ITLDialogWith)CacheService.GetUser(Peer.ToPeer().Id) : CacheService.GetChat(Peer.ToPeer().Id);
 
             Chat = ProtoService.GetChat(chatId);
-            if (Settings.Diagnostics.LoadMediaImmediately)
-            {
-                return LoadAllMediaAsync();
-            }
-
             return Task.CompletedTask;
         }
 
@@ -139,13 +151,31 @@ namespace Amugram.ViewModels.Chats
             get { return _chat; }
             set
             {
-                if (_chat?.Id != value?.Id && Polls != null)
+                var changed = _chat?.Id != value?.Id;
+                if (changed)
                 {
+                    // This model is reused by profile pages. Never keep a collection
+                    // belonging to the previous chat when the profile changes.
+                    Media = null;
+                    Files = null;
+                    Links = null;
+                    Music = null;
+                    Voice = null;
                     Polls = null;
-                    RaisePropertyChanged(() => Polls);
+                    _pollQuery = null;
                 }
 
                 Set(ref _chat, value);
+                if (changed)
+                {
+                    RaisePropertyChanged(() => Media);
+                    RaisePropertyChanged(() => Files);
+                    RaisePropertyChanged(() => Links);
+                    RaisePropertyChanged(() => Music);
+                    RaisePropertyChanged(() => Voice);
+                    RaisePropertyChanged(() => Polls);
+                    if (value != null) Find(new SearchMessagesFilterPhotoAndVideo(), null);
+                }
             }
         }
 
@@ -163,68 +193,14 @@ namespace Amugram.ViewModels.Chats
         public MediaCollection Voice { get; private set; }
         public MediaCollection Polls { get; private set; }
 
-        public async Task LoadAllMediaAsync()
+        private static async void StartMediaLoad(MediaCollection media)
         {
-            if (Chat == null)
-            {
-                return;
-            }
-
-            var chatId = Chat.Id;
-
-            if (Media == null)
-            {
-                Media = new MediaCollection(ProtoService, chatId, new SearchMessagesFilterPhotoAndVideo());
-                RaisePropertyChanged(() => Media);
-            }
-
-            if (Files == null)
-            {
-                Files = new MediaCollection(ProtoService, chatId, new SearchMessagesFilterDocument());
-                RaisePropertyChanged(() => Files);
-            }
-
-            if (Links == null)
-            {
-                Links = new MediaCollection(ProtoService, chatId, new SearchMessagesFilterUrl());
-                RaisePropertyChanged(() => Links);
-            }
-
-            if (Music == null)
-            {
-                Music = new MediaCollection(ProtoService, chatId, new SearchMessagesFilterAudio());
-                RaisePropertyChanged(() => Music);
-            }
-
-            if (Voice == null)
-            {
-                Voice = new MediaCollection(ProtoService, chatId, new SearchMessagesFilterVoiceNote());
-                RaisePropertyChanged(() => Voice);
-            }
-
-            await EnsureInitialPageAsync(Media);
-            await EnsureInitialPageAsync(Files);
-            await EnsureInitialPageAsync(Links);
-            await EnsureInitialPageAsync(Music);
-            await EnsureInitialPageAsync(Voice);
+            // A grouped CollectionViewSource does not reliably request its first
+            // page while its source is empty on Windows Mobile.
+            if (media == null || media.IsLoading || media.Count != 0) return;
+            try { await media.LoadMoreItemsAsync(50); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
         }
-
-        private static async Task EnsureInitialPageAsync(MediaCollection collection)
-        {
-            if (collection == null || collection.Count > 0 || !collection.HasMoreItems)
-            {
-                return;
-            }
-
-            try
-            {
-                await collection.LoadMoreItemsAsync(50);
-            }
-            catch
-            {
-            }
-        }
-
         public void Find(SearchMessagesFilter filter, string query)
         {
             var chat = Chat;
@@ -233,22 +209,27 @@ namespace Amugram.ViewModels.Chats
             {
                 case SearchMessagesFilterPhotoAndVideo photoAndVideo:
                     Media = new MediaCollection(ProtoService, chat.Id, photoAndVideo, query);
+                    StartMediaLoad(Media);
                     RaisePropertyChanged(() => Media);
                     break;
                 case SearchMessagesFilterDocument document:
                     Files = new MediaCollection(ProtoService, chat.Id, document, query);
+                    StartMediaLoad(Files);
                     RaisePropertyChanged(() => Files);
                     break;
                 case SearchMessagesFilterUrl url:
                     Links = new MediaCollection(ProtoService, chat.Id, url, query);
+                    StartMediaLoad(Links);
                     RaisePropertyChanged(() => Links);
                     break;
                 case SearchMessagesFilterAudio audio:
                     Music = new MediaCollection(ProtoService, chat.Id, audio, query);
+                    StartMediaLoad(Music);
                     RaisePropertyChanged(() => Music);
                     break;
                 case SearchMessagesFilterVoiceNote voiceNote:
                     Voice = new MediaCollection(ProtoService, chat.Id, voiceNote, query);
+                    StartMediaLoad(Voice);
                     RaisePropertyChanged(() => Voice);
                     break;
                 case SearchMessagesFilterPoll poll:
@@ -257,6 +238,7 @@ namespace Amugram.ViewModels.Chats
                     {
                         _pollQuery = pollQuery;
                         Polls = new MediaCollection(ProtoService, chat.Id, poll, pollQuery);
+                        StartMediaLoad(Polls);
                         RaisePropertyChanged(() => Polls);
                     }
                     break;
@@ -310,57 +292,46 @@ namespace Amugram.ViewModels.Chats
 
         #region Save
 
+        private bool _savingMedia;
         public RelayCommand<Message> MessageSaveCommand { get; }
         private async void MessageSaveExecute(Message message)
         {
-            var result = message.GetFileAndName(true);
-
-            var file = result.File;
-            if (file == null || !file.Local.IsDownloadingCompleted)
-            {
-                return;
-            }
-
-            var cached = await ProtoService.GetFileAsync(file);
-            if (cached == null)
-            {
-                return;
-            }
-
-            var fileName = result.FileName;
-            if (string.IsNullOrEmpty(fileName))
-            {
-                fileName = System.IO.Path.GetFileName(file.Local.Path);
-            }
-
-            var clean = ProtoService.Execute(new CleanFileName(fileName));
-            if (clean is Text text && !string.IsNullOrEmpty(text.TextValue))
-            {
-                fileName = text.TextValue;
-            }
-
-            var extension = System.IO.Path.GetExtension(fileName);
-            if (string.IsNullOrEmpty(extension))
-            {
-                extension = ".dat";
-            }
-            
+            if (message == null || _savingMedia) return;
+            _savingMedia = true;
             try
             {
+                var result = message.GetFileAndName(true);
+                var file = result.File;
+                if (file?.Local?.IsDownloadingCompleted != true) return;
+
+                var cached = await ProtoService.GetFileAsync(file);
+                if (cached == null) return;
+
+                var fileName = result.FileName;
+                if (string.IsNullOrEmpty(fileName))
+                    fileName = System.IO.Path.GetFileName(file.Local.Path);
+
+                var clean = ProtoService.Execute(new CleanFileName(fileName));
+                if (clean is Text text && !string.IsNullOrEmpty(text.TextValue))
+                    fileName = text.TextValue;
+
+                var extension = System.IO.Path.GetExtension(fileName);
+                if (string.IsNullOrEmpty(extension)) extension = ".dat";
+
                 var picker = new FileSavePicker();
                 picker.FileTypeChoices.Add($"{extension.TrimStart('.').ToUpper()} File", new[] { extension });
                 picker.SuggestedStartLocation = PickerLocationId.Downloads;
                 picker.SuggestedFileName = fileName;
 
                 var picked = await picker.PickSaveFileAsync();
-                if (picked != null)
-                {
-                    await cached.CopyAndReplaceAsync(picked);
-                }
+                if (picked != null) await cached.CopyAndReplaceAsync(picked);
             }
-            catch { }
+            catch (Exception)
+            {
+                await MessagePopup.ShowAsync(Strings.Resources.UnknownError, Strings.Resources.AppName, Strings.Resources.OK);
+            }
+            finally { _savingMedia = false; }
         }
-
         #endregion
 
         #region Delete
@@ -807,7 +778,7 @@ namespace Amugram.ViewModels.Chats
 
             if (MessageHelper.IsTelegramUrl(uri))
             {
-                MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri);
+                MessageHelper.OpenTelegramUrl(ProtoService, NavigationService, uri, Chat?.Id ?? 0L);
                 return;
             }
 

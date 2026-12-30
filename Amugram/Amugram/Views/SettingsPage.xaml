@@ -1,4 +1,4 @@
-﻿<!-- Phone-first settings hub. Keep handlers and named profile parts in sync with SettingsPage.xaml.cs. -->
+<!-- Phone-first settings hub. Keep handlers and named profile parts in sync with SettingsPage.xaml.cs. -->
 <Page x:Class="Amugram.Views.SettingsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -18,7 +18,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding}"
+                            <TextBlock Text="{Binding}" Foreground="{ThemeResource PageHeaderForegroundBrush}"
                                        FontSize="{StaticResource AmugramMobileTypeBody}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
@@ -26,7 +26,7 @@
                                       Glyph="&#xE76C;"
                                       FontFamily="{StaticResource SymbolThemeFontFamily}"
                                       FontSize="12"
-                                      Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                      Foreground="{ThemeResource PageHeaderHighlightBrush}"
                                       VerticalAlignment="Center"
                                       Margin="12,0,4,0"
                                       MirroredWhenRightToLeft="True"
@@ -46,7 +46,7 @@
                       VerticalScrollMode="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       HorizontalScrollMode="Disabled">
-            <StackPanel Padding="12,8,12,16"
+            <StackPanel Padding="12,16,12,16"
                         MaxWidth="560"
                         HorizontalAlignment="Stretch">
                 <TextBlock Text="{CustomResource Settings}"
@@ -87,28 +87,50 @@
                             <Grid x:Name="AccountHeaderTitleGrid"
                                   Grid.Column="1"
                                   Grid.Row="0"
+                                  Grid.RowSpan="3"
                                   VerticalAlignment="Center"
-                                  SizeChanged="AccountHeaderTitleGrid_SizeChanged">
+                                  >
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <RichTextBlock x:Name="Title"
-                                               Grid.Column="0"
-                                               IsTextSelectionEnabled="False"
-                                               FontSize="17"
-                                               FontWeight="SemiBold"
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel x:Name="AccountIdentity"
+                                            Grid.Column="0"
+                                            Grid.RowSpan="2"
+                                            VerticalAlignment="Center"
+                                            HorizontalAlignment="Stretch">
+                                    <TextBlock x:Name="Title"
+                                                   Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                                                   FontSize="17"
+                                                   FontWeight="SemiBold"
+                                                   TextWrapping="NoWrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                   HorizontalAlignment="Left"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0" />
+                                    <TextBlock x:Name="AccountDetails"
+                                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
                                                TextWrapping="NoWrap"
                                                TextTrimming="CharacterEllipsis"
-                                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock x:Name="Subtitle"
+                                               Text="{CustomResource Desktop.Online}"
+                                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                                               TextWrapping="Wrap"
                                                VerticalAlignment="Center"
-                                               Margin="0,0,4,0" />
+                                               Margin="0" />
+                                </StackPanel>
                                 <Grid x:Name="Verified"
                                       Grid.Column="1"
+                                      Grid.Row="0"
                                       Width="20" Height="20"
                                       Margin="2,0,0,0"
                                       Visibility="Collapsed"
@@ -122,6 +144,8 @@
                                         Grid.Column="2"
                                         Width="44" Height="44"
                                         MinWidth="44" MinHeight="44"
+                                        Grid.RowSpan="2"
+                                        VerticalContentAlignment="Center"
                                         Padding="0"
                                         Style="{StaticResource EmptyButtonStyle}"
                                         Click="EmojiStatus_Click"
@@ -145,6 +169,8 @@
                                         Grid.Column="3"
                                         Width="44" Height="44"
                                         MinWidth="44" MinHeight="44"
+                                        Grid.RowSpan="2"
+                                        VerticalContentAlignment="Center"
                                         Padding="0"
                                         Style="{StaticResource EmptyButtonStyle}"
                                         Click="ProfileAccentColor_Click"
@@ -158,32 +184,19 @@
                                         Grid.Column="4"
                                         Width="44" Height="44"
                                         MinWidth="44" MinHeight="44"
+                                        Grid.RowSpan="2"
+                                        VerticalContentAlignment="Center"
                                         Padding="0"
                                         Style="{StaticResource EmptyButtonStyle}"
                                         Click="AccountExpand_Click">
                                     <FontIcon x:Name="AccountsExpandIcon"
                                               Glyph="&#xE70D;"
                                               FontSize="14"
-                                              Foreground="{StaticResource AmugramMobileTextSecondaryBrush}"
+                                              Foreground="{ThemeResource PageHeaderHighlightBrush}"
                                               IsHitTestVisible="False"
                                               AutomationProperties.AccessibilityView="Raw" />
                                 </Button>
                             </Grid>
-
-                            <TextBlock x:Name="Subtitle"
-                                       Grid.Column="1" Grid.Row="2"
-                                       Text="{CustomResource Desktop.Online}"
-                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
-                                       TextWrapping="Wrap"
-                                       VerticalAlignment="Center" />
-
-                            <TextBlock x:Name="AccountDetails"
-                                       Grid.Column="1" Grid.Row="1"
-                                       Style="{StaticResource AmugramMobileSecondaryTextStyle}"
-                                       TextWrapping="NoWrap"
-                                       TextTrimming="CharacterEllipsis"
-                                       VerticalAlignment="Center"
-                                       Margin="0,2,4,0" />
 
                             <StackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="2"
                                         Orientation="Horizontal"
@@ -363,7 +376,7 @@
                                    Style="{StaticResource AmugramMobileSecondaryTextStyle}"
                                    TextWrapping="Wrap" />
                     </Button>
-                    <HyperlinkButton NavigateUri="https://hihain.github.io/UnigramMobile/privacy"
+                    <HyperlinkButton Click="PrivacyPolicy_Click"
                                      HorizontalAlignment="Left"
                                      FontSize="12"
                                      MinHeight="{StaticResource AmugramMobileTouchMinimum}"

@@ -1,0 +1,41 @@
+public static class TgWsLiveProbe
+{
+    static byte[] Slice(byte[] b,int start,int length)=>Amugram.Services.TgWsProtocol.Slice(b,start,length);
+    static byte[] Random(int size) { var b=new byte[size];System.Security.Cryptography.RandomNumberGenerator.Fill(b);return b; }
+    static byte[] Hash(byte[] b) {using(var h=System.Security.Cryptography.SHA256.Create())return h.ComputeHash(b);}
+    static Func<byte[],byte[]> Aes(byte[] key)=>b=>{using(var a=System.Security.Cryptography.Aes.Create()){a.Key=key;a.Mode=System.Security.Cryptography.CipherMode.ECB;a.Padding=System.Security.Cryptography.PaddingMode.None;using(var e=a.CreateEncryptor())return e.TransformFinalBlock(b,0,b.Length);}};
+    public static async System.Threading.Tasks.Task<string> Run()
+    {
+        var secret=Random(16);var init=Random(64);var key=Slice(init,8,48);var reverse=key.Reverse().ToArray();
+        var client=new Amugram.Services.TgWsCtr(Slice(key,32,16),Aes(Hash(Slice(key,0,32).Concat(secret).ToArray())));
+        var resultCipher=new Amugram.Services.TgWsCtr(Slice(reverse,32,16),Aes(Hash(Slice(reverse,0,32).Concat(secret).ToArray())));
+        Buffer.BlockCopy(BitConverter.GetBytes(0xeeeeeeeeu),0,init,56,4);init[60]=2;init[61]=0;
+        var encrypted=client.Transform(init);Buffer.BlockCopy(encrypted,56,init,56,8);
+        var protocol=new Amugram.Services.TgWsProtocol(init,secret,Hash,Aes,Random);
+        using(var ws=new System.Net.WebSockets.ClientWebSocket())
+        using(var cancel=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15)))
+        {
+            ws.Options.AddSubProtocol("binary");
+            await ws.ConnectAsync(new Uri("wss://kws2.web.telegram.org/apiws"),cancel.Token);
+            await ws.SendAsync(new ArraySegment<byte>(protocol.RelayInit),System.Net.WebSockets.WebSocketMessageType.Binary,true,cancel.Token);
+            var packet=new byte[44];Buffer.BlockCopy(BitConverter.GetBytes(40),0,packet,0,4);
+            long id=DateTimeOffset.UtcNow.ToUnixTimeSeconds()<<32;
+            Buffer.BlockCopy(BitConverter.GetBytes(id),0,packet,12,8);
+            Buffer.BlockCopy(BitConverter.GetBytes(20),0,packet,20,4);
+            Buffer.BlockCopy(BitConverter.GetBytes(0xbe7e8ef1u),0,packet,24,4);
+            var nonce=Random(16);Buffer.BlockCopy(nonce,0,packet,28,16);
+            await ws.SendAsync(new ArraySegment<byte>(protocol.EncryptServer(packet)),System.Net.WebSockets.WebSocketMessageType.Binary,true,cancel.Token);
+            var buffer=new byte[16384];var result=new System.Collections.Generic.List<byte>();
+            while(result.Count<44)
+            {
+                var received=await ws.ReceiveAsync(new ArraySegment<byte>(buffer),cancel.Token);
+                if(received.MessageType!=System.Net.WebSockets.WebSocketMessageType.Binary)throw new Exception("No MTProto reply");
+                result.AddRange(resultCipher.Transform(protocol.ReturnToClient(Slice(buffer,0,received.Count))));
+            }
+            var reply=result.ToArray();
+            if(BitConverter.ToUInt32(reply,24)!=0x05162463u || !Slice(reply,28,16).SequenceEqual(nonce))throw new Exception("Invalid resPQ reply");
+            return "PASS: Telegram WSS /apiws binary init, actual protocol encryption and unauthenticated req_pq_multi/resPQ round-trip (no account).";
+        }
+    }
+}
+

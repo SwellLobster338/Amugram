@@ -94,6 +94,10 @@ namespace Amugram.Controls.Messages.Content
                     {
                         Media.Child = new AnimatedStickerContent(message);
                     }
+                    else if (LinkPreview.GetSticker().IsVideoStickerCompat())
+                    {
+                        Media.Child = new VideoStickerContent(message);
+                    }
                     else
                     {
                         Media.Child = new StickerContent(message);

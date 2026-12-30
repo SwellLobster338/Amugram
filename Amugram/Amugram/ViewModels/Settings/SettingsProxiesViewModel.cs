@@ -343,7 +343,12 @@ namespace Amugram.ViewModels.Settings
         public double Seconds { get; set; }
         public Error Error { get; set; }
 
-        public virtual bool IsEnabled { get; set; }
+        private bool _isEnabled;
+        public virtual bool IsEnabled
+        {
+            get => _isEnabled;
+            set => Set(ref _isEnabled, value);
+        }
         public virtual int Id { get; private set; }
     }
 
@@ -358,7 +363,16 @@ namespace Amugram.ViewModels.Settings
 
         public Proxy Proxy => _proxy.Proxy;
         public ProxyType Type => _proxy.Proxy.Type;
-        public override bool IsEnabled { get => _proxy.IsEnabled; set => _proxy.IsEnabled = value; }
+        public override bool IsEnabled
+        {
+            get => _proxy.IsEnabled;
+            set
+            {
+                if (_proxy.IsEnabled == value) return;
+                _proxy.IsEnabled = value;
+                RaisePropertyChanged();
+            }
+        }
         public int LastUsedDate => _proxy.LastUsedDate;
         public int Port => _proxy.Proxy.Port;
         public string Server => _proxy.Proxy.Server;

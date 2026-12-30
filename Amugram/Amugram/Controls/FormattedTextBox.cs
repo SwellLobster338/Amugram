@@ -98,17 +98,56 @@ namespace Amugram.Controls
                 var emoticon = matches.FirstOrDefault(x => value.EndsWith(x));
                 if (emoticon != null)
                 {
+                    var originalFace = Document.Selection.CharacterFormat.Name;
+                    var replacement = Emoticon.Data[emoticon];
+                    var replacementStart = range.EndPosition - emoticon.Length;
                     Document.BeginUndoGroup();
-                    range.SetRange(range.EndPosition - emoticon.Length, range.EndPosition);
-                    range.SetText(TextSetOptions.None, Emoticon.Data[emoticon]);
+                    range.SetRange(replacementStart, range.EndPosition);
+                    range.SetText(TextSetOptions.None, replacement);
+                    ApplySelectedEmojiFace(replacementStart, replacement);
                     range.SetRange(range.EndPosition, range.EndPosition);
                     range.SetText(TextSetOptions.None, emoticon);
                     range.CharacterFormat.Hidden = FormatEffect.On;
                     Document.EndUndoGroup();
 
                     Document.Selection.SetRange(range.EndPosition, range.EndPosition);
+                    if (string.IsNullOrWhiteSpace(originalFace))
+                    {
+                        originalFace = FontFamily?.Source;
+                    }
+                    var faceMarker = originalFace?.LastIndexOf('#') ?? -1;
+                    if (faceMarker >= 0) originalFace = originalFace.Substring(faceMarker + 1);
+                    var faceSeparator = originalFace?.IndexOf(',') ?? -1;
+                    if (faceSeparator >= 0) originalFace = originalFace.Substring(0, faceSeparator).Trim();
+                    if (!string.IsNullOrWhiteSpace(originalFace)
+                        && !string.Equals(originalFace, "XamlAutoFontFamily", StringComparison.OrdinalIgnoreCase))
+                        Document.Selection.CharacterFormat.Name = originalFace;
                     args.Handled = true;
                 }
+            }
+        }
+
+        private void ApplySelectedEmojiFace(int start, string value)
+        {
+            var segments = EmojiFontFallback.SplitSelectedEmoji(value);
+            if (segments == null) return;
+
+            foreach (var segment in segments)
+            {
+                var family = segment.FontFamily;
+                if (family == null) continue;
+
+                var source = family.Source ?? string.Empty;
+                var marker = source.LastIndexOf('#');
+                var face = marker >= 0 ? source.Substring(marker + 1) : source;
+                var separator = face.IndexOf(',');
+                if (separator >= 0) face = face.Substring(0, separator).Trim();
+                if (string.IsNullOrWhiteSpace(face)
+                    || string.Equals(face, "XamlAutoFontFamily", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var emojiRange = Document.GetRange(start + segment.Start, start + segment.Start + segment.Length);
+                emojiRange.CharacterFormat.Name = face;
             }
         }
 

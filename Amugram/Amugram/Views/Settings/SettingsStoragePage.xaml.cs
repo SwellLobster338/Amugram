@@ -4,6 +4,11 @@ using Amugram.Controls;
 using Amugram.Converters;
 using Amugram.Services;
 using Amugram.ViewModels.Settings;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Windows.Storage;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -17,12 +22,86 @@ namespace Amugram.Views.Settings
         {
             InitializeComponent();
             DataContext = TLContainer.Current.Resolve<SettingsStorageViewModel>();
+            Loaded += OnLoaded;
+        }
+
+        private async void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            await LoadDeviceStorageAsync();
+        }
+
+        private async Task LoadDeviceStorageAsync()
+        {
+            try
+            {
+                var properties = await ApplicationData.Current.LocalFolder.Properties.RetrievePropertiesAsync(
+                    new[] { "System.FreeSpace", "System.Capacity" });
+                if (!TryGetUInt64(properties, "System.FreeSpace", out var free)
+                    || !TryGetUInt64(properties, "System.Capacity", out var capacity)
+                    || capacity == 0)
+                {
+                    ShowDeviceStorageUnavailable();
+                    return;
+                }
+
+                free = Math.Min(free, capacity);
+                var used = capacity - free;
+                DeviceStorageUnavailable.Visibility = Visibility.Collapsed;
+                DeviceStorageDetails.Visibility = Visibility.Visible;
+                DeviceStorageSummary.Text = string.Format(
+                    LocaleService.Current.GetString("Additional.DeviceStorageFreeOfTotal"),
+                    FormatDeviceStorageSize(free),
+                    FormatDeviceStorageSize(capacity));
+                DeviceStorageUsage.Value = capacity == 0 ? 0 : (double)used * 100d / capacity;
+                AutomationProperties.SetName(DeviceStorageUsage, Strings.Resources.DeviceStorage);
+                AutomationProperties.SetHelpText(DeviceStorageUsage, DeviceStorageSummary.Text);
+            }
+            catch
+            {
+                ShowDeviceStorageUnavailable();
+            }
+        }
+
+        private static bool TryGetUInt64(IDictionary<string, object> properties, string key, out ulong value)
+        {
+            value = 0;
+            if (properties == null || !properties.TryGetValue(key, out var raw) || raw == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                value = Convert.ToUInt64(raw);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string FormatDeviceStorageSize(ulong bytes)
+        {
+            var safeBytes = bytes > (ulong)long.MaxValue ? long.MaxValue : (long)bytes;
+            return FileSizeConverter.Convert(safeBytes, true);
+        }
+
+        private void ShowDeviceStorageUnavailable()
+        {
+            DeviceStorageDetails.Visibility = Visibility.Collapsed;
+            DeviceStorageUnavailable.Visibility = Visibility.Visible;
         }
 
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
         {
             if (args.InRecycleQueue)
             {
+                if (args.ItemContainer.ContentTemplateRoot is Grid recycled && recycled.Children.Count > 0 && recycled.Children[0] is ProfilePicture recycledPhoto)
+                {
+                    recycledPhoto.Source = null;
+                }
                 return;
             }
 

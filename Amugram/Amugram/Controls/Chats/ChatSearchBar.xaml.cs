@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Numerics;
 using Telegram.Td.Api;
 using Amugram.Common;
@@ -51,6 +51,8 @@ namespace Amugram.Controls.Chats
                 SearchPrevious.Visibility = history ? Visibility.Collapsed : Visibility.Visible;
                 SearchNext.Visibility = history ? Visibility.Collapsed : Visibility.Visible;
                 ToolsPanel.Visibility = history ? Visibility.Collapsed : Visibility.Visible;
+                MemberFilterItem.Visibility = viewModel.IsFromEnabled ? Visibility.Visible : Visibility.Collapsed;
+                DateFilterItem.Command = viewModel.Dialog.JumpDateCommand;
             }
 
             ShowHide(viewModel != null);

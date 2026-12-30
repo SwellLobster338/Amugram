@@ -1,16 +1,168 @@
 using System;
 using System.Linq;
+using System.Numerics;
+using System.Threading;
 using Telegram.Td.Api;
 using Amugram.ViewModels;
 using Windows.Foundation;
+using Windows.Media.Playback;
+using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Hosting;
+using Windows.UI.Xaml.Media;
 using Amugram.Common;
 
 namespace Amugram.Controls
 {
     public class MediaPlayerView : MediaPlayerPresenter
     {
+        private MediaPlayerSurface _videoSurface;
+        private CompositionSurfaceBrush _videoBrush;
+        private CompositionMaskBrush _roundMaskBrush;
+        private SpriteVisual _roundVideoVisual;
+        private LoadedImageSurface _circleMaskSurface;
+        private UIElement _visualHost;
+        private bool _usingRoundVideoSurface;
+        private long? _videoPlayerChangedToken;
+        private static int _roundMaskDiagnostics;
+
+        private static void TraceRoundMask(int bit, string code)
+        {
+            int previous;
+            do
+            {
+                previous = Volatile.Read(ref _roundMaskDiagnostics);
+                if ((previous & bit) != 0) return;
+            } while (Interlocked.CompareExchange(ref _roundMaskDiagnostics, previous | bit, previous) != previous);
+            StartupDiagnostics.Trace(code);
+        }
+
+        public MediaPlayerView()
+        {
+            Loaded += MediaPlayerView_Loaded;
+            Unloaded += MediaPlayerView_Unloaded;
+            SizeChanged += MediaPlayerView_SizeChanged;
+        }
+
+        private void MediaPlayerView_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (Parent is FrameworkElement host && IsVideoNoteHost(host.Tag) && !_videoPlayerChangedToken.HasValue)
+                _videoPlayerChangedToken = RegisterPropertyChangedCallback(MediaPlayerProperty, OnVideoPlayerChanged);
+            TryEnableRoundVideoNoteSurface();
+        }
+
+        private void MediaPlayerView_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (_roundVideoVisual != null)
+                _roundVideoVisual.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+        }
+
+        private void OnVideoPlayerChanged(DependencyObject sender, DependencyProperty property)
+        {
+            ReleaseRoundVideoSurface();
+            TryEnableRoundVideoNoteSurface();
+        }
+
+        private void MediaPlayerView_Unloaded(object sender, RoutedEventArgs e)
+        {
+            if (_videoPlayerChangedToken.HasValue)
+            {
+                UnregisterPropertyChangedCallback(MediaPlayerProperty, _videoPlayerChangedToken.Value);
+                _videoPlayerChangedToken = null;
+            }
+            ReleaseRoundVideoSurface();
+        }
+
+        private void TryEnableRoundVideoNoteSurface()
+        {
+            if (_usingRoundVideoSurface || !(Parent is FrameworkElement host) || !IsVideoNoteHost(host.Tag))
+                return;
+            if (MediaPlayer == null)
+            {
+                TraceRoundMask(1, "video-note.mask.no_player");
+                return;
+            }
+
+            var stage = 0;
+            try
+            {
+                var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
+                stage = 1;
+                MediaPlayer.SetSurfaceSize(new Size(640, 640));
+                stage = 2;
+                _videoSurface = MediaPlayer.GetSurface(compositor);
+                stage = 3;
+                _videoBrush = compositor.CreateSurfaceBrush(_videoSurface.CompositionSurface);
+                _videoBrush.Stretch = CompositionStretch.UniformToFill;
+                stage = 4;
+                _circleMaskSurface = LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/VideoNoteCircleMask.png"), new Size(200, 200));
+                _circleMaskSurface.LoadCompleted += CircleMaskLoadCompleted;
+                var maskSource = compositor.CreateSurfaceBrush(_circleMaskSurface);
+                maskSource.Stretch = CompositionStretch.UniformToFill;
+                stage = 5;
+                _roundMaskBrush = compositor.CreateMaskBrush();
+                _roundMaskBrush.Source = _videoBrush;
+                _roundMaskBrush.Mask = maskSource;
+                _roundVideoVisual = compositor.CreateSpriteVisual();
+                _roundVideoVisual.Size = new Vector2((float)ActualWidth, (float)ActualHeight);
+                _roundVideoVisual.Brush = _roundMaskBrush;
+                _visualHost = host;
+                stage = 6;
+                ElementCompositionPreview.SetElementChildVisual(host, _roundVideoVisual);
+                _usingRoundVideoSurface = true;
+            }
+            catch (Exception ex)
+            {
+                ReleaseRoundVideoSurface();
+                TraceRoundMask(4, "video-note.mask.unavailable" + " stage=" + stage + " hresult=0x" + ex.HResult.ToString("X8"));
+            }
+        }
+
+        private void CircleMaskLoadCompleted(LoadedImageSurface sender, LoadedImageSourceLoadCompletedEventArgs args)
+        {
+            if (!ReferenceEquals(sender, _circleMaskSurface)) return;
+            sender.LoadCompleted -= CircleMaskLoadCompleted;
+            if (args.Status != LoadedImageSourceLoadStatus.Success)
+            {
+                ReleaseRoundVideoSurface();
+                TraceRoundMask(8, "video-note.mask.load_failed");
+                return;
+            }
+            if (_usingRoundVideoSurface)
+            {
+                Opacity = 0;
+                TraceRoundMask(2, "video-note.mask.attached");
+            }
+        }
+
+        private static bool IsVideoNoteHost(object tag)
+        {
+            if (!(tag is MessageViewModel message)) return false;
+            if (message.Content is MessageVideoNote) return true;
+            var text = message.Content as MessageText;
+            return text?.LinkPreview?.GetVideoNote() != null;
+        }
+
+        private void ReleaseRoundVideoSurface()
+        {
+            if (_visualHost != null)
+            {
+                try { ElementCompositionPreview.SetElementChildVisual(_visualHost, null); } catch { }
+            }
+            if (_usingRoundVideoSurface) Opacity = 1;
+            _usingRoundVideoSurface = false;
+            _visualHost = null;
+            _roundVideoVisual = null;
+            _roundMaskBrush = null;
+            _videoBrush = null;
+            try { _videoSurface?.Dispose(); } catch { }
+            _videoSurface = null;
+            if (_circleMaskSurface != null) _circleMaskSurface.LoadCompleted -= CircleMaskLoadCompleted;
+            try { _circleMaskSurface?.Dispose(); } catch { }
+            _circleMaskSurface = null;
+        }
+
         //public MediaPlayerView()
         //{
         //    DefaultStyleKey = typeof(MediaPlayerView);

@@ -267,6 +267,7 @@
     <ClInclude Include="PlaceholderImageHelper.h" />
     <ClInclude Include="Proxies\TelegramGameProxy.h" />
     <ClInclude Include="Proxies\TelegramPaymentProxy.h" />
+    <ClInclude Include="Proxies\TelegramMiniAppProxy.h" />
     <ClInclude Include="QR\BitBuffer.hpp" />
     <ClInclude Include="QR\QrCode.hpp" />
     <ClInclude Include="QR\QrSegment.hpp" />
@@ -424,6 +425,7 @@
     <ClCompile Include="PlaceholderImageHelper.cpp" />
     <ClCompile Include="Proxies\TelegramGameProxy.cpp" />
     <ClCompile Include="Proxies\TelegramPaymentProxy.cpp" />
+    <ClCompile Include="Proxies\TelegramMiniAppProxy.cpp" />
     <ClCompile Include="Qr\BitBuffer.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>

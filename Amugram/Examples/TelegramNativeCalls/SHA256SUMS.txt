@@ -1,0 +1,3 @@
+feb940cf61ec8fec933eeee4e2f1e4ed4b9203bee499e184cef88c2fe606f3b9  Dependencies/ARM/Microsoft.VCLibs.ARM.Debug.14.00.appx
+12c6e5f3b4d2bd245a62a6e3d816dd2fc69011237f974e8b1e750a64672bb172  native/Telegram.Native.Calls.dll
+32f1383a1753424c9a905dd88a3ad6a78c9705895821ad2829a78d1d70bdbe2b  native/Telegram.Native.Calls.winmd
