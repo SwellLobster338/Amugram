@@ -231,6 +231,10 @@ namespace Amugram.Views
         private bool _liveVideoPreviewFramePresented;
         private int _liveVideoPreviewConsecutiveFailures;
         private int _liveVideoPreviewGeneration;
+        private int _liveVideoPreviewRotation;
+        private bool _videoSendTransitionActive;
+        private int _videoSendTransitionVersion;
+        private Vector3 _videoSendOriginalOffset;
 
         private ZoomableListHandler _autocompleteZoomer;
         private AnimatedListHandler<Sticker> _autocompleteHandler;
@@ -1147,6 +1151,7 @@ namespace Amugram.Views
                 CloseVideoReview();
                 btnVoiceMessage.CancelPendingRecording();
             }
+            EndVideoSendTransition(false);
             _isLoaded = false;
             _scrollVisibility?.Cancel();
             _lastReportedVisibleChatId = 0;
@@ -3485,6 +3490,7 @@ namespace Amugram.Views
 
         private void VoiceButton_RecordingStarted(object sender, EventArgs e)
         {
+            EndVideoSendTransition(false);
             UpdateCameraSwitchVisibility();
             // Android keeps the explicit cancel action hidden while the
             // recording is held. It appears only after the upward swipe locks
@@ -3662,6 +3668,7 @@ namespace Amugram.Views
                 return;
             }
 
+            EndVideoSendTransition(false);
             if (!EnsureVideoReviewUiLoaded()) return;
 
             var generation = ++_videoReviewGeneration;
@@ -3734,6 +3741,7 @@ namespace Amugram.Views
 
                 _liveVideoPreviewGeneration++;
                 _liveVideoPreviewCapture = e.Capture;
+                _liveVideoPreviewRotation = e.Rotation;
                 _liveVideoPreviewFramePresented = false;
                 _liveVideoPreviewConsecutiveFailures = 0;
                 VideoRecordingPreviewFallbackBorder.Visibility = Visibility.Collapsed;
@@ -3742,13 +3750,13 @@ namespace Amugram.Views
                 await e.Capture.StartPreviewAsync();
                 if (_videoPreviewTimer == null)
                 {
-                    _videoPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                    _videoPreviewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
                     _videoPreviewTimer.Tick += VideoPreviewTimer_Tick;
                 }
                 _videoPreviewTimer.Start();
-                await UpdateLiveVideoPreviewAsync();
                 StartupDiagnostics.Trace("record.preview live-ready");
                 e.Complete();
+                _ = UpdateLiveVideoPreviewAsync();
             }
             catch (Exception ex)
             {
@@ -3774,37 +3782,63 @@ namespace Amugram.Views
             var generation = _liveVideoPreviewGeneration;
             try
             {
-                // Lumia drivers can reject a caller-provided BGRA frame with
-                // E_NOINTERFACE. Request the native frame and copy its surface
-                // only when the driver does not expose a software bitmap.
+                // Wrap the native surface when the driver permits GPU access.
+                // Copy through a software bitmap only for incompatible drivers.
                 using (var frame = await capture.GetPreviewFrameAsync())
                 {
                     if (frame == null) return;
                     SoftwareBitmap copied = null;
                     SoftwareBitmap converted = null;
+                    CanvasBitmap image = null;
                     try
                     {
+                        if (generation != _liveVideoPreviewGeneration || !ReferenceEquals(capture, _liveVideoPreviewCapture)) return;
+                        var device = CanvasDevice.GetSharedDevice();
                         var bitmap = frame.SoftwareBitmap;
                         if (bitmap == null && frame.Direct3DSurface != null)
+                        {
+                            try { image = CanvasBitmap.CreateFromDirect3D11Surface(device, frame.Direct3DSurface); }
+                            catch (Exception) { /* Some Lumia surfaces cannot be sampled by Win2D. */ }
+                        }
+                        if (image == null && bitmap == null && frame.Direct3DSurface != null)
                             bitmap = copied = await SoftwareBitmap.CreateCopyFromSurfaceAsync(frame.Direct3DSurface);
-                        if (bitmap == null) throw new InvalidOperationException("Preview frame has no readable bitmap.");
-                        if (bitmap.BitmapPixelFormat != BitmapPixelFormat.Bgra8 || bitmap.BitmapAlphaMode != BitmapAlphaMode.Premultiplied)
-                            bitmap = converted = SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                        if (image == null)
+                        {
+                            if (bitmap == null) throw new InvalidOperationException("Preview frame has no readable bitmap.");
+                            if (bitmap.BitmapPixelFormat != BitmapPixelFormat.Bgra8 || bitmap.BitmapAlphaMode != BitmapAlphaMode.Premultiplied)
+                                bitmap = converted = SoftwareBitmap.Convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+                            image = CanvasBitmap.CreateFromSoftwareBitmap(device, bitmap);
+                        }
                         if (generation != _liveVideoPreviewGeneration || !ReferenceEquals(capture, _liveVideoPreviewCapture)) return;
-                        var image = CanvasBitmap.CreateFromSoftwareBitmap(CanvasDevice.GetSharedDevice(), bitmap);
-                        var previous = _liveVideoPreviewBitmap;
-                        _liveVideoPreviewBitmap = image;
+                        // Keep one small GPU render target. The camera frame is
+                        // returned to the driver as soon as this draw completes.
+                        var target = _liveVideoPreviewBitmap as CanvasRenderTarget;
+                        if (target == null)
+                        {
+                            _liveVideoPreviewBitmap?.Dispose();
+                            target = new CanvasRenderTarget(device, 256, 256, 96);
+                            _liveVideoPreviewBitmap = target;
+                        }
+                        var w = image.Size.Width;
+                        var h = image.Size.Height;
+                        var side = Math.Min(w, h);
+                        if (side <= 0) return;
+                        using (var drawing = target.CreateDrawingSession())
+                        {
+                            drawing.Clear(Windows.UI.Colors.Transparent);
+                            drawing.DrawImage(image, new Rect(0, 0, 256, 256),
+                                new Rect((w - side) / 2, (h - side) / 2, side, side));
+                        }
                         VideoRecordingCanvas.Invalidate();
-                        previous?.Dispose();
                         _liveVideoPreviewConsecutiveFailures = 0;
                         VideoRecordingPreviewFallbackBorder.Visibility = Visibility.Collapsed;
                         if (!_liveVideoPreviewFramePresented)
                         {
                             _liveVideoPreviewFramePresented = true;
-                            StartupDiagnostics.Trace("record.preview frame-presented size=" + bitmap.PixelWidth + "x" + bitmap.PixelHeight);
+                            StartupDiagnostics.Trace("record.preview frame-presented");
                         }
                     }
-                    finally { converted?.Dispose(); copied?.Dispose(); }
+                    finally { image?.Dispose(); converted?.Dispose(); copied?.Dispose(); }
                 }
             }
             catch (Exception ex)
@@ -3851,20 +3885,102 @@ namespace Amugram.Views
             using (var circle = CanvasGeometry.CreateCircle(sender, center, radius))
             using (e.DrawingSession.CreateLayer(1, circle))
             {
-                e.DrawingSession.DrawImage(bitmap, new Rect((width - size) / 2.0, (height - size) / 2.0, size, size), source);
+                var previous = e.DrawingSession.Transform;
+                try
+                {
+                    e.DrawingSession.Transform = Matrix3x2.CreateRotation(
+                        (float)(_liveVideoPreviewRotation * Math.PI / 180), center) * previous;
+                    e.DrawingSession.DrawImage(bitmap, new Rect((width - size) / 2.0, (height - size) / 2.0, size, size), source);
+                }
+                finally
+                {
+                    e.DrawingSession.Transform = previous;
+                }
             }
         }
 
-        private void StopLiveVideoPreviewFrames()
+        private void BeginVideoSendTransition()
+        {
+            if (_videoSendTransitionActive || VideoRecordingPreviewPanel == null || _liveVideoPreviewBitmap == null) return;
+            _videoSendTransitionVersion++;
+            _videoSendTransitionActive = true;
+            var visual = ElementCompositionPreview.GetElementVisual(VideoRecordingPreviewPanel);
+            _videoSendOriginalOffset = visual.Offset;
+            visual.CenterPoint = new Vector3(104, 104, 0);
+            visual.Opacity = 1;
+            VideoRecordingPreviewPanel.Visibility = Visibility.Visible;
+            VideoSendProgress.Visibility = Visibility.Visible;
+            VideoSendProgress.IsActive = true;
+            var scale = _compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(0, Vector3.One);
+            scale.InsertKeyFrame(1, new Vector3(0.78f, 0.78f, 1));
+            scale.Duration = TimeSpan.FromMilliseconds(280);
+            var offset = _compositor.CreateVector3KeyFrameAnimation();
+            offset.InsertKeyFrame(0, _videoSendOriginalOffset);
+            offset.InsertKeyFrame(1, _videoSendOriginalOffset + new Vector3(
+                (float)Math.Max(0, (LayoutRoot.ActualWidth - 208) / 2 - 16), 12, 0));
+            offset.Duration = scale.Duration;
+            if (new UISettings().AnimationsEnabled)
+            {
+                visual.StartAnimation("Scale", scale);
+                visual.StartAnimation("Offset", offset);
+            }
+            else
+            {
+                visual.Scale = new Vector3(0.78f, 0.78f, 1);
+                visual.Offset = _videoSendOriginalOffset + new Vector3(
+                    (float)Math.Max(0, (LayoutRoot.ActualWidth - 208) / 2 - 16), 12, 0);
+            }
+            VideoRecordingCanvas.Invalidate();
+        }
+
+        private void EndVideoSendTransition(bool animate)
+        {
+            var version = ++_videoSendTransitionVersion;
+            if (!_videoSendTransitionActive || VideoRecordingPreviewPanel == null) return;
+            VideoSendProgress.IsActive = false;
+            VideoSendProgress.Visibility = Visibility.Collapsed;
+            var visual = ElementCompositionPreview.GetElementVisual(VideoRecordingPreviewPanel);
+            Action reset = () =>
+            {
+                if (version != _videoSendTransitionVersion) return;
+                _videoSendTransitionActive = false;
+                visual.StopAnimation("Scale");
+                visual.StopAnimation("Offset");
+                visual.StopAnimation("Opacity");
+                visual.Scale = Vector3.One;
+                visual.Offset = _videoSendOriginalOffset;
+                visual.Opacity = 1;
+                VideoRecordingPreviewPanel.Visibility = Visibility.Collapsed;
+                if (_liveVideoPreviewCapture == null)
+                {
+                    _liveVideoPreviewBitmap?.Dispose();
+                    _liveVideoPreviewBitmap = null;
+                }
+            };
+            if (!animate || !_isLoaded || !new UISettings().AnimationsEnabled) { reset(); return; }
+            var batch = _compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+            var opacity = _compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(1, 0);
+            opacity.Duration = TimeSpan.FromMilliseconds(160);
+            visual.StartAnimation("Opacity", opacity);
+            batch.Completed += (s, e) => reset();
+            batch.End();
+        }
+
+        private void StopLiveVideoPreviewFrames(bool retainLastFrame = false)
         {
             _liveVideoPreviewGeneration++;
             _liveVideoPreviewCapture = null;
             _liveVideoPreviewFramePresented = false;
             _liveVideoPreviewConsecutiveFailures = 0;
             _videoPreviewTimer?.Stop();
-            var bitmap = _liveVideoPreviewBitmap;
-            _liveVideoPreviewBitmap = null;
-            bitmap?.Dispose();
+            if (!retainLastFrame)
+            {
+                var bitmap = _liveVideoPreviewBitmap;
+                _liveVideoPreviewBitmap = null;
+                bitmap?.Dispose();
+            }
             VideoRecordingCanvas?.Invalidate();
         }
 
@@ -3875,7 +3991,9 @@ namespace Amugram.Views
             var previewUiAvailable = VideoRecordingPreviewPanel != null;
             try
             {
-                StopLiveVideoPreviewFrames();
+                var sending = e.IsSending && _isLoaded && !btnVoiceMessage.IsRecording && _liveVideoPreviewBitmap != null;
+                StopLiveVideoPreviewFrames(sending);
+                if (sending) BeginVideoSendTransition();
                 await e.Capture.StopPreviewAsync();
             }
             catch { }
@@ -3884,7 +4002,8 @@ namespace Amugram.Views
                 if (previewUiAvailable)
                 {
                     VideoPreviewSink.Source = null;
-                    VideoRecordingPreviewPanel.Visibility = Visibility.Collapsed;
+                    if (!_videoSendTransitionActive)
+                        VideoRecordingPreviewPanel.Visibility = Visibility.Collapsed;
                 }
                 e.Complete();
             }
@@ -3920,7 +4039,8 @@ namespace Amugram.Views
 
         private void VideoReviewSend_Click(object sender, RoutedEventArgs e)
         {
-            VideoReviewSend.IsEnabled = false;
+            // Release the decoder and file stream before export opens the recording.
+            CloseVideoReview();
             btnVoiceMessage.SendPendingRecording(sent =>
             {
                 if (sent)
@@ -3964,6 +4084,7 @@ namespace Amugram.Views
 
         private void VoiceButton_RecordingSendCompleted(object sender, EventArgs e)
         {
+            EndVideoSendTransition(true);
             UpdateCameraSwitchVisibility();
             StartupDiagnostics.Trace("record.composer terminal-reset");
             _elapsedTimer.Stop();
@@ -5518,7 +5639,8 @@ namespace Amugram.Views
 
             var title = text ?? string.Empty;
             long customEmojiId = 0;
-            if (chat != null && ViewModel != null && ViewModel.Type == DialogType.History && chat.Type is ChatTypePrivate privateChat)
+            if (chat != null && ViewModel != null && ViewModel.Type == DialogType.History &&
+                chat.Type is ChatTypePrivate privateChat && !ViewModel.CacheService.IsSavedMessages(chat))
             {
                 var user = ViewModel.ProtoService.GetUser(privateChat.UserId);
                 customEmojiId = CustomEmojiInlineHelper.GetEmojiStatusCustomEmojiId(user);

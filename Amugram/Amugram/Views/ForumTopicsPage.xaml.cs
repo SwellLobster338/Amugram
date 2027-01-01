@@ -241,7 +241,7 @@ namespace Amugram.Views
             var chatId = _chatId;
             var generation = Volatile.Read(ref _loadGeneration);
             var query = _activeQuery;
-            var response = await _protoService.SendAsync(new GetForumTopics(chatId, query, 0, 0, 0, 100));
+            var response = await _protoService.SendAsync(new GetForumTopics(chatId, query, 0, false, false, 0, 0, 0, 100));
             if (_topicUpdates == null || chatId != _chatId || generation != Volatile.Read(ref _loadGeneration) ||
                 !(response is ForumTopics topics) || topics.Topics == null)
             {
@@ -349,7 +349,7 @@ namespace Amugram.Views
                 var previousMessageId = _nextOffsetMessageId;
                 var previousTopicId = _nextOffsetForumTopicId;
                 var response = await _protoService.SendAsync(new GetForumTopics(
-                    _chatId, normalizedQuery, previousDate, previousMessageId, previousTopicId, 100));
+                    _chatId, normalizedQuery, 0, false, false, previousDate, previousMessageId, previousTopicId, 100));
 
                 if (generation != Volatile.Read(ref _loadGeneration))
                 {

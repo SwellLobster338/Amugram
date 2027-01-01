@@ -542,6 +542,27 @@ namespace Amugram.Services
             var key = DeliveryKey(group);
             var values = Windows.Storage.ApplicationData.Current.LocalSettings.Values;
             if (values[key] is int delivered && notification.Id <= delivered) return;
+            // A push preview and its later full message can have distinct
+            // notification IDs. Both carry the same chat and message IDs.
+            long messageId = 0;
+            if (notification.Type is NotificationTypeNewMessage fullMessage)
+            {
+                chatId = fullMessage.Message.ChatId;
+                messageId = fullMessage.Message.Id;
+            }
+            else if (notification.Type is NotificationTypeNewPushMessage pushMessage)
+            {
+                messageId = pushMessage.MessageId;
+            }
+            var messageKey = "DeliveredMessage." + _sessionService.Id + "." + _sessionService.UserId + "." + chatId;
+            var recent = messageId != 0 && chatId != 0 && values[messageKey] is string stored
+                ? stored.Split(',').ToList() : new List<string>();
+            var messageIdentity = messageId.ToString(CultureInfo.InvariantCulture);
+            if (messageId != 0 && chatId != 0 && recent.Contains(messageIdentity))
+            {
+                MarkNotificationDelivered(group, notification.Id);
+                return;
+            }
             if (chatId != 0 && _protoService.GetChat(chatId) == null
                 && !(await App.AwaitBackgroundAsync(_protoService.SendAsync(new GetChat(chatId)), cancellation) is Chat)) return;
             switch (notification.Type)
@@ -558,6 +579,12 @@ namespace Amugram.Services
                     break;
             }
             MarkNotificationDelivered(group, notification.Id);
+            if (messageId != 0 && chatId != 0)
+            {
+                recent.Add(messageIdentity);
+                if (recent.Count > 64) recent.RemoveRange(0, recent.Count - 64);
+                values[messageKey] = string.Join(",", recent);
+            }
             }
             finally { _deliveryGate.Release(); }
         }
@@ -1239,9 +1266,11 @@ namespace Amugram.Services
                 return;
             }
 
-            if (data.TryGetValue("action", out string callAction) && callAction == "declineCall"
-                && data.TryGetValue("call_id", out string callText) && int.TryParse(callText, out int callId))
+            if (data.TryGetValue("action", out string callAction) && callAction == "declineCall")
             {
+                if (!data.TryGetValue("session", out string sessionText) || !int.TryParse(sessionText, out int sessionId)
+                    || sessionId != _protoService.SessionId || !data.TryGetValue("call_id", out string callText)
+                    || !int.TryParse(callText, out int callId)) return;
                 await TLContainer.Current.Resolve<IVoIPService>(_protoService.SessionId).HandleIncomingCallActionAsync(callId, false);
                 return;
             }

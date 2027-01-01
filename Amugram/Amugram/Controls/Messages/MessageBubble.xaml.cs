@@ -40,8 +40,36 @@ namespace Amugram.Controls.Messages
 
         public MessageBubble()
         {
-            Loaded += (s, e) => Theme.Current?.RegisterOutgoingResources(Resources);
+            Loaded += OnBubbleLoaded;
             InitializeComponent();
+        }
+
+        private void OnBubbleLoaded(object sender, RoutedEventArgs args)
+        {
+            if (Resources.Source == null || !Resources.Source.OriginalString.EndsWith("/OutgoingOverride.xaml", StringComparison.Ordinal))
+                return;
+
+            Theme.Current?.RegisterOutgoingResources(Resources);
+            // The nested UserControl can resolve ThemeResource against the app
+            // dictionary before the outgoing template supplies its resources.
+            // Light media deliberately has no bubble background. Restoring the
+            // outgoing brush here paints a rectangle behind stickers when a
+            // recycled row loads after its light visual state was applied.
+            var content = _message?.GeneratedContent ?? _message?.Content;
+            var lightMedia = content is MessageSticker || content is MessageDice ||
+                content is MessageVideoNote || content is MessageBigEmoji;
+            if (!lightMedia && !(ContentPanel.Background is LinearGradientBrush))
+                ContentPanel.Background = GetBrush("MessageBackgroundBrush");
+            Message.Foreground = GetBrush("MessageForegroundBrush");
+            Footer.Foreground = Footer.Stroke = GetBrush("MessageSubtleLabelBrush");
+            ApplyReplyColors();
+        }
+
+        private void ApplyReplyColors()
+        {
+            if (Reply != null && Resources.ContainsKey("MessageForegroundBrush"))
+                Reply.ApplyBubbleColors(GetBrush("MessageForegroundBrush"), GetBrush("MessageSubtleForegroundBrush"),
+                    GetBrush("MessageHeaderForegroundBrush"), GetBrush("MessageHeaderBorderBrush"));
         }
         public void UpdateQuery(string text)
         {
@@ -131,11 +159,11 @@ namespace Amugram.Controls.Messages
                 RecordDiagnosticPhase(3, ref phaseStarted);
 #endif
                 var content = message.GeneratedContent ?? message.Content;
-                if (content is MessageVideoNote)
+                if (content is MessageVideoNote || content is MessageSticker ||
+                    content is MessageDice || content is MessageBigEmoji)
                 {
-                    // Video notes are light media and have no speech bubble to
-                    // establish their edge. Keep their media frame on the same
-                    // trailing/leading edge as the enclosing message row.
+                    // Floating media has no speech bubble to establish its
+                    // edge. A reply can be wider than the media itself.
                     Media.HorizontalAlignment = message.IsOutgoing
                         ? HorizontalAlignment.Right
                         : HorizontalAlignment.Left;
@@ -386,6 +414,7 @@ namespace Amugram.Controls.Messages
 
             if (Reply != null)
             {
+                ApplyReplyColors();
                 Reply.UpdateMessageReply(message);
             }
         }

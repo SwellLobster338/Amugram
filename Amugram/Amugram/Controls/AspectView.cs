@@ -236,7 +236,7 @@ namespace Amugram.Controls
             }
             else if (constraint is VideoNote videoNote)
             {
-                width = ApiInfo.IsUniversalApiContract7Present ? 200 : 250;
+                width = 200;
                 height = 200;
             }
             else if (constraint is LinkPreview LinkPreview)

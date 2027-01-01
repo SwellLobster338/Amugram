@@ -358,32 +358,22 @@ namespace Amugram.Controls.Messages
             }
             if (block is PageBlockExpandableBlockQuote expandable)
             {
-                var text = RichTextView(message, expandable.Text, RichFontSize - 1); text.MaxLines = 3;
-                var panel = new StackPanel(); panel.Children.Add(text);
+                var body = RichChildren(message, expandable.Blocks);
+                var first = body.Children.Count == 0 ? null : body.Children[0] as RichTextBlock;
+                var panel = new StackPanel();
+                panel.Children.Add(body);
                 if (expandable.Credit != null) panel.Children.Add(RichTextView(message, expandable.Credit, RichFontSize - 1));
-                var button = new Button { Content = LocaleService.Current.GetString("Additional.RichShowMore"), Visibility = Visibility.Collapsed };
+                var button = new Button { Content = LocaleService.Current.GetString("Additional.RichShowMore") };
                 var expanded = false;
-                // HasOverflowContent is only reliable after the text has been
-                // measured. Recheck on reflow (rotation, font/width changes)
-                // without subscribing to every layout pass indefinitely.
-                EventHandler<object> afterLayout = null;
-                afterLayout = (s, e) => {
-                    text.LayoutUpdated -= afterLayout;
-                    button.Visibility = expanded || text.HasOverflowContent ? Visibility.Visible : Visibility.Collapsed;
-                };
-                Action checkAfterLayout = () => {
-                    button.Visibility = expanded || text.HasOverflowContent ? Visibility.Visible : Visibility.Collapsed;
-                    text.LayoutUpdated -= afterLayout; text.LayoutUpdated += afterLayout;
-                };
-                text.Loaded += (s, e) => checkAfterLayout();
-                text.Unloaded += (s, e) => text.LayoutUpdated -= afterLayout;
-                text.SizeChanged += (s, e) => checkAfterLayout();
-                button.Click += (s, e) => {
-                    expanded = !expanded;
-                    text.MaxLines = expanded ? 0 : 3;
+                void UpdateQuote()
+                {
+                    if (first != null) first.MaxLines = expanded ? 0 : 3;
+                    for (int i = 1; i < body.Children.Count; i++)
+                        body.Children[i].Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
                     button.Content = LocaleService.Current.GetString(expanded ? "Additional.RichShowLess" : "Additional.RichShowMore");
-                    checkAfterLayout();
-                };
+                }
+                UpdateQuote();
+                button.Click += (s, e) => { expanded = !expanded; UpdateQuote(); };
                 panel.Children.Add(button); return RichCard(panel, true);
             }
             if (block is PageBlockPullQuote pull) { var panel = new StackPanel(); panel.Children.Add(RichTextView(message, pull.Text)); if (pull.Credit != null) panel.Children.Add(RichTextView(message, pull.Credit, RichFontSize - 1)); return RichCard(panel, true); }

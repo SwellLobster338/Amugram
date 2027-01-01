@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 //using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Common;
@@ -10,6 +11,7 @@ using Amugram.ViewModels;
 using Amugram.Views.Popups;
 using Windows.Devices.Enumeration;
 using Windows.Foundation;
+using Windows.Graphics.Display;
 using Windows.Media;
 using Windows.Media.Capture;
 using Windows.Media.Editing;
@@ -48,9 +50,11 @@ namespace Amugram.Controls.Chats
     public sealed class RecordingPreviewEventArgs : EventArgs
     {
         private readonly TaskCompletionSource<bool> _completion;
-        public RecordingPreviewEventArgs(MediaCapture capture, TaskCompletionSource<bool> completion)
-        { Capture = capture; _completion = completion; }
+        public RecordingPreviewEventArgs(MediaCapture capture, TaskCompletionSource<bool> completion, int rotation = 0, bool isSending = false)
+        { Capture = capture; _completion = completion; Rotation = rotation; IsSending = isSending; }
         public MediaCapture Capture { get; }
+        public int Rotation { get; }
+        public bool IsSending { get; }
         public void Complete(Exception error = null)
         {
             if (error == null) _completion.TrySetResult(true);
@@ -69,6 +73,7 @@ namespace Amugram.Controls.Chats
         private DateTime _pointerPressedAt;
         private bool _pointerIsDown;
         private bool _holdThresholdReached;
+        private bool _gestureConsumed;
         private bool _releasingPointerCapture;
         private bool _pointerReleaseCompleted;
         private int _recordingAttemptVersion;
@@ -151,6 +156,7 @@ namespace Amugram.Controls.Chats
                 }
 
                 _holdThresholdReached = true;
+                _gestureConsumed = true;
                 StartupDiagnostics.Trace("record.gesture hold-threshold reached");
                 var viewModel = ViewModel;
                 var chat = viewModel?.Chat;
@@ -459,9 +465,14 @@ namespace Amugram.Controls.Chats
             Logger.Debug(Target.Recording, "Updated interface, state: " + recordInterfaceState);
         }
 
+        // Mode is changed explicitly only for a short tap in OnClick. The base
+        // ToggleButton must not change IsChecked before the gesture is classified.
+        protected override void OnToggle() { }
+
         private void OnClick(object sender, RoutedEventArgs e)
         {
             StartupDiagnostics.Trace("record.click mode=" + ClickMode);
+            if (_releasingPointerCapture && _gestureConsumed && !_recordingLocked) return;
             if (_recordingLocked)
             {
                 if (!_hasRecordVideo || _calledRecordRunnable)
@@ -482,7 +493,7 @@ namespace Amugram.Controls.Chats
                 return;
             }
 
-            if (_holdThresholdReached)
+            if (_holdThresholdReached || _gestureConsumed)
             {
                 if (_recordAudioVideoRunnableStarted)
                 {
@@ -513,6 +524,12 @@ namespace Amugram.Controls.Chats
             catch
             {
                 button.RestoreAfterRightsFailure();
+                return;
+            }
+
+            if (rightsTask.IsCompleted)
+            {
+                button.CompleteRightsCheck(rightsTask, mode, attemptVersion);
                 return;
             }
 
@@ -562,6 +579,7 @@ namespace Amugram.Controls.Chats
         {
             StartupDiagnostics.Trace("record.pointer pressed");
             _pointerPressedAt = DateTime.UtcNow;
+            _gestureConsumed = false;
             _pointerReleaseCompleted = false;
             if (!_recordingLocked && !_recordingAudioVideo)
             {
@@ -581,6 +599,18 @@ namespace Amugram.Controls.Chats
         {
             _pointerIsDown = false;
             _timer.Stop();
+            // ButtonBase does not raise Click when recording animations have
+            // moved the pressed button away from the release position. A held
+            // recording must finalize on physical release regardless of Click.
+            if (!_recordingLocked && (_recordingAudioVideo || _recordAudioVideoRunnableStarted))
+            {
+                _gestureConsumed = true;
+                StartupDiagnostics.Trace("record.gesture pointer-release finalize");
+                StopRecording(!_recordingAudioVideo);
+                _recordingAudioVideo = false;
+                _recordAudioVideoRunnableStarted = false;
+                UpdateRecordingInterface();
+            }
             if (!_recordingAudioVideo && !_recordingLocked && _holdThresholdReached)
             {
                 // Invalidate a pending rights/device check before its UI
@@ -799,18 +829,26 @@ namespace Amugram.Controls.Chats
             var handler = VideoPreviewStarting;
             if (capture == null || handler == null) return false;
             var completion = new TaskCompletionSource<bool>();
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => handler(this, new RecordingPreviewEventArgs(capture, completion)));
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                var rotation = _recorder.GetVideoRotation(capture);
+                handler(this, new RecordingPreviewEventArgs(capture, completion, rotation));
+            });
             await completion.Task;
             return true;
         }
 
-        internal async Task StopVideoPreviewAsync(MediaCapture capture)
+        internal async Task StopVideoPreviewAsync(MediaCapture capture, bool isSending = false)
         {
             var handler = VideoPreviewStopping;
             if (capture == null || handler == null) return;
             var completion = new TaskCompletionSource<bool>();
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => handler(this, new RecordingPreviewEventArgs(capture, completion)));
-            await completion.Task;
+            StartupDiagnostics.Trace("record.preview.stop begin");
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => handler(this, new RecordingPreviewEventArgs(capture, completion, isSending: isSending)));
+            if (await Task.WhenAny(completion.Task, Task.Delay(2000)) != completion.Task)
+                StartupDiagnostics.Trace("record.preview.stop timeout; continuing recorder finalization");
+            else await completion.Task;
+            StartupDiagnostics.Trace("record.preview.stop complete");
         }
 
         private void StopRecording(bool cancel, bool deferVideoSend = false)
@@ -894,7 +932,16 @@ namespace Amugram.Controls.Chats
             private static Recorder _current;
             public static Recorder Current => _current = _current ?? new Recorder();
 
-            private ConcurrentQueueWorker _recordQueue;
+            // MediaCapture initialization must run on the UI thread. Serialize
+            // operations while retaining the caller's synchronization context.
+            private readonly SemaphoreSlim _recordQueue = new SemaphoreSlim(1, 1);
+
+            private async Task RunCaptureOperationAsync(Func<Task> operation)
+            {
+                await _recordQueue.WaitAsync();
+                try { await operation(); }
+                finally { _recordQueue.Release(); }
+            }
 
             private OpusRecorder _recorder;
             private StorageFile _file;
@@ -913,14 +960,32 @@ namespace Amugram.Controls.Chats
 
             public Recorder()
             {
-                _recordQueue = new ConcurrentQueueWorker(1);
+            }
+
+            internal int GetVideoRotation(MediaCapture capture)
+            {
+                var recorder = _recorder;
+                if (recorder == null || recorder.m_mediaCapture != capture || recorder._externalCamera)
+                    return 0;
+
+                // Use the selected sensor for the whole segment, including a camera switch.
+                // The front sensor faces the opposite direction on portrait-first phones.
+                var front = recorder._mirroringPreview;
+                switch (DisplayInformation.GetForCurrentView().CurrentOrientation)
+                {
+                    case DisplayOrientations.Portrait: recorder.Rotation = front ? 270 : 90; break;
+                    case DisplayOrientations.PortraitFlipped: recorder.Rotation = front ? 90 : 270; break;
+                    case DisplayOrientations.LandscapeFlipped: recorder.Rotation = 180; break;
+                    default: recorder.Rotation = 0; break;
+                }
+                return recorder.Rotation;
             }
 
             public async Task<bool> SwitchCameraAsync(ChatRecordButton button, bool useFront)
             {
                 if (_recorder == null || _mode != ChatRecordMode.Video) return false;
                 var result = new TaskCompletionSource<bool>();
-                await _recordQueue.Enqueue(async () =>
+                await RunCaptureOperationAsync(async () =>
                 {
                     try { result.TrySetResult(await _recorder.SwitchCameraCoreAsync(button, useFront)); }
                     catch (Exception ex)
@@ -936,7 +1001,7 @@ namespace Amugram.Controls.Chats
             {
                 Logger.Debug(Target.Recording, "Start invoked, mode: " + mode);
 
-                await _recordQueue.Enqueue(async () =>
+                await RunCaptureOperationAsync(async () =>
                 {
                     Logger.Debug(Target.Recording, "Enqueued start invoked");
 
@@ -1045,13 +1110,6 @@ namespace Amugram.Controls.Chats
 
                     RecordingStarted?.Invoke(this, EventArgs.Empty);
                 });
-            }
-            private async void RotationHelper_OrientationChanged(object sender, bool updatePreview)
-            {
-                if (updatePreview)
-                {
-                    await _recorder.SetPreviewRotationAsync();
-                }
             }
 
             //public async Task InitializeQuantumAsync()
@@ -1204,10 +1262,11 @@ namespace Amugram.Controls.Chats
             {
                 Logger.Debug(Target.Recording, "Stop invoked, cancel: " + cancel);
                 RecordingReviewEventArgs reviewArgs = null;
+                Func<Task> sendAfterStop = null;
 
                 try
                 {
-                    await _recordQueue.Enqueue(async () =>
+                    await RunCaptureOperationAsync(async () =>
                     {
                     Logger.Debug(Target.Recording, "Enqueued stop invoked");
 
@@ -1215,6 +1274,8 @@ namespace Amugram.Controls.Chats
                     var file = _file;
                     var mode = _mode;
                     var chat = _chat;
+                    _recorder = null;
+                    _file = null;
 
                     //var reader = _reader;
 
@@ -1245,20 +1306,27 @@ namespace Amugram.Controls.Chats
                     {
                         if (mode == ChatRecordMode.Video && _button != null)
                         {
-                            try { await _button.StopVideoPreviewAsync(recorder.m_mediaCapture); }
+                            try { await _button.StopVideoPreviewAsync(recorder.m_mediaCapture,
+                                !cancel && elapsed.TotalMilliseconds >= 700 && !deferVideoSend); }
                             catch (Exception previewError) { StartupDiagnostics.Trace("record.preview stop failed hresult=0x" + previewError.HResult.ToString("X8")); }
                         }
+                        StartupDiagnostics.Trace("record.finalize begin");
                         await recorder.StopAsync();
+                        StartupDiagnostics.Trace("record.finalize complete");
                         if (mode == ChatRecordMode.Video)
                         {
+                            StartupDiagnostics.Trace("record.compose begin");
                             file = await recorder.ComposeVideoSegmentsAsync();
+                            StartupDiagnostics.Trace("record.compose complete");
                         }
                     }
                     catch (Exception ex)
                     {
                         StartupDiagnostics.Trace("record.stop failed type=" + ex.GetType().Name + " hresult=0x" + ex.HResult.ToString("X8"));
-                        try { await recorder.DeleteVideoSegmentsAsync(); } catch { }
+                        recorder.Dispose();
                         RecordingFailed?.Invoke(this, EventArgs.Empty);
+                        if (!cancel)
+                            await MessagePopup.ShowAsync(ex.Message, Strings.Resources.AppName, Strings.Resources.OK);
                         return;
                     }
 
@@ -1297,7 +1365,7 @@ namespace Amugram.Controls.Chats
                         }
                         else
                         {
-                            await SendAsync(viewModel, mode, chat, file, recorder._mirroringPreview, (int)elapsed.TotalSeconds);
+                            sendAfterStop = async () => { await SendAsync(viewModel, mode, chat, file, recorder._mirroringPreview, (int)elapsed.TotalSeconds); };
                         }
                     }
 
@@ -1306,6 +1374,7 @@ namespace Amugram.Controls.Chats
 
                         //_reader = null;
                     });
+                    if (sendAfterStop != null) await sendAfterStop();
                 }
                 catch (Exception ex)
                 {
@@ -1320,42 +1389,40 @@ namespace Amugram.Controls.Chats
             public async void SendPending(DialogViewModel viewModel, Action<bool> completed)
             {
                 var sent = false;
+                Func<Task<bool>> send = null;
                 try
                 {
-                    await _recordQueue.Enqueue(async () =>
+                    await RunCaptureOperationAsync(() =>
                     {
                         var file = _pendingFile;
-                        if (file == null || _pendingSendInProgress) return;
+                        if (file == null || _pendingSendInProgress) return Task.CompletedTask;
                         _pendingSendInProgress = true;
                         var chat = _pendingChat;
                         var mode = _pendingMode;
                         var mirroring = _pendingMirroring;
                         var duration = _pendingDuration;
-                        StartupDiagnostics.Trace("record.review send mode=" + mode);
-                        try
-                        {
-                            sent = await SendAsync(viewModel, mode, chat, file, mirroring, duration);
-                            if (sent)
-                            {
-                                _pendingFile = null;
-                                _pendingChat = null;
-                            }
-                        }
-                        finally { _pendingSendInProgress = false; }
+                        _pendingFile = null;
+                        _pendingChat = null;
+                        send = () => SendAsync(viewModel, mode, chat, file, mirroring, duration);
+                        return Task.CompletedTask;
                     });
+                    if (send != null) sent = await send();
                 }
                 catch (Exception ex)
                 {
                     StartupDiagnostics.Trace("record.review send failed type=" + ex.GetType().Name);
                 }
-                finally { completed?.Invoke(sent); }
+                finally
+                {
+                    if (send != null) _pendingSendInProgress = false;
+                    completed?.Invoke(sent);
+                }
             }
-
             public async void CancelPending(Action completed)
             {
                 try
                 {
-                    await _recordQueue.Enqueue(async () =>
+                    await RunCaptureOperationAsync(async () =>
                     {
                         var file = _pendingFile;
                         _pendingFile = null;
@@ -1387,6 +1454,8 @@ namespace Amugram.Controls.Chats
                     {
                         stage = "video-properties";
                         var props = await file.Properties.GetVideoPropertiesAsync();
+                        // WinRT applies the video's orientation before the
+                        // transform. Crop in the displayed frame coordinates.
                         var width = props.GetWidth();
                         var height = props.GetHeight();
                         var x = 0d;
@@ -1394,12 +1463,12 @@ namespace Amugram.Controls.Chats
 
                         if (width > height)
                         {
-                            x = (width - height) / 2;
+                            x = (width - height) / 2d;
                             width = height;
                         }
                         else if (height > width)
                         {
-                            y = (height - width) / 2;
+                            y = (height - width) / 2d;
                             height = width;
                         }
 
@@ -1473,11 +1542,7 @@ namespace Amugram.Controls.Chats
                 // Information about the camera device
                 public bool _mirroringPreview;
                 public bool _externalCamera;
-
-                // Rotation Helper to simplify handling rotation compensation for the camera streams
-#pragma warning disable CS0649 // Never assigned field, always null - TODO!
-                public CameraRotationHelper _rotationHelper;
-#pragma warning disable CS0649// Never assigned field, always null
+                public int Rotation;
 
                 #endregion
 
@@ -1514,9 +1579,7 @@ namespace Amugram.Controls.Chats
                     // Starting preview and recording requires control of the camera.
                     // SharedReadOnly can initialize successfully but rejects
                     // StartPreviewAsync on the Lumia capture driver.
-                    settings.SharingMode = m_isVideo
-                        ? MediaCaptureSharingMode.ExclusiveControl
-                        : MediaCaptureSharingMode.SharedReadOnly;
+                    settings.SharingMode = MediaCaptureSharingMode.ExclusiveControl;
                     settings.StreamingCaptureMode = m_isVideo ? StreamingCaptureMode.AudioAndVideo : StreamingCaptureMode.Audio;
                 }
 
@@ -1566,13 +1629,7 @@ namespace Amugram.Controls.Chats
                 {
                     if (m_isVideo)
                     {
-                        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Auto);
-                        var rotationAngle = CameraRotationHelper.ConvertSimpleOrientationToClockwiseDegrees(Windows.Devices.Sensors.SimpleOrientation.NotRotated); // _rotationHelper.GetCameraCaptureOrientation());
-                        profile.Video.Properties.Add(new Guid("C380465D-2271-428C-9B83-ECEA3B4A85C1"), PropertyValue.CreateInt32(rotationAngle));
-
-                        m_lowLag = await m_mediaCapture.PrepareLowLagRecordToStorageFileAsync(profile, m_file);
-
-                        await m_lowLag.StartAsync();
+                        await StartVideoSegmentAsync();
                     }
                     else
                     {
@@ -1600,6 +1657,7 @@ namespace Amugram.Controls.Chats
 
                     var oldDeviceId = settings.VideoDeviceId;
                     var oldMirroring = _mirroringPreview;
+                    var oldExternal = _externalCamera;
                     try
                     {
                         // Preserve the previous file even if finalizing the camera
@@ -1635,6 +1693,7 @@ namespace Amugram.Controls.Chats
                             await DisposeCaptureAsync();
                             settings.VideoDeviceId = oldDeviceId;
                             _mirroringPreview = oldMirroring;
+                            _externalCamera = oldExternal;
                             await InitializeVideoSegmentAsync(button, oldDeviceId);
                         }
                         catch (Exception restoreError)
@@ -1662,11 +1721,12 @@ namespace Amugram.Controls.Chats
                 private async Task StartVideoSegmentAsync()
                 {
                     var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Auto);
-                    profile.Video.Properties.Add(new Guid("C380465D-2271-428C-9B83-ECEA3B4A85C1"), PropertyValue.CreateInt32(0));
+                    profile.Video.Properties.Add(new Guid("C380465D-2271-428C-9B83-ECEA3B4A85C1"), PropertyValue.CreateInt32(Rotation));
+                    // Keep the Lumia camera pipeline native. Square cropping is
+                    // performed on the finalized file during export.
                     m_lowLag = await m_mediaCapture.PrepareLowLagRecordToStorageFileAsync(profile, m_file);
                     await m_lowLag.StartAsync();
                 }
-
                 private async Task FinishCurrentVideoSegmentAsync()
                 {
                     var lowLag = m_lowLag;
@@ -1685,28 +1745,106 @@ namespace Amugram.Controls.Chats
                 public async Task<StorageFile> ComposeVideoSegmentsAsync()
                 {
                     if (!m_isVideo || _videoSegments.Count == 0) return m_file;
+                    var stage = "segment-list";
+                    try
+                    {
                     var composition = new MediaComposition();
+                    var normalizedFiles = new System.Collections.Generic.List<StorageFile>();
                     var segments = new System.Collections.Generic.List<StorageFile>(_videoSegments);
                     if (m_file != null) segments.Add(m_file);
                     if (segments.Count == 0) return null;
+                    // Normalize camera files separately. Mixing rotated decoder
+                    // streams and size-changing effects in MediaComposition can
+                    // stall the older phone media pipeline.
                     foreach (var segment in segments)
-                        composition.Clips.Add(await MediaClip.CreateFromFileAsync(segment));
+                    {
+                        stage = "segment-properties";
+                        var props = await segment.Properties.GetVideoPropertiesAsync();
+                        var width = props.GetWidth();
+                        var height = props.GetHeight();
+                        var side = Math.Min(width, height) & ~1u;
+                        if (side == 0) throw new InvalidOperationException("Invalid video segment dimensions.");
+                        var normalized = await ApplicationData.Current.TemporaryFolder.CreateFileAsync(
+                            "video_normalized_" + Guid.NewGuid().ToString("N") + ".mp4", CreationCollisionOption.GenerateUniqueName);
+                        var transform = new VideoTransformEffectDefinition
+                        {
+                            CropRectangle = new Rect((width - side) / 2d, (height - side) / 2d, side, side),
+                            OutputSize = new Size(240, 240)
+                        };
+                        var transcoder = new Windows.Media.Transcoding.MediaTranscoder();
+                        // Use the platform default pipeline on Windows Mobile.
+                        stage = "segment-effect";
+                        transcoder.AddVideoEffect(transform.ActivatableClassId, true, transform.Properties);
+                        var segmentProfile = await MediaEncodingProfile.CreateFromFileAsync(segment);
+                        segmentProfile.Video.Width = 240;
+                        segmentProfile.Video.Height = 240;
+                        segmentProfile.Video.Bitrate = 300000;
+                        StartupDiagnostics.Trace("record.compose normalize begin");
+                        stage = "segment-prepare";
+                        var prepareOperation = transcoder.PrepareFileTranscodeAsync(segment, normalized, segmentProfile);
+                        var prepareTask = prepareOperation.AsTask();
+                        if (await Task.WhenAny(prepareTask, Task.Delay(30000)) != prepareTask)
+                        {
+                            prepareOperation.Cancel();
+                            throw new TimeoutException("Video segment preparation timed out.");
+                        }
+                        var prepare = await prepareTask;
+                        if (!prepare.CanTranscode) throw new InvalidOperationException("Video segment conversion failed: " + prepare.FailureReason);
+                        stage = "segment-transcode";
+                        var operation = prepare.TranscodeAsync();
+                        var task = operation.AsTask();
+                        if (await Task.WhenAny(task, Task.Delay(60000)) != task)
+                        {
+                            operation.Cancel();
+                            throw new TimeoutException("Video segment conversion timed out.");
+                        }
+                        await task;
+                        StartupDiagnostics.Trace("record.compose normalize complete");
+                        normalizedFiles.Add(normalized);
+                        stage = "segment-open-normalized";
+                        composition.Clips.Add(await MediaClip.CreateFromFileAsync(normalized));
+                    }
+                    if (normalizedFiles.Count == 1)
+                    {
+                        _videoSegments.Clear();
+                        return normalizedFiles[0];
+                    }
                     var output = await ApplicationData.Current.TemporaryFolder.CreateFileAsync(
                         "video_note_" + Guid.NewGuid().ToString("N") + ".mp4", CreationCollisionOption.GenerateUniqueName);
                     try
                     {
                         var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Vga);
-                        await composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile);
+                        profile.Video.Width = 240;
+                        profile.Video.Height = 240;
+                        profile.Video.Bitrate = 900000;
+                        stage = "segments-render";
+                        var renderOperation = composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile);
+                        var renderTask = renderOperation.AsTask();
+                        if (await Task.WhenAny(renderTask, Task.Delay(60000)) != renderTask)
+                        {
+                            renderOperation.Cancel();
+                            throw new TimeoutException("Video composition timed out.");
+                        }
+                        var failure = await renderTask;
+                        if (failure != Windows.Media.Transcoding.TranscodeFailureReason.None)
+                            throw new InvalidOperationException("Video composition failed: " + failure);
                     }
                     catch
                     {
                         try { await output.DeleteAsync(); } catch { }
                         throw;
                     }
+                    foreach (var normalized in normalizedFiles)
+                        try { await normalized.DeleteAsync(); } catch { }
                     foreach (var segment in segments)
                         try { await segment.DeleteAsync(); } catch { }
                     _videoSegments.Clear();
                     return output;
+                    }
+                    catch (Exception error)
+                    {
+                        throw new InvalidOperationException("Video recording failed at " + stage + " (0x" + error.HResult.ToString("X8") + "): " + error.Message, error);
+                    }
                 }
 
                 public async Task DeleteVideoSegmentsAsync()
@@ -1766,17 +1904,6 @@ namespace Amugram.Controls.Chats
 
                 #endregion
 
-                public async Task SetPreviewRotationAsync()
-                {
-                    // Only need to update the orientation if the camera is mounted on the device
-                    if (_externalCamera || _rotationHelper == null || m_mediaCapture == null) return;
-
-                    // Add rotation metadata to the preview stream to make sure the aspect ratio / dimensions match when rendering and getting preview frames
-                    var rotation = _rotationHelper.GetCameraPreviewOrientation();
-                    var props = m_mediaCapture.VideoDeviceController.GetMediaStreamProperties(MediaStreamType.VideoPreview);
-                    props.Properties.Add(new Guid("C380465D-2271-428C-9B83-ECEA3B4A85C1"), CameraRotationHelper.ConvertSimpleOrientationToClockwiseDegrees(rotation));
-                    await m_mediaCapture.SetEncodingPropertiesAsync(MediaStreamType.VideoPreview, props, null);
-                }
             }
         }
     }

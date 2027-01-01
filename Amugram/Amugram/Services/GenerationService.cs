@@ -60,7 +60,12 @@ namespace Amugram.Services
                 return;
             }
 
-            if (Enum.TryParse(args[1], true, out ConversionType conversion))
+            if (!Enum.TryParse(args[1], true, out ConversionType conversion) || !Enum.IsDefined(typeof(ConversionType), conversion))
+            {
+                _protoService.Send(new FinishFileGeneration(update.GenerationId, new Error(500, "Unknown generation type")));
+                return;
+            }
+            else
             {
                 if (conversion == ConversionType.Copy)
                 {
@@ -170,14 +175,10 @@ namespace Amugram.Services
                 var file = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(args[0]);
                 var temp = await StorageFile.GetFileFromPathAsync(update.DestinationPath);
 
-                if (IsTemporary(file))
-                {
-                    await file.MoveAndReplaceAsync(temp);
-                }
-                else
-                {
-                    await file.CopyAndReplaceAsync(temp);
-                }
+                // Multiple generations may read the same source concurrently
+                // (the video and its thumbnail). Moving it races the other
+                // generation and leaves the upload waiting for its source.
+                await file.CopyAndReplaceAsync(temp);
 
                 _protoService.Send(new FinishFileGeneration(update.GenerationId, null));
             }
@@ -322,10 +323,11 @@ namespace Amugram.Services
                         {
                             _protoService.Send(new SetFileGenerationProgress(update.GenerationId, 100, (int)delta));
                         };
-                        progress.Completed = (result, delta) =>
-                        {
-                            _protoService.Send(new FinishFileGeneration(update.GenerationId, prepare.FailureReason == TranscodeFailureReason.None ? null : new Error(500, prepare.FailureReason.ToString())));
-                        };
+                        // FailureReason describes preparation, not the
+                        // asynchronous encode. Awaiting observes errors and
+                        // cancellation and always reaches the catch below.
+                        await progress;
+                        _protoService.Send(new FinishFileGeneration(update.GenerationId, null));
                     }
                     else
                     {
@@ -353,45 +355,47 @@ namespace Amugram.Services
                     var file = await StorageApplicationPermissions.FutureAccessList.GetFileAsync(args[0]);
                     var temp = await StorageFile.GetFileFromPathAsync(update.DestinationPath);
 
-                    var props = await file.Properties.GetVideoPropertiesAsync();
-
-                    double originalWidth = props.GetWidth();
-                    double originalHeight = props.GetHeight();
-
-                    //if (!conversion.CropRectangle.IsEmpty())
-                    //{
-                    //    file = await ImageHelper.CropAsync(file, temp, conversion.CropRectangle);
-                    //    originalWidth = conversion.CropRectangle.Width;
-                    //    originalHeight = conversion.CropRectangle.Height;
-                    //}
-
                     using (var fileStream = await ImageHelper.OpenReadAsync(file))
                     using (var outputStream = await temp.OpenAsync(FileAccessMode.ReadWrite))
                     {
                         var decoder = await BitmapDecoder.CreateAsync(fileStream);
 
-                        double ratioX = (double)90 / originalWidth;
-                        double ratioY = (double)90 / originalHeight;
-                        double ratio = Math.Min(ratioX, ratioY);
-
-                        uint width = (uint)(originalWidth * ratio);
-                        uint height = (uint)(originalHeight * ratio);
+                        // A video note uses a centered square crop. The source
+                        // thumbnail still contains the entire camera frame.
+                        // Scale to cover the square before applying the crop.
+                        var squareCrop = conversion.IsVideoNote && conversion.Transform &&
+                            conversion.OutputSize.Width > 0 &&
+                            conversion.OutputSize.Width == conversion.OutputSize.Height &&
+                            conversion.CropRectangle.Width > 0 &&
+                            conversion.CropRectangle.Width == conversion.CropRectangle.Height;
+                        double ratioX = 90d / decoder.PixelWidth;
+                        double ratioY = 90d / decoder.PixelHeight;
+                        double ratio = squareCrop ? Math.Max(ratioX, ratioY) : Math.Min(ratioX, ratioY);
+                        uint width = Math.Max(1u, (uint)Math.Round(decoder.PixelWidth * ratio));
+                        uint height = Math.Max(1u, (uint)Math.Round(decoder.PixelHeight * ratio));
 
                         var transform = new BitmapTransform();
                         transform.ScaledWidth = width;
                         transform.ScaledHeight = height;
                         transform.InterpolationMode = BitmapInterpolationMode.Linear;
                         transform.Flip = conversion.Mirror == MediaMirroringOptions.Horizontal ? BitmapFlip.Horizontal : BitmapFlip.None;
+                        if (squareCrop && width >= 90 && height >= 90)
+                        {
+                            transform.Bounds = new BitmapBounds
+                            {
+                                X = (width - 90) / 2,
+                                Y = (height - 90) / 2,
+                                Width = 90,
+                                Height = 90
+                            };
+                        }
 
-                        var pixelData = await decoder.GetSoftwareBitmapAsync(decoder.BitmapPixelFormat, decoder.BitmapAlphaMode, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
-
-                        var propertySet = new BitmapPropertySet();
-                        var qualityValue = new BitmapTypedValue(0.77, PropertyType.Single);
-                        propertySet.Add("ImageQuality", qualityValue);
-
-                        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, outputStream);
-                        encoder.SetSoftwareBitmap(pixelData);
-                        await encoder.FlushAsync();
+                        using (var pixelData = await decoder.GetSoftwareBitmapAsync(decoder.BitmapPixelFormat, decoder.BitmapAlphaMode, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage))
+                        {
+                            var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, outputStream);
+                            encoder.SetSoftwareBitmap(pixelData);
+                            await encoder.FlushAsync();
+                        }
 
                         _protoService.Send(new FinishFileGeneration(update.GenerationId, null));
                     }
@@ -444,6 +448,7 @@ namespace Amugram.Services
 
         public class VideoConversion
         {
+            public bool IsVideoNote { get; set; }
             public bool Transcode { get; set; }
             public bool Mute { get; set; }
             public uint Width { get; set; }

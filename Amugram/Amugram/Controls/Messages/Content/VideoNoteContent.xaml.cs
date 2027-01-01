@@ -1,11 +1,13 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Numerics;
 using Telegram.Td.Api;
 using Amugram.Common;
 using Amugram.ViewModels;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Shapes;
 
 namespace Amugram.Controls.Messages.Content
@@ -16,12 +18,50 @@ namespace Amugram.Controls.Messages.Content
         private sealed class RecognitionState { public bool Expanded = true; }
         private static readonly ConditionalWeakTable<MessageViewModel, RecognitionState> RecognitionStates =
             new ConditionalWeakTable<MessageViewModel, RecognitionState>();
+        private sealed class SendEntranceState { public bool Played; }
+        private static readonly ConditionalWeakTable<MessageViewModel, SendEntranceState> SendEntranceStates =
+            new ConditionalWeakTable<MessageViewModel, SendEntranceState>();
         public MessageViewModel Message => _message;
+
+        private void VideoNoteContent_Loaded(object sender, RoutedEventArgs e)
+        {
+            var message = _message;
+            if (message == null || !message.IsOutgoing || !(message.Content is MessageVideoNote) ||
+                !(message.SendingState is MessageSendingStatePending)) return;
+            var state = SendEntranceStates.GetValue(message, key => new SendEntranceState());
+            if (state.Played) return;
+            state.Played = true;
+            if (!new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+            var visual = ElementCompositionPreview.GetElementVisual(VideoSurface);
+            visual.CenterPoint = new Vector3((float)VideoSurface.ActualWidth / 2,
+                (float)VideoSurface.ActualHeight / 2, 0);
+            var compositor = visual.Compositor;
+            var scale = compositor.CreateVector3KeyFrameAnimation();
+            scale.InsertKeyFrame(0, new Vector3(0.9f, 0.9f, 1));
+            scale.InsertKeyFrame(1, Vector3.One);
+            scale.Duration = TimeSpan.FromMilliseconds(220);
+            var fade = compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0, 0.35f);
+            fade.InsertKeyFrame(1, 1);
+            fade.Duration = TimeSpan.FromMilliseconds(160);
+            visual.StartAnimation("Scale", scale);
+            visual.StartAnimation("Opacity", fade);
+        }
+
+        private void VideoSurface_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            // Keep the thumbnail and playback host square even when the
+            // available space is constrained by a narrow phone layout.
+            var side = Math.Min(e.NewSize.Width, e.NewSize.Height);
+            OldSDK.Width = side;
+            OldSDK.Height = side;
+        }
 
         public VideoNoteContent(MessageViewModel message)
         {
             InitializeComponent();
             UpdateMessage(message);
+            Loaded += VideoNoteContent_Loaded;
 
             // The media player already renders the video-note frame as a circle.
             // Keep its host transparent on every OS version so older phones do

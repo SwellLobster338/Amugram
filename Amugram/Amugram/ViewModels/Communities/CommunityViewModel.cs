@@ -257,13 +257,9 @@ namespace Amugram.ViewModels.Communities
             var generation = ++_loadGeneration;
             try
             {
-                ProtoService.Send(new LoadCommunityFullInfo(id), result =>
+                ProtoService.Send(new GetCommunityFullInfo(id), result =>
                 {
-                    // LoadCommunityFullInfo returns Ok and publishes the loaded data
-                    // through UpdateCommunityFullInfo. If another route populated
-                    // the cache before this callback, consume it immediately.
-                    if (result is Ok && ProtoService.TryGetCommunityFull(id, out CommunityFullInfo fullInfo)
-                        && fullInfo != null)
+                    if (result is CommunityFullInfo fullInfo)
                     {
                         BeginOnUIThread(() => HandleFullInfoLoaded(id, generation, fullInfo));
                     }

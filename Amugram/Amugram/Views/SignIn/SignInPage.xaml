@@ -141,6 +141,7 @@
             ZoomMode="Disabled">
             <StackPanel
                 x:Name="PhonePanel"
+                Width="{Binding ActualWidth, ElementName=PhonePanelScrollViewer}"
                 HorizontalAlignment="Stretch"
                 Padding="16,16,16,104"
                 MaxWidth="400">

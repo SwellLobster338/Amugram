@@ -1574,6 +1574,7 @@ namespace Amugram.Views
 
             if (chat == null)
             {
+                if (photo != null) photo.Source = null;
                 if (title != null)
                 {
                     EmojiFontFallback.ApplySelectedEmoji(title, active.ChatId.ToString());
@@ -1584,7 +1585,7 @@ namespace Amugram.Views
 
             if (photo != null)
             {
-                photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 46);
+                photo.SetStoryChat(ViewModel.ProtoService, chat, 46);
             }
 
             if (title != null)
@@ -2216,7 +2217,7 @@ namespace Amugram.Views
                     Margin = new Thickness(0, 0, 8, 0),
                     IsHitTestVisible = false
                 };
-                avatar.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 34);
+                avatar.SetStoryChat(ViewModel.ProtoService, chat, 34);
 
                 var headerText = new StackPanel
                 {
@@ -6575,9 +6576,9 @@ namespace Amugram.Views
         private void UpdatePaneToggleButtonVisibility()
         {
             UpdatePhoneNavigation();
-            var compactPhone = MasterDetail.CurrentState == MasterDetailState.Minimal;
-            ChatMore.Visibility = compactPhone && SelectedRootTab == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Root?.SetDrawerEnabled(!compactPhone);
+            var drawerEnabled = MasterDetail.CurrentState != MasterDetailState.Minimal || IsLandscapeWindow;
+            ChatMore.Visibility = !drawerEnabled && SelectedRootTab == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Root?.SetDrawerEnabled(drawerEnabled);
 
             SetHomePaneToggleVisibility(EvalutatePaneToggleButtonVisibility());
         }
@@ -6588,12 +6589,19 @@ namespace Amugram.Views
             UpdateHomeHeaderSpacing(visibility);
         }
 
+        private static bool IsLandscapeWindow
+        {
+            get
+            {
+                var bounds = Window.Current?.Bounds;
+                return bounds.HasValue && bounds.Value.Width > bounds.Value.Height;
+            }
+        }
+
         private void UpdateHomeHeaderSpacing(Visibility visibility)
         {
-            var bounds = Window.Current?.Bounds;
-            var landscape = bounds.HasValue && bounds.Value.Width > bounds.Value.Height;
             if (MainHeader != null)
-                MainHeader.Padding = new Thickness(landscape && visibility == Visibility.Visible ? 48 : 12, 0, 4, 0);
+                MainHeader.Padding = new Thickness(IsLandscapeWindow && visibility == Visibility.Visible ? 48 : 12, 0, 4, 0);
         }
 
         private void UpdateBackButtonVisibility()
@@ -6680,8 +6688,11 @@ namespace Amugram.Views
 
         public Visibility EvalutatePaneToggleButtonVisibility()
         {
-            var hidden = MasterDetail == null || MasterDetail.CurrentState == MasterDetailState.Minimal ||
-                MasterDetail.NavigationService?.CurrentPageType == typeof(MiniAppPage) ||
+            var currentPageType = MasterDetail?.NavigationService?.CurrentPageType;
+            var singlePaneDetailVisible = MasterDetail?.CurrentState == MasterDetailState.Minimal &&
+                (!IsLandscapeWindow || currentPageType != typeof(BlankPage));
+            var hidden = MasterDetail == null || singlePaneDetailVisible ||
+                currentPageType == typeof(MiniAppPage) ||
                 BackButton?.Visibility == Visibility.Visible || SearchField?.Visibility == Visibility.Visible ||
                 GlobalGroupCallPanel?.Visibility == Visibility.Visible ||
                 ChatsList?.SelectionMode2 == ListViewSelectionMode.Multiple ||

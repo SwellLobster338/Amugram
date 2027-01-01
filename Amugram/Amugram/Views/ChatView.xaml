@@ -2077,6 +2077,7 @@
                 <Grid Width="208" Height="208">
                     <CaptureElement x:Name="VideoPreviewSink" Width="1" Height="1" Opacity="0.01" IsHitTestVisible="False"/>
                     <canvas:CanvasControl x:Name="VideoRecordingCanvas" Width="208" Height="208" Draw="VideoRecordingCanvas_Draw"/>
+                    <ProgressRing x:Name="VideoSendProgress" Width="40" Height="40" Foreground="White" IsActive="False" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <Border Background="#CC20252B" CornerRadius="8" Padding="12,8"
                             VerticalAlignment="Center" HorizontalAlignment="Center"
                             Margin="28,0" Visibility="Collapsed" x:Name="VideoRecordingPreviewFallbackBorder">

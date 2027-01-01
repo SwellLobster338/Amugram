@@ -16,11 +16,13 @@
     </Grid.RowDefinitions>
     <controls:AspectView x:Name="VideoSurface"
         HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        SizeChanged="VideoSurface_SizeChanged"
         MinWidth="{ThemeResource TelegramMediaMinWidth}"
         MinHeight="{ThemeResource TelegramMediaMinHeight}"
         MaxWidth="{ThemeResource TelegramMediaMaxWidth}"
         MaxHeight="{ThemeResource TelegramMediaMaxHeight}">
-    <Grid Name="OldSDK" Background="{x:Null}">
+    <Grid Name="OldSDK" Background="{x:Null}" HorizontalAlignment="Center" VerticalAlignment="Center">
         <Ellipse x:Name="Holder" MaxWidth="200">
             <Ellipse.Fill>
                 <ImageBrush x:Name="Texture" Stretch="UniformToFill"/>
@@ -29,7 +31,7 @@
 
         <controls:FileButton x:Name="Button" Click="Button_Click" Style="{StaticResource ImmersiveFileButtonStyle}"/>
 
-        <Grid x:Name="Presenter" CornerRadius="100" MaxWidth="200" />
+        <Grid x:Name="Presenter" CornerRadius="100" MaxWidth="200" MaxHeight="200" />
         <controls:RadialProgressBar x:Name="Progress" Minimum="0" Thickness="3" Outline="Transparent" Foreground="WhiteSmoke" Tapped="Progress_Tapped" MaxWidth="200"/>
     </Grid>
     

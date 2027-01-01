@@ -124,7 +124,7 @@ namespace Amugram.Views.Popups
                 else content = new InputStoryContentPhoto(new InputFileLocal(prepared.Path), new int[0]);
                 if (IsClosed) return;
                 _postStoryStarted = true;
-                var postStory = await Service.SendAsync(new PostStory(chat.Id, content, new InputStoryAreas(areas), options.Caption, options.PrivacySettings,
+                var postStory = await Service.SendAsync(new PostStory(chat.Id, content, new InputStoryAreas(areas), options.Caption, null, options.PrivacySettings,
                     new int[0], options.ActivePeriod, null, options.IsPostedToChatPage, options.ProtectContent));
                 CompletePostStory(postStory);
                 Hide();
@@ -803,9 +803,9 @@ namespace Amugram.Views.Popups
             if (!string.IsNullOrWhiteSpace(link))
             {
                 if (!Uri.TryCreate(link.Trim(), UriKind.Absolute, out Uri uri) || (uri.Scheme != "http" && uri.Scheme != "https")) throw new InvalidOperationException(Amugram.Services.LocaleService.Current.GetString("Additional.BackportText162"));
-                areas.Add(new InputStoryArea(new StoryAreaPosition(50, 80, 70, 8, 0, 10), new InputStoryAreaTypeLink(uri.AbsoluteUri)));
+                areas.Add(new InputStoryArea(new AreaPosition(50, 80, 70, 8, 0, 10), new InputStoryAreaTypeLink(uri.AbsoluteUri)));
             }
-            if (reaction) areas.Add(new InputStoryArea(new StoryAreaPosition(50, 65, 15, 10, 0, 50), new InputStoryAreaTypeSuggestedReaction(new ReactionTypeEmoji("❤️"), false, false)));
+            if (reaction) areas.Add(new InputStoryArea(new AreaPosition(50, 65, 15, 10, 0, 50), new InputStoryAreaTypeSuggestedReaction(new ReactionTypeEmoji("❤️"), false, false)));
             return areas.ToArray();
         }
         private async Task<StorageFile> PrepareAsync(bool mute)

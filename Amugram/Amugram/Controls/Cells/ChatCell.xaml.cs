@@ -1035,7 +1035,7 @@ namespace Amugram.Controls.Cells
             try
             {
                 var response = await _protoService.SendAsync(
-                    new GetForumTopics(chatId, string.Empty, 0, 0, 0, 5)) as ForumTopics;
+                    new GetForumTopics(chatId, string.Empty, 0, false, false, 0, 0, 0, 5)) as ForumTopics;
 
                 if (response?.Topics == null)
                 {

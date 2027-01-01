@@ -41,6 +41,7 @@
                   SelectionMode="None"
                   ContainerContentChanging="OnContainerContentChanging"
                   Background="Transparent"
+                  HorizontalContentAlignment="Stretch"
                   Padding="12,0,12,16"
                   ScrollViewer.HorizontalScrollMode="Disabled"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -55,12 +56,11 @@
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
             <GridView.Header>
-                <Grid Margin="-12,12,-12,8">
+                <Grid Margin="-12,12,-12,8" HorizontalAlignment="Stretch">
                     <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
-                            MaxWidth="420"
                             Margin="12,0"
                             Padding="4"
-                            HorizontalAlignment="Center">
+                            HorizontalAlignment="Stretch">
                         <StackPanel>
                             <controls:BadgeButton
                                 Command="{x:Bind ViewModel.LocalCommand}"
@@ -113,12 +113,11 @@
                 </Grid>
             </GridView.Header>
             <GridView.Footer>
-                <Grid Margin="-12,12,-12,24">
+                <Grid Margin="-12,12,-12,24" HorizontalAlignment="Stretch">
                     <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}"
-                            MaxWidth="420"
                             Margin="12,0"
                             Padding="12"
-                            HorizontalAlignment="Center">
+                            HorizontalAlignment="Stretch">
                         <StackPanel>
                             <TextBlock Text="{CustomResource ResetChatBackgroundsInfo}"
                                        Style="{StaticResource AmugramMobileSecondaryTextStyle}"

@@ -892,7 +892,10 @@ namespace Amugram.Views
 
                         var presenter = new MediaPlayerView
                         {
-                            MediaPlayer = player
+                            MediaPlayer = player,
+                            Constraint = data.Clip ? data.Container.Tag : null,
+                            HorizontalAlignment = data.Clip ? HorizontalAlignment.Center : HorizontalAlignment.Stretch,
+                            VerticalAlignment = data.Clip ? VerticalAlignment.Center : VerticalAlignment.Stretch
                         };
 
                         data.MediaPlayerPresenter = presenter;

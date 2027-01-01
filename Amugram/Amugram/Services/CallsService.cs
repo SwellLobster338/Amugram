@@ -83,6 +83,8 @@ namespace Amugram.Services
         private MediaPlayer _mediaPlayer;
 
         private Call _call;
+        private readonly TaskCompletionSource<bool> _firstCallUpdate =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _incomingToastCallId;
         private bool _windowIsActive;
         private DateTime _callStarted;
@@ -1026,6 +1028,7 @@ namespace Amugram.Services
             }
 
             _call = update.Call;
+            _firstCallUpdate.TrySetResult(true);
             TraceCall("TDLib call id=" + update.Call.Id + " outgoing=" + update.Call.IsOutgoing + " state=" + update.Call.State.GetType().Name);
 
             // Send through the OS immediately, before queuing any foreground UI.
@@ -1313,6 +1316,13 @@ namespace Amugram.Services
 
         public async Task HandleIncomingCallActionAsync(int callId, bool answer)
         {
+            // A toast can cold-start the session before TDLib delivers its call.
+            // Wait for that update, but never discard an unverified call ID.
+            if (callId <= 0) return;
+            if (_call == null && !_firstCallUpdate.Task.IsCompleted)
+            {
+                await Task.WhenAny(_firstCallUpdate.Task, Task.Delay(5000));
+            }
             var call = _call;
             // Old notification actions must never affect a different or connected call.
             if (call == null || call.Id != callId || call.IsOutgoing || !(call.State is CallStatePending)) return;

@@ -45,7 +45,7 @@ namespace Amugram.Views.Popups
             }
             GiftForResaleOrder order = _order.SelectedIndex == 1 ? (GiftForResaleOrder)new GiftForResaleOrderPriceChangeDate() : _order.SelectedIndex == 2 ? new GiftForResaleOrderNumber() : (GiftForResaleOrder)new GiftForResaleOrderPrice();
             var page = await Request(new SearchGiftsForResale(
-                _giftId, order, false, true,
+                new long[] { _giftId }, string.Empty, order, false, false, true, false, false,
                 new UpgradedGiftAttributeId[0], _offset, 30)) as GiftsForResale;
             if (IsClosed || generation != _generation) return;
             if (page == null) throw new InvalidOperationException(Strings.Resources.UnknownError);

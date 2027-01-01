@@ -15,6 +15,8 @@ param(
     [switch]$LocalJitlessProbe,
     [switch]$Diagnostics,
     [switch]$StoreUpload,
+    [string]$TestOutputDirectory,
+    [switch]$UseTdlib73,
     [switch]$UsePinnedPackageVersion,
     [switch]$UsePrebuiltNative,
     [string]$StoreCertificateThumbprint,
@@ -63,6 +65,9 @@ $msbuild = $MSBuildPath
 $log = $LogPath
 $targets = Join-Path $PSScriptRoot 'AmugramUsePrebuiltTelegramCalls.targets'
 $baseline = '1b8bde3daeee48f32a1d90333f18d1a108d0a329'
+if ($UseTdlib73 -and [string]::IsNullOrWhiteSpace($SDKReferenceDirectoryRoot)) {
+    throw 'UseTdlib73 requires an isolated TDLib 1.8.73 SDK root.'
+}
 $relativeFiles = @(
     'Amugram/Amugram/Controls/Messages/MessageBubble.Rich.cs',
     'Amugram/Amugram/Views/Popups/ForwardTopicPicker.cs',
@@ -179,6 +184,10 @@ foreach ($relative in $relativeFiles) {
     }
     if ($relative -eq $identityRelative) {
         $headText[$path] = ConvertTo-LegacyManifest $bytes
+        continue
+    }
+    if ($UseTdlib73) {
+        $headText[$path] = [Text.Encoding]::UTF8.GetString($bytes)
         continue
     }
     $content = & git -c safe.directory=$repoRoot -C $repoRoot show "${baseline}:$relative" 2>&1
@@ -311,6 +320,15 @@ try {
             $buildArgs += '/p:AmugramLocalLegacyIdentity=true'
         }
         if ($Diagnostics -and !$StoreUpload) { $buildArgs += '/p:AmugramDiagnosticsEnabled=true' }
+        if ($TestOutputDirectory) {
+            if ($StoreUpload) { throw 'TestOutputDirectory cannot be combined with StoreUpload.' }
+            $testOutput = [IO.Path]::GetFullPath($TestOutputDirectory)
+            [IO.Directory]::CreateDirectory($testOutput) | Out-Null
+            $buildArgs += '/p:UapAppxPackageBuildMode=SideloadOnly'
+            $buildArgs += '/p:AppxSymbolPackageEnabled=false'
+            $buildArgs += ("/p:AppxPackageDir=" + $testOutput.TrimEnd([char[]]'\/') + '/')
+            if ($StoreCertificateThumbprint) { $buildArgs += "/p:PackageCertificateThumbprint=$StoreCertificateThumbprint" }
+        }
         if ($StoreUpload) {
             [IO.Directory]::CreateDirectory($storeOutput) | Out-Null
             $buildArgs += '/p:StoreUpload=true'

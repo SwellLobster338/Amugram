@@ -29,6 +29,7 @@
 
             <ScrollViewer
                 x:Name="CodeScrollViewer"
+                HorizontalContentAlignment="Stretch"
                 Grid.Row="1"
                 VerticalScrollMode="Auto"
                 VerticalScrollBarVisibility="Hidden"
@@ -39,9 +40,10 @@
                 IsTabStop="False">
                 <Grid
                     x:Name="ContentPanel"
+                    Width="{Binding ActualWidth, ElementName=CodeScrollViewer}"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Top"
-                    Padding="16,24,16,32"
+                    Padding="28,24,28,32"
                     MaxWidth="400">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -76,7 +78,7 @@
                         <TextBox
                             x:Name="PrimaryInput"
                             Text="{x:Bind ViewModel.PhoneCode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            Height="60"
+                            Height="48"
                             MinWidth="0"
                             HorizontalContentAlignment="Center"
                             TextAlignment="Center"
@@ -86,7 +88,52 @@
                             IsTextPredictionEnabled="False"
                             PlaceholderText="{CustomResource Code}"
                             AutomationProperties.Name="{CustomResource Code}"
-                            TabIndex="1"/>
+                            TabIndex="1">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Grid>
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal"/>
+                                                <VisualState x:Name="PointerOver"/>
+                                                <VisualState x:Name="Focused">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="FieldBorder.BorderBrush" Value="{ThemeResource SystemControlHighlightAccentBrush}"/>
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="Disabled"/>
+                                            </VisualStateGroup>
+                                            <VisualStateGroup x:Name="ButtonStates">
+                                                <VisualState x:Name="ButtonVisible">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="DeleteButton.Visibility" Value="Visible"/>
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="ButtonCollapsed"/>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Border x:Name="FieldBorder" CornerRadius="8" BorderThickness="1"
+                                            BorderBrush="{ThemeResource SystemControlForegroundBaseLowBrush}"
+                                            Control.IsTemplateFocusTarget="True"/>
+                                        <ScrollViewer x:Name="ContentElement" Margin="44,0"
+                                            VerticalAlignment="Center" VerticalContentAlignment="Center"
+                                            FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
+                                            Foreground="{ThemeResource PageHeaderForegroundBrush}"
+                                            HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                            VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden"
+                                            ZoomMode="Disabled" IsTabStop="False" AutomationProperties.AccessibilityView="Raw"/>
+                                        <TextBlock x:Name="PlaceholderTextContentPresenter" Margin="44,0"
+                                            VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="False"
+                                            FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
+                                            Text="{TemplateBinding PlaceholderText}" Foreground="{ThemeResource PageHeaderForegroundBrush}" Opacity="0.6"/>
+                                        <Button x:Name="DeleteButton" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Width="36" Height="36" Margin="0,0,4,0" Visibility="Collapsed"
+                                            Style="{StaticResource TextDeleteButtonStyle}" IsTabStop="False"
+                                            AutomationProperties.Name="{CustomResource Delete}"/>
+                                    </Grid>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                     </Border>
 
                     <ProgressBar

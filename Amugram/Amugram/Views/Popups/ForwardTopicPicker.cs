@@ -49,7 +49,7 @@ namespace Amugram.Views.Popups
                 if (reset) { date = 0; topicOffset = 0; messageOffset = 0; seen.Clear(); list.Items.Clear(); }
                 try
                 {
-                    var response = await service.SendAsync(new GetForumTopics(chat.Id, search.Text ?? string.Empty, date, messageOffset, topicOffset, 50));
+                    var response = await service.SendAsync(new GetForumTopics(chat.Id, search.Text ?? string.Empty, 0, false, false, date, messageOffset, topicOffset, 50));
                     if (closed || request != generation) return;
                     if (response is Error error) throw new InvalidOperationException(error.Message);
                     if (!(response is ForumTopics topics)) return;

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:uap4="http://schemas.microsoft.com/appx/manifest/uap/windows10/4" xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5" IgnorableNamespaces="uap uap3 uap4 uap5 mp">
-  <Identity Name="SwellLobster338.Amugram" Publisher="CN=4F72C39A-75BB-430D-AFB6-5D3D3BCA4C02" Version="26.12.6229.410" />
+  <Identity Name="SwellLobster338.Amugram" Publisher="CN=4F72C39A-75BB-430D-AFB6-5D3D3BCA4C02" Version="27.1.115.0" />
   <mp:PhoneIdentity PhoneProductId="3285f344-8f33-43fa-bd20-3a093548f6d0" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>Amugram</DisplayName>

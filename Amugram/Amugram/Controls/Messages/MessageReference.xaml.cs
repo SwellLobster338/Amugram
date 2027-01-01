@@ -22,15 +22,20 @@ namespace Amugram.Controls.Messages
 
         private FormattedText _quote;
 
+        internal void ApplyBubbleColors(Brush foreground, Brush subtle, Brush title, Brush border)
+        {
+            Label.Foreground = MessageLabel.Foreground = foreground;
+            ServiceLabel.Foreground = subtle;
+            TitleLabel.Foreground = title;
+            BorderBrush = QuoteMark.Foreground = border;
+        }
+
         private void SetQuote(FormattedText quote)
         {
             _quote = quote;
             Label.MaxLines = quote != null ? 5 : 2;
             MessageLabel.FontStyle = FontStyle.Normal;
             MessageLabel.TextDecorations = TextDecorations.None;
-            MessageLabel.Foreground = quote != null
-                ? (Brush)Application.Current.Resources["MessageForegroundBrush"]
-                : (Brush)Application.Current.Resources["MessageForegroundBrush"];
             QuoteMark.Visibility = quote != null ? Visibility.Visible : Visibility.Collapsed;
 
             if (quote != null && LayoutRoot.BorderBrush is SolidColorBrush source)

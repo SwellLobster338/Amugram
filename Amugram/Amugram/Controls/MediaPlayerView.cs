@@ -25,6 +25,8 @@ namespace Amugram.Controls
         private LoadedImageSurface _circleMaskSurface;
         private UIElement _visualHost;
         private bool _usingRoundVideoSurface;
+        private MediaPlayer _roundSurfacePlayer;
+        private Size _roundSurfaceSize;
         private long? _videoPlayerChangedToken;
         private static int _roundMaskDiagnostics;
 
@@ -90,7 +92,10 @@ namespace Amugram.Controls
             {
                 var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
                 stage = 1;
-                MediaPlayer.SetSurfaceSize(new Size(640, 640));
+                _roundSurfacePlayer = MediaPlayer;
+                _roundSurfacePlayer.MediaOpened += RoundVideoMediaOpened;
+                _roundSurfaceSize = GetRoundSurfaceSize(_roundSurfacePlayer);
+                _roundSurfacePlayer.SetSurfaceSize(_roundSurfaceSize);
                 stage = 2;
                 _videoSurface = MediaPlayer.GetSurface(compositor);
                 stage = 3;
@@ -145,8 +150,66 @@ namespace Amugram.Controls
             return text?.LinkPreview?.GetVideoNote() != null;
         }
 
+        private void RoundVideoMediaOpened(MediaPlayer sender, object args)
+        {
+            var ignored = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                if (!ReferenceEquals(sender, _roundSurfacePlayer) || _roundMaskBrush == null || _videoBrush == null) return;
+                var size = GetRoundSurfaceSize(sender);
+                if (size.Width == _roundSurfaceSize.Width && size.Height == _roundSurfaceSize.Height) return;
+                // GetSurface uses the size set before its creation. Recreate it
+                // once the decoder reports the actual video dimensions, so a
+                // provisional square surface cannot retain pillarboxing.
+                MediaPlayerSurface surface = null;
+                CompositionSurfaceBrush brush = null;
+                try
+                {
+                    sender.SetSurfaceSize(size);
+                    surface = sender.GetSurface(_videoBrush.Compositor);
+                    brush = _videoBrush.Compositor.CreateSurfaceBrush(surface.CompositionSurface);
+                    brush.Stretch = CompositionStretch.UniformToFill;
+                    _roundMaskBrush.Source = brush;
+                    var oldBrush = _videoBrush;
+                    var oldSurface = _videoSurface;
+                    _videoBrush = brush;
+                    _videoSurface = surface;
+                    _roundSurfaceSize = size;
+                    brush = null;
+                    surface = null;
+                    oldBrush.Dispose();
+                    oldSurface?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    TraceRoundMask(16, "video-note.mask.resize_failed hresult=0x" + ex.HResult.ToString("X8"));
+                }
+                finally
+                {
+                    brush?.Dispose();
+                    surface?.Dispose();
+                }
+            });
+        }
+
+        private static Size GetRoundSurfaceSize(MediaPlayer player)
+        {
+            var session = player.PlaybackSession;
+            var width = session?.NaturalVideoWidth ?? 0;
+            var height = session?.NaturalVideoHeight ?? 0;
+            if (width == 0 || height == 0)
+            {
+                return new Size(640, 640);
+            }
+
+            var scale = 640d / Math.Max(width, height);
+            return new Size(Math.Max(1, Math.Round(width * scale)),
+                Math.Max(1, Math.Round(height * scale)));
+        }
+
         private void ReleaseRoundVideoSurface()
         {
+            if (_roundSurfacePlayer != null) _roundSurfacePlayer.MediaOpened -= RoundVideoMediaOpened;
+            _roundSurfacePlayer = null;
             if (_visualHost != null)
             {
                 try { ElementCompositionPreview.SetElementChildVisual(_visualHost, null); } catch { }

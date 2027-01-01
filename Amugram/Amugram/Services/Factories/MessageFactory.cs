@@ -1,5 +1,7 @@
 using Newtonsoft.Json;
 using System;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Common;
@@ -10,6 +12,8 @@ using Amugram.ViewModels.Delegates;
 using Windows.Graphics.Imaging;
 using Windows.Media.Effects;
 using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using static Amugram.Services.GenerationService;
@@ -179,48 +183,96 @@ namespace Amugram.Services.Factories
 
         public async Task<InputMessageFactory> CreateVideoNoteAsync(StorageFile file, MediaEncodingProfile profile = null, VideoTransformEffectDefinition transform = null)
         {
-            //var basicProps = await file.GetBasicPropertiesAsync();
             var videoProps = await file.Properties.GetVideoPropertiesAsync();
-
-            //var thumbnail = await ImageHelper.GetVideoThumbnailAsync(file, videoProps, transform);
-
             var duration = (int)videoProps.Duration.TotalSeconds;
-            var videoWidth = videoProps.GetWidth();
-            var videoHeight = videoProps.GetHeight();
+            var length = (int)Math.Min(videoProps.Width, videoProps.Height);
+            var sourceIsSquare = videoProps.Width == videoProps.Height && length > 0 && length <= 640;
+            var identity = sourceIsSquare && videoProps.Orientation == VideoOrientation.Normal &&
+                (transform == null || (transform.Rotation == MediaRotation.None &&
+                transform.Mirror == MediaMirroringOptions.None &&
+                transform.CropRectangle.X == 0 && transform.CropRectangle.Y == 0 &&
+                transform.CropRectangle.Width == length && transform.CropRectangle.Height == length &&
+                transform.OutputSize.Width == length && transform.OutputSize.Height == length));
 
-            if (profile != null)
+            var preparedFile = file;
+            if (!identity)
             {
-                videoWidth = videoProps.Orientation == VideoOrientation.Rotate180 || videoProps.Orientation == VideoOrientation.Normal ? profile.Video.Width : profile.Video.Height;
-                videoHeight = videoProps.Orientation == VideoOrientation.Rotate180 || videoProps.Orientation == VideoOrientation.Normal ? profile.Video.Height : profile.Video.Width;
-            }
+                if (profile?.Video == null || transform == null || transform.OutputSize.Width <= 0 ||
+                    transform.OutputSize.Width != transform.OutputSize.Height || transform.OutputSize.Width > 640)
+                    throw new InvalidOperationException("Invalid video note output size.");
 
-            var conversion = new VideoConversion();
-            if (profile != null)
-            {
-                conversion.Transcode = true;
-                conversion.Width = videoWidth;
-                conversion.Height = videoHeight;
-                conversion.Bitrate = profile.Video.Bitrate;
-
-                if (transform != null)
+                preparedFile = await ApplicationData.Current.TemporaryFolder.CreateFileAsync(
+                    "video_note_export_" + Guid.NewGuid().ToString("N") + ".mp4", CreationCollisionOption.GenerateUniqueName);
+                var exportTimedOut = false;
+                try
                 {
-                    conversion.Transform = true;
-                    conversion.Rotation = transform.Rotation;
-                    conversion.OutputSize = transform.OutputSize;
-                    conversion.Mirror = transform.Mirror;
-                    conversion.CropRectangle = transform.CropRectangle;
+                    using (var cancellation = new CancellationTokenSource())
+                    {
+                        var transcoder = new MediaTranscoder();
+                        transcoder.AddVideoEffect(transform.ActivatableClassId, true, transform.Properties);
+                        var work = ExportVideoNoteAsync(transcoder, file, preparedFile, profile, cancellation.Token);
+                        if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(45))) != work)
+                        {
+                            exportTimedOut = true;
+                            cancellation.Cancel();
+                            // Observe completion even if the device driver
+                            // takes longer to release the export.
+                            _ = work.ContinueWith(t => { var ignored = t.Exception; },
+                                TaskContinuationOptions.OnlyOnFaulted);
+                            throw new TimeoutException("Video note export timed out.");
+                        }
+                        await work;
+                    }
                 }
+                catch
+                {
+                    // A timed-out driver can still hold the destination open.
+                    if (!exportTimedOut)
+                        try { await preparedFile.DeleteAsync(); } catch { }
+                    throw;
+                }
+                length = (int)transform.OutputSize.Width;
             }
 
-            var generated = await file.ToGeneratedAsync(ConversionType.Transcode, JsonConvert.SerializeObject(conversion));
-            var thumbnail = await file.ToThumbnailAsync(conversion, ConversionType.TranscodeThumbnail, JsonConvert.SerializeObject(conversion));
-
+            // TDLib reads this app-private file asynchronously. Keep it
+            // until the upload has completed.
+            var input = new InputFileLocal(preparedFile.Path);
             return new InputMessageFactory
             {
-                InputFile = generated,
+                InputFile = input,
                 Type = new FileTypeVideoNote(),
-                Delegate = (inputFile, caption) => new InputMessageVideoNote(new InputVideoNote(inputFile, thumbnail, duration, (int)Math.Min(videoWidth, videoHeight)), null)
+                Delegate = (inputFile, caption) => new InputMessageVideoNote(new InputVideoNote(inputFile, null, duration, length), null)
             };
+        }
+
+        private static async Task ExportVideoNoteAsync(MediaTranscoder transcoder, StorageFile source,
+            StorageFile destination, MediaEncodingProfile profile, CancellationToken cancellation)
+        {
+            var stage = "source-profile";
+            try
+            {
+                // Preserve the camera's audio format and frame rate.
+                var exportProfile = await MediaEncodingProfile.CreateFromFileAsync(source).AsTask(cancellation);
+                exportProfile.Video.Width = profile.Video.Width;
+                exportProfile.Video.Height = profile.Video.Height;
+                exportProfile.Video.Bitrate = profile.Video.Bitrate;
+                stage = "prepare";
+                var prepared = await transcoder.PrepareFileTranscodeAsync(source, destination, exportProfile).AsTask(cancellation);
+                if (!prepared.CanTranscode)
+                    throw new InvalidOperationException("Video note export failed: " + prepared.FailureReason);
+                stage = "transcode";
+                await prepared.TranscodeAsync().AsTask(cancellation);
+                stage = "verify";
+                var output = await destination.Properties.GetVideoPropertiesAsync().AsTask(cancellation);
+                if (output.Width != exportProfile.Video.Width || output.Height != exportProfile.Video.Height)
+                    throw new InvalidOperationException("Video note export produced unexpected dimensions.");
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                var detail = "Video note export (" + stage + ", 0x" + ex.HResult.ToString("X8") + "): " + ex.Message;
+                StartupDiagnostics.Trace(detail);
+                throw new InvalidOperationException(detail, ex);
+            }
         }
 
         public async Task<InputMessageFactory> CreateDocumentAsync(StorageFile file, bool asFile)

@@ -24,7 +24,7 @@ namespace Amugram.Controls
         private IEventAggregator _updates;
         private AvatarSubscription _subscription;
         private int _fileId, _side, _version;
-        private bool _visible, _settingSource;
+        private bool _visible, _settingSource, _showAccountPhoto;
         private CancellationTokenSource _retry;
         private bool _fileReady;
         internal event System.Action<IProtoService, File> AvatarFileReady;
@@ -39,7 +39,17 @@ namespace Amugram.Controls
 
         public void SetChat(IProtoService proto, Chat chat, int side)
         {
-            if (ReferenceEquals(_proto, proto) && _chat?.Id == chat?.Id && side == _side && _subscription != null
+            SetChatCore(proto, chat, side, false);
+        }
+
+        internal void SetStoryChat(IProtoService proto, Chat chat, int side)
+        {
+            SetChatCore(proto, chat, side, true);
+        }
+
+        private void SetChatCore(IProtoService proto, Chat chat, int side, bool showAccountPhoto)
+        {
+            if (_showAccountPhoto == showAccountPhoto && ReferenceEquals(_proto, proto) && _chat?.Id == chat?.Id && side == _side && _subscription != null
                 && chat?.Photo?.Small?.Id == _fileId)
             {
                 _chat = chat;
@@ -48,6 +58,7 @@ namespace Amugram.Controls
             Unsubscribe();
             Interlocked.Increment(ref _version);
             _proto = proto; _chat = chat; _side = side; _fileId = 0;
+            _showAccountPhoto = showAccountPhoto;
             _fileReady = false;
             if (chat == null || proto == null) { SetBoundSource(null); return; }
             BindChat(proto, chat, side);
@@ -63,20 +74,22 @@ namespace Amugram.Controls
         private void BindChat(IProtoService proto, Chat chat, int side)
         {
             Unsubscribe();
-            if (proto.IsSavedMessages(chat) || proto.IsRepliesChat(chat))
+            var saved = proto.IsSavedMessages(chat);
+            if ((saved && !_showAccountPhoto) || proto.IsRepliesChat(chat))
             {
                 _fileId = 0;
                 SetBoundSource(PlaceholderHelper.GetChat(proto, chat, side));
                 return;
             }
-            var file = chat.Photo?.Small;
+            var account = saved ? proto.GetUser(proto.Options.MyId) : null;
+            var file = account?.ProfilePhoto?.Small ?? chat.Photo?.Small;
             if (file == null && proto.TryGetUser(chat, out User user)) file = user.ProfilePhoto?.Small;
             if (proto is ProtoService owner) file = owner.GetAvatarFile(file);
             _fileId = file?.Id ?? 0;
             // Set the placeholder before subscribing/requesting: a synchronous
             // cached DownloadFile reply must not get overwritten by initials.
             if (file == null || !file.Local.IsDownloadingCompleted || string.IsNullOrEmpty(file.Local.Path))
-                SetBoundSource(PlaceholderHelper.GetChat(chat, side));
+                SetBoundSource(account != null ? PlaceholderHelper.GetUser(account, side) : PlaceholderHelper.GetChat(chat, side));
             if (file == null) return;
             if (_visible)
             {

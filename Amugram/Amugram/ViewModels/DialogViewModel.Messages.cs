@@ -111,7 +111,7 @@ namespace Amugram.ViewModels
             ComposerHeader = new MessageComposerHeader
             {
                 ReplyToMessage = message,
-                ReplyToQuote = new InputTextQuote(quote, position)
+                ReplyToQuote = new InputTextQuote(quote, new Telegram.Td.Api.RichText[0], position)
             };
 
             TextField?.Focus(FocusState.Keyboard);
