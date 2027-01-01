@@ -185,6 +185,8 @@ namespace Amugram.Controls
 
         private void OnTick(object sender, EventArgs args)
         {
+            // The shared loop can still hold a snapshot from before Pause.
+            if (!Volatile.Read(ref _subscribed)) return;
             try
             {
                 Invalidate();
@@ -197,6 +199,7 @@ namespace Amugram.Controls
 
         private void OnInvalidate(object sender, EventArgs e)
         {
+            if (!Volatile.Read(ref _subscribed)) return;
             _canvas?.Invalidate();
         }
 
@@ -559,7 +562,10 @@ namespace Amugram.Controls
 
         private void Subscribe(bool subscribe)
         {
-            _subscribed = subscribe;
+            // Repeated Play/Pause calls must not rebuild the shared handler
+            // snapshots or restart their timers.
+            if (Volatile.Read(ref _subscribed) == subscribe) return;
+            Volatile.Write(ref _subscribed, subscribe);
 
             _thread.Tick -= OnTick;
             _threadUI.Invalidate -= OnInvalidate;

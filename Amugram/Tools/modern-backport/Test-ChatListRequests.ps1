@@ -5,7 +5,8 @@ namespace Telegram.Td.Api {
  public class BaseObject {} public class Ok:BaseObject {}
  public class Error:BaseObject { public int Code; public string Message; public Error(int c,string m){Code=c;Message=m;} }
  public class ChatList {public int Id;public ChatList(int id){Id=id;}}
- public class LoadChats:BaseObject {public ChatList List;public LoadChats(ChatList l,int count){List=l;}}
+ public class ChatListMain:ChatList {public ChatListMain():base(0){}}
+ public class LoadChats:BaseObject {public ChatList List;public int Limit;public LoadChats(ChatList l,int count){List=l;Limit=count;}}
  public class Chats {public int TotalCount;public long[] ChatIds;public Chats(int count,long[] ids){TotalCount=count;ChatIds=ids;}}
  public class ChatPosition {public ChatList List;public long Order;}
  public class Chat {public long Id;public IList<ChatPosition> Positions=new List<ChatPosition>();}
@@ -13,8 +14,8 @@ namespace Telegram.Td.Api {
 namespace Amugram.Common {public static class StartupDiagnostics {public static void Stage(string s){}}public static class Ext {public static int ToId(this Telegram.Td.Api.ChatList list){return list.Id;}}}
 namespace Amugram.Services {
  public class FakeClient {
-  public int Calls,LastThreadId;public System.Threading.ManualResetEventSlim Started=new System.Threading.ManualResetEventSlim(false);public Dictionary<int,TaskCompletionSource<Telegram.Td.Api.BaseObject>> Requests=new Dictionary<int,TaskCompletionSource<Telegram.Td.Api.BaseObject>>();
-  public Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.LoadChats request){Calls++;LastThreadId=Environment.CurrentManagedThreadId;var t=new TaskCompletionSource<Telegram.Td.Api.BaseObject>();Requests.Add(request.List.Id,t);Started.Set();return t.Task;}
+  public int Calls,LastThreadId,LastLimit;public System.Threading.ManualResetEventSlim Started=new System.Threading.ManualResetEventSlim(false);public Dictionary<int,TaskCompletionSource<Telegram.Td.Api.BaseObject>> Requests=new Dictionary<int,TaskCompletionSource<Telegram.Td.Api.BaseObject>>();
+  public Task<Telegram.Td.Api.BaseObject> SendAsync(Telegram.Td.Api.LoadChats request){Calls++;LastLimit=request.Limit;LastThreadId=Environment.CurrentManagedThreadId;var t=new TaskCompletionSource<Telegram.Td.Api.BaseObject>();Requests.Add(request.List.Id,t);Started.Set();return t.Task;}
   public void Finish(int id,Telegram.Td.Api.BaseObject result){var t=Requests[id];Requests.Remove(id);t.SetResult(result);}
  }
  public partial class ProtoService {
@@ -22,6 +23,16 @@ namespace Amugram.Services {
   private int GetIdFromChatList(Telegram.Td.Api.ChatList list){return list.Id;}
   private void Seed(Telegram.Td.Api.ChatList list,long id){SetChatPositions(new Telegram.Td.Api.Chat{Id=id},new[]{new Telegram.Td.Api.ChatPosition{List=list,Order=id}});}
   public static async Task Run(){
+   var warm=new ProtoService();var warming=warm.WarmMainChatListAsync();
+   if(warm._client.Calls!=1||warm._client.LastLimit!=1||warming.IsCompleted)throw new Exception("Warmup did not start with one chat");
+   var joined=warm.GetChatListAsync(new Telegram.Td.Api.ChatListMain(),0,20);
+   warm.Seed(new Telegram.Td.Api.ChatListMain(),50);warm._client.Started.Reset();
+   warm._client.Finish(0,new Telegram.Td.Api.Ok());
+   if(!warm._client.Started.Wait(2000)||warm._client.Calls!=2||warm._client.LastLimit!=19)throw new Exception("Warmup did not fill remaining page");
+   warm._client.Finish(0,new Telegram.Td.Api.Ok());await Task.WhenAll(warming,joined);
+   var failedWarm=new ProtoService();var failedTask=failedWarm.WarmMainChatListAsync();
+   failedWarm._client.Finish(0,new Telegram.Td.Api.Error(500,"Offline"));await failedTask;
+   if(failedWarm._client.Calls!=1)throw new Exception("Warmup retried a failed load");
    var p=new ProtoService();var main=new Telegram.Td.Api.ChatList(0);var archive=new Telegram.Td.Api.ChatList(1);
    var peek=p.PeekChatList(main,6);if(p._client.Calls!=0||peek.ChatIds.Length!=0)throw new Exception("Archive preview initiated network load");
    var independent=new ProtoService();

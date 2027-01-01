@@ -29,7 +29,10 @@ $navigating = Extract $main 'private void OnNavigating('
 $navigated = Extract $main 'private void OnNavigated('
 $stateChanged = Extract $main 'private void OnStateChanged('
 
-if (-not $load.Contains('bool chatListOnly = false') -or -not $load.Contains('ApplyStickerAsync(protoService, id, cached, targets, size, animate, chatListOnly)')) {
+if (-not $load.Contains('bool chatListOnly = false') -or
+    -not $load.Contains('ApplyStickerAsync(protoService, pair.Key, pair.Value, targets, size, animate, chatListOnly)') -or
+    -not $load.Contains('targets, size, animate, chatListOnly)') -or
+    -not $helper.Contains('await ApplyStickerAsync(service, id, sticker, targets, size, animate, chatListOnly)')) {
     throw 'The general inline-emoji loader must propagate an opt-in chat-list-only scope.'
 }
 if (-not $apply.Contains('bool chatListOnly = false') -or -not $apply.Contains('CreateStickerView(sticker, finalFile, size, chatListOnly)')) {

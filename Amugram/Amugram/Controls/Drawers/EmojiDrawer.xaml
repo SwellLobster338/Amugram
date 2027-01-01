@@ -17,6 +17,65 @@
         <CollectionViewSource x:Name="EmojiCollection" IsSourceGrouped="True" ItemsPath="Items"/>
         <common:EmojiFontFamilyConverter x:Key="EmojiFontFamilyConverter"/>
 
+        <Style x:Key="EmojiSearchTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Focused"/>
+                                    <VisualState x:Name="Disabled">
+                                        <VisualState.Setters>
+                                            <Setter Target="ContentElement.Opacity" Value="0.6"/>
+                                            <Setter Target="PlaceholderTextContentPresenter.Opacity" Value="0.4"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="ButtonStates">
+                                    <VisualState x:Name="ButtonVisible">
+                                        <VisualState.Setters>
+                                            <Setter Target="DeleteButton.Visibility" Value="Visible"/>
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState x:Name="ButtonCollapsed"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="BorderElement" Grid.ColumnSpan="2"
+                                Background="{TemplateBinding Background}" Control.IsTemplateFocusTarget="True"/>
+                            <ScrollViewer x:Name="ContentElement"
+                                Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
+                                Foreground="{TemplateBinding Foreground}" IsTabStop="False"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                                VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden"
+                                ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
+                            <TextBlock x:Name="PlaceholderTextContentPresenter"
+                                Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}"
+                                FontFamily="{TemplateBinding FontFamily}" Foreground="{TemplateBinding Foreground}"
+                                VerticalAlignment="Center" Opacity="0.65" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                            <Button x:Name="DeleteButton" Grid.Column="1"
+                                Style="{StaticResource TextDeleteButtonStyle}" Visibility="Collapsed"
+                                Width="32" Height="32" VerticalAlignment="Center" IsTabStop="False"
+                                AutomationProperties.Name="{CustomResource Delete}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="EmojiTemplate" x:DataType="common:EmojiData">
             <TextBlock x:Phase="0" Text="{x:Bind Value, Mode=OneTime}" FontSize="22" FontFamily="{Binding Value, Converter={StaticResource EmojiFontFamilyConverter}}"/>
         </DataTemplate>
@@ -125,11 +184,11 @@
                          TextChanged="FieldEmoji_TextChanged"
                          Margin="4,0,12,0"
                          Height="44"
+                         Style="{StaticResource EmojiSearchTextBoxStyle}"
                          FontSize="{StaticResource AmugramMobileTypeBody}"
                          InputScope="Search"
                          Background="Transparent"
                          BorderThickness="0"
-                         Padding="0,0,0,0"
                          HorizontalAlignment="Stretch"
                          VerticalAlignment="Center"
                          TextAlignment="Left"

@@ -1144,8 +1144,13 @@ namespace Amugram.Services
                 displayName += " BETA";
 #endif
 
-                var collection = new ToastCollection($"{_sessionService.Id}", displayName, launchArg, icon);
-                await ToastNotificationManager.GetDefault().GetToastCollectionManager().SaveToastCollectionAsync(collection);
+                var sessionId = _sessionService.Id;
+                // Toast collection registration can perform synchronous work before returning its async operation.
+                await Task.Run(async () =>
+                {
+                    var collection = new ToastCollection($"{sessionId}", displayName, launchArg, icon);
+                    await ToastNotificationManager.GetDefault().GetToastCollectionManager().SaveToastCollectionAsync(collection);
+                });
                 _toastCollectionUserId = user.Id;
                 _toastCollectionDisplayName = displayName;
             }

@@ -12,6 +12,7 @@ namespace Amugram.Controls.Messages.Content
     public sealed partial class VideoStickerContent : HyperlinkButton, IContentWithFile
     {
         private MessageViewModel _message;
+        private int _boundFileId;
         private Uri _decoderSource;
         private bool _decoderReleased;
         public MessageViewModel Message => _message;
@@ -19,6 +20,7 @@ namespace Amugram.Controls.Messages.Content
         public VideoStickerContent(MessageViewModel message)
         {
             InitializeComponent();
+            Player.UseStickerPlaybackBudget = true;
             InlineEmojiPlayback.Attach(Player, PlayDecoder, Player.Pause, stickerPlayback: true,
                 canPlay: CanAutoPlay, releaseDecoder: ReleaseVideoDecoder);
             UpdateMessage(message);
@@ -29,6 +31,22 @@ namespace Amugram.Controls.Messages.Content
             _message = message;
 
             var sticker = GetContent(message);
+            var nextFileId = sticker?.StickerValue?.Id ?? 0;
+            if (_boundFileId != nextFileId)
+            {
+                _boundFileId = nextFileId;
+                // A virtualized row can be rebound before the next file finishes
+                // downloading. Stop the old decoder immediately.
+                var playRequested = Player.IsPlaybackRequested;
+                Player.Pause();
+                if (Player.Source != null) Player.Source = null;
+                _decoderSource = null;
+                _decoderReleased = true;
+                Player.Thumbnail = null;
+                // Preserve the viewport manager's request until the new file
+                // arrives, even if its entry is already marked as playing.
+                if (playRequested && sticker != null && CanAutoPlay()) Player.Play();
+            }
             if (sticker == null)
             {
                 return;
@@ -52,7 +70,7 @@ namespace Amugram.Controls.Messages.Content
         public void UpdateFile(MessageViewModel message, File file)
         {
             var sticker = GetContent(message);
-            if (sticker == null || file == null)
+            if (sticker?.StickerValue == null || file == null || sticker.StickerValue.Id != _boundFileId)
             {
                 return;
             }
@@ -72,11 +90,16 @@ namespace Amugram.Controls.Messages.Content
                 MediaTrace.Write("sticker.bind", "type=WEBM,file=" + file.Id + ",player=" + Player.GetHashCode() + ",play=" + SettingsService.Current.Stickers.PlayStickers + ",loop=" + SettingsService.Current.Stickers.IsLoopingEnabled);
                 Player.IsLoopingEnabled = message.Content is MessageSticker && SettingsService.Current.Stickers.IsLoopingEnabled;
                 var source = UriEx.GetLocal(file.Local.Path);
-                _decoderSource = source;
-                // Repeated file updates must not reopen the decoder.
-                if (!_decoderReleased && !Equals(Player.Source, source))
+                if (!Equals(_decoderSource, source))
                 {
-                    Player.Source = source;
+                    // File completion can arrive while a recycled row is offscreen.
+                    // Keep the URI, but open FFmpeg only when playback is requested.
+                    var playRequested = Player.IsPlaybackRequested && CanAutoPlay();
+                    _decoderSource = source;
+                    if (Player.Source != null) Player.Source = null;
+                    _decoderReleased = true;
+                    if (playRequested) PlayDecoder();
+                    else Player.Pause();
                 }
                 if (CanAutoPlay()) InlineEmojiPlayback.Refresh();
                 else Player.Pause();
@@ -164,10 +187,9 @@ namespace Amugram.Controls.Messages.Content
         {
             if (_decoderReleased) return true;
             if (Player.Source != null) _decoderSource = Player.Source;
-            if (_decoderSource == null) return false;
-
+            // A row still downloading has no decoder to release.
             _decoderReleased = true;
-            Player.Source = null;
+            if (Player.Source != null) Player.Source = null;
             return true;
         }
 

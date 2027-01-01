@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">objAmugram\</BaseIntermediateOutputPath>
@@ -171,6 +171,7 @@
     <Compile Include="Common\AlbumLayout.cs" />
     <Compile Include="Common\PollPresentation.cs" />
     <Compile Include="Common\ChatStatisticsRequestPipeline.cs" />
+    <Compile Include="Common\ScrollVisibilityCoalescer.cs" />
     <Compile Include="Common\AnimatedRepeaterHandler.cs" />
     <Compile Include="Common\AnimatedListHandler.cs" />
     <Compile Include="Common\ApiInfo.cs" />
@@ -1637,6 +1638,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Common\StartupDiagnostics.cs" />
+    <Compile Include="Common\StickerBenchmark.cs" />
+    <Compile Include="Common\StoryBenchmark.cs" />
+    <Compile Include="Common\StoryPlaybackTrace.cs" />
     <Compile Include="Common\StartupFrameGate.cs" />
     <Compile Include="Common\CameraStartProbe.cs" />
     <Compile Include="App.xaml.cs">

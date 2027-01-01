@@ -19,6 +19,7 @@ namespace Amugram.Controls
     {
         private MediaPlayerSurface _videoSurface;
         private CompositionSurfaceBrush _videoBrush;
+        private CompositionSurfaceBrush _maskSource;
         private CompositionMaskBrush _roundMaskBrush;
         private SpriteVisual _roundVideoVisual;
         private LoadedImageSurface _circleMaskSurface;
@@ -98,12 +99,12 @@ namespace Amugram.Controls
                 stage = 4;
                 _circleMaskSurface = LoadedImageSurface.StartLoadFromUri(new Uri("ms-appx:///Assets/VideoNoteCircleMask.png"), new Size(200, 200));
                 _circleMaskSurface.LoadCompleted += CircleMaskLoadCompleted;
-                var maskSource = compositor.CreateSurfaceBrush(_circleMaskSurface);
-                maskSource.Stretch = CompositionStretch.UniformToFill;
+                _maskSource = compositor.CreateSurfaceBrush(_circleMaskSurface);
+                _maskSource.Stretch = CompositionStretch.UniformToFill;
                 stage = 5;
                 _roundMaskBrush = compositor.CreateMaskBrush();
                 _roundMaskBrush.Source = _videoBrush;
-                _roundMaskBrush.Mask = maskSource;
+                _roundMaskBrush.Mask = _maskSource;
                 _roundVideoVisual = compositor.CreateSpriteVisual();
                 _roundVideoVisual.Size = new Vector2((float)ActualWidth, (float)ActualHeight);
                 _roundVideoVisual.Brush = _roundMaskBrush;
@@ -153,8 +154,15 @@ namespace Amugram.Controls
             if (_usingRoundVideoSurface) Opacity = 1;
             _usingRoundVideoSurface = false;
             _visualHost = null;
+            // These composition objects own native surfaces. Close the objects
+            // created for this view when a recycled video note leaves it.
+            try { _roundVideoVisual?.Dispose(); } catch { }
             _roundVideoVisual = null;
+            try { _roundMaskBrush?.Dispose(); } catch { }
             _roundMaskBrush = null;
+            try { _maskSource?.Dispose(); } catch { }
+            _maskSource = null;
+            try { _videoBrush?.Dispose(); } catch { }
             _videoBrush = null;
             try { _videoSurface?.Dispose(); } catch { }
             _videoSurface = null;

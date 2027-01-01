@@ -24,4 +24,11 @@ if ($startup -lt 0 -or $initialize -lt $startup) {
     throw 'Cold startup must await the background-prepared theme palette before constructing the main page.'
 }
 
+$palette = [IO.File]::ReadAllText((Resolve-Path (Join-Path $PSScriptRoot '../../Amugram/Common/ThemePalette.cs')))
+if (-not $app.Contains('Task.Run(() => ThemePalette.Warmup())') -or
+    -not $palette.Contains('try { var definitions = Definitions.Value; }') -or
+    -not $palette.Contains('Definitions.Value.Root.Elements')) {
+    throw 'Startup warmup and resolution must share the same thread-safe palette definitions.'
+}
+
 'PASS: palette resolution runs off the UI path during startup and resource application completes before main navigation.'

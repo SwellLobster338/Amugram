@@ -60,6 +60,7 @@
                                 Background="{TemplateBinding Background}" Control.IsTemplateFocusTarget="True"/>
                             <ScrollViewer x:Name="ContentElement"
                                 Margin="{TemplateBinding BorderThickness}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                 FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
                                 Foreground="{TemplateBinding Foreground}"
                                 Padding="{TemplateBinding Padding}" IsTabStop="False"
@@ -68,6 +69,7 @@
                                 ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
                             <TextBlock x:Name="PlaceholderTextContentPresenter"
                                 Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                VerticalAlignment="Center"
                                 Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}"
                                 FontFamily="{TemplateBinding FontFamily}"
                                 Foreground="{TemplateBinding Foreground}" Opacity="0.65"

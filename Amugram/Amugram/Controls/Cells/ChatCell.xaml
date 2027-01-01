@@ -209,7 +209,7 @@
                                     Visibility="Collapsed"
                                     IsHitTestVisible="False"/>
                     <!-- This path is the badge; avoid a per-row Grid wrapper. -->
-                    <Path x:Name="VerifiedIcon"
+                    <Path x:Name="VerifiedIcon" x:Load="False" Visibility="Collapsed"
                           Width="16" Height="16" Stretch="Uniform"
                           Margin="4,0,0,0"
                           Grid.Column="3"
@@ -287,7 +287,7 @@
                         <Run x:Name="FromLabel" Foreground="{ThemeResource ChatFromLabelBrush}"/><Run x:Name="DraftLabel" Foreground="{ThemeResource ChatDraftLabelBrush}"/><Run x:Name="BriefLabel" Foreground="{ThemeResource PageHeaderDisabledBrush}"/>
                     </TextBlock>
 
-                    <RichTextBlock x:Name="BriefRichInfo"
+                    <RichTextBlock x:Name="BriefRichInfo" x:Load="False"
                                    IsTextSelectionEnabled="False"
                                    IsHitTestVisible="False"
                                    Visibility="Collapsed"
@@ -304,7 +304,7 @@
                             <Span x:Name="BriefRichSpan"/>
                         </Paragraph>
                     </RichTextBlock>
-                    <Canvas x:Name="BriefEmojiLayer" IsHitTestVisible="False"
+                    <Canvas x:Name="BriefEmojiLayer" x:Load="False" IsHitTestVisible="False"
                             Grid.Column="{Binding ElementName=BriefRichInfo, Path=(Grid.Column)}"
                             Grid.ColumnSpan="{Binding ElementName=BriefRichInfo, Path=(Grid.ColumnSpan)}"
                             Margin="{Binding ElementName=BriefRichInfo, Path=Margin}"

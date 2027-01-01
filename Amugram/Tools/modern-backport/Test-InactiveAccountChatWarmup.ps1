@@ -14,7 +14,7 @@ $body = $initializeReady.Groups['body'].Value
 if ($body -notmatch 'var activeSessionId = SettingsService\.Current\.ActiveSession;') {
     throw 'The ready handler must read the configured active account id.'
 }
-if ($body -notmatch '(?s)if \(activeSessionId == _session\).*?_ = GetChatListAsync\(new ChatListMain\(\), 0, 20\);') {
+if ($body -notmatch '(?s)if \(activeSessionId == _session\).*?_ = WarmMainChatListAsync\(\);') {
     throw 'Main-list warmup must be limited to the currently active account.'
 }
 if ($body -notmatch 'TDLib\.Ready\.chatList\.prefetch\.skippedInactive:') {

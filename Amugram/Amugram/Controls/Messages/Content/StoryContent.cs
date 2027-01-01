@@ -7,6 +7,10 @@ using Amugram.Views.Popups;
 using Amugram.ViewModels;
 using Windows.Storage;
 using Windows.Storage.Streams;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+using Windows.Foundation.Metadata;
+using Windows.UI.Core;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
@@ -37,6 +41,7 @@ namespace Amugram.Controls.Messages.Content
         private readonly TextBlock _state;
         private readonly TextBlock _videoBadge;
         private File _storyVideoFile;
+        private File _storyOriginalVideoFile;
         private File _storyPhotoFile;
         private bool _storyCanReply;
         private bool _storyCanBeForwarded;
@@ -44,7 +49,15 @@ namespace Amugram.Controls.Messages.Content
         private ReactionType _storyDefaultReaction;
         private bool _storyReactionBusy;
         private Popup _storyPopup;
+        private bool _storyBackHandlerAttached;
         private MediaElement _storyViewer;
+        private MediaPlayerElement _storyDirectViewer;
+        private MediaPlayer _storyDirectPlayer;
+        private MediaSource _storyDirectSource;
+        private bool _storyDirectAttempted;
+        private bool _storyDirectReady;
+        private readonly System.Diagnostics.Stopwatch _storyFallbackClock = new System.Diagnostics.Stopwatch();
+        private double _storyFallbackOffset;
         private AnimationView _storySoftwareViewer;
         private Image _storyPlaceholder;
         private string _storyVideoPath;
@@ -179,6 +192,7 @@ namespace Amugram.Controls.Messages.Content
             _message = message;
             CloseStoryViewer();
             _storyVideoFile = null;
+            _storyOriginalVideoFile = null;
             _storyPhotoFile = null;
             _storyCanReply = false;
             _storyCanBeForwarded = false;
@@ -246,9 +260,17 @@ namespace Amugram.Controls.Messages.Content
                 {
                     _videoBadge.Visibility = Visibility.Visible;
 
-                    var video = GetProperty(content, "Video");
+                    // TDLib may provide an H.264 alternative for the HEVC
+                    // story. Prefer it on Mobile so the platform player can
+                    // decode it without the expensive software fallback.
+                    var videoContent = content as StoryContentVideo;
+                    var originalVideo = videoContent?.Video ?? GetProperty(content, "Video");
+                    _storyOriginalVideoFile = GetProperty(originalVideo, "Video") as File;
+                    var video = videoContent?.AlternativeVideo?.Video != null
+                        ? (object)videoContent.AlternativeVideo : originalVideo;
                     var thumbnail = GetProperty(video, "Thumbnail") as Thumbnail;
                     _storyVideoFile = GetProperty(video, "Video") as File;
+                    if (_storyVideoFile == null) _storyVideoFile = _storyOriginalVideoFile;
 
                     var durationValue = GetProperty(video, "Duration");
                     if (durationValue != null)
@@ -328,8 +350,13 @@ namespace Amugram.Controls.Messages.Content
                     _state.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText502");
                     _state.Visibility = Visibility.Visible;
 
-                    var downloaded = await _message.ProtoService.SendAsync(
-                        new DownloadFile(file.Id, 32, 0, 0, true)) as File;
+                    File downloaded = null;
+                    try
+                    {
+                        downloaded = await _message.ProtoService.SendAsync(
+                            new DownloadFile(file.Id, 32, 0, 0, true)) as File;
+                    }
+                    catch { }
 
                     if (downloaded != null)
                     {
@@ -339,6 +366,14 @@ namespace Amugram.Controls.Messages.Content
                 }
 
                 if (_previewClosed) return;
+                if ((!file.Local.IsDownloadingCompleted || string.IsNullOrEmpty(file.Local.Path)) &&
+                    _storyOriginalVideoFile != null && _storyOriginalVideoFile.Id != file.Id)
+                {
+                    file = _storyOriginalVideoFile;
+                    if (!file.Local.IsDownloadingCompleted && file.Local.CanBeDownloaded)
+                        file = await _message.ProtoService.SendAsync(new DownloadFile(file.Id, 32, 0, 0, true)) as File ?? file;
+                }
+                if (_previewClosed) return;
                 if (!file.Local.IsDownloadingCompleted || string.IsNullOrEmpty(file.Local.Path))
                 {
                     _state.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText503");
@@ -346,12 +381,30 @@ namespace Amugram.Controls.Messages.Content
                     return;
                 }
 
+                await OpenStoryVideoAsync(file.Local.Path);
+            }
+            catch
+            {
+                _state.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText504");
+                _state.Visibility = Visibility.Visible;
+            }
+        }
+
+        private async System.Threading.Tasks.Task OpenStoryVideoAsync(string path)
+        {
                 CloseStoryViewer();
 
-                var storage = await StorageFile.GetFileFromPathAsync(file.Local.Path);
+                var storage = await StorageFile.GetFileFromPathAsync(path);
                 if (_previewClosed) return;
-                _storyVideoStream = await storage.OpenAsync(FileAccessMode.Read);
-                if (_previewClosed) { _storyVideoStream.Dispose(); _storyVideoStream = null; return; }
+                bool useDirectPlayer = false;
+#if MOBILE
+                useDirectPlayer = ApiInformation.IsTypePresent("Windows.UI.Xaml.Controls.MediaPlayerElement");
+#endif
+                if (!useDirectPlayer)
+                {
+                    _storyVideoStream = await storage.OpenAsync(FileAccessMode.Read);
+                    if (_previewClosed) { _storyVideoStream.Dispose(); _storyVideoStream = null; return; }
+                }
 
                 var windowBounds = Window.Current.Bounds;
                 var visibleBounds = ApplicationView.GetForCurrentView().VisibleBounds;
@@ -382,16 +435,20 @@ namespace Amugram.Controls.Messages.Content
                     windowBounds.Height - topInset - bottomInset);
                 const double controlsHeight = 64;
 
+                // On Mobile prefer the direct MediaPlayerElement path when it
+                // exists. Do not initialize a second decoder on the hidden
+                // legacy element while the direct player opens.
                 _storyViewer = new MediaElement
                 {
                     Width = visibleWidth,
                     Height = Math.Max(100, surfaceHeight - controlsHeight),
-                    AutoPlay = true,
+                    AutoPlay = !useDirectPlayer,
                     AreTransportControlsEnabled = false,
                     Stretch = Stretch.Uniform
                 };
-                _storyVideoPath = file.Local.Path;
-                _storyViewer.SetSource(_storyVideoStream, string.IsNullOrEmpty(storage.ContentType) ? "video/mp4" : storage.ContentType);
+                _storyVideoPath = path;
+                if (!useDirectPlayer)
+                    _storyViewer.SetSource(_storyVideoStream, string.IsNullOrEmpty(storage.ContentType) ? "video/mp4" : storage.ContentType);
                 _storyViewer.MediaOpened += StoryViewer_MediaOpened;
                 _storyViewer.MediaEnded += StoryViewer_MediaEnded;
                 _storyViewer.MediaFailed += StoryViewer_MediaFailed;
@@ -541,7 +598,8 @@ namespace Amugram.Controls.Messages.Content
 
                 root.Children.Add(surface);
 
-                _message.ProtoService.Send(new OpenStory(_posterChatId, _storyId));
+                if (_message != null && _posterChatId != 0 && _storyId != 0)
+                    _message.ProtoService.Send(new OpenStory(_posterChatId, _storyId));
 
                 _storyPopup = new Popup
                 {
@@ -551,15 +609,41 @@ namespace Amugram.Controls.Messages.Content
                     VerticalOffset = 0,
                     IsOpen = true
                 };
+                AttachStoryBackHandler();
+
+                if (useDirectPlayer)
+                    _ = TryStartDirectStoryPlayerAsync(_storyViewer);
+                else
+                    _ = WatchStoryPlatformOpenAsync(_storyViewer);
 
                 _state.Visibility = Visibility.Collapsed;
-            }
-            catch
+        }
+
+#if AMUGRAM_STORY_BENCHMARK
+        // Exercise the real popup, player and lifecycle using a packaged local
+        // fixture. No message or TDLib request is involved.
+        internal async System.Threading.Tasks.Task OpenDiagnosticVideoAsync(string path)
+        {
+            if (_message != null) throw new InvalidOperationException("Diagnostic viewer requires no message");
+            await OpenStoryVideoAsync(path);
+            if (_storyViewer != null) await TryStartDirectStoryPlayerAsync(_storyViewer);
+            var ready = System.Diagnostics.Stopwatch.StartNew();
+            while (_storyViewer != null && !_storyDirectReady && !_storySoftwareVisible && ready.ElapsedMilliseconds < 5000)
+                await System.Threading.Tasks.Task.Delay(100);
+        }
+
+        internal string DiagnosticPlaybackState
+        {
+            get
             {
-                _state.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText504");
-                _state.Visibility = Visibility.Visible;
+                if (_storySoftwareVisible) return "software position=" + _storyFallbackClock.Elapsed.TotalSeconds;
+                if (!_storyDirectReady || _storyDirectPlayer == null) return "direct-not-ready";
+                var session = _storyDirectPlayer.PlaybackSession;
+                return "direct " + session.NaturalVideoWidth + "x" + session.NaturalVideoHeight +
+                    " position=" + session.Position.TotalSeconds + " state=" + session.PlaybackState;
             }
         }
+#endif
 
         private async System.Threading.Tasks.Task OpenPhotoStoryAsync()
         {
@@ -675,6 +759,7 @@ namespace Amugram.Controls.Messages.Content
                 VerticalOffset = 0,
                 IsOpen = true
             };
+            AttachStoryBackHandler();
 
             _state.Visibility = Visibility.Collapsed;
         }
@@ -836,6 +921,17 @@ namespace Amugram.Controls.Messages.Content
                 return null;
             }
 
+            var captionBlock = new TextBlock
+            {
+                Text = text,
+                Foreground = new SolidColorBrush(Colors.White),
+                TextWrapping = TextWrapping.Wrap,
+                MaxHeight = 120
+            };
+            // Keep normal caption prose on the platform's stock XAML font and
+            // apply the selected emoji face only to actual emoji sequences.
+            EmojiFontFallback.ApplySelectedEmoji(captionBlock, text);
+
             return new Border
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -844,13 +940,7 @@ namespace Amugram.Controls.Messages.Content
                 Padding = new Thickness(10, 7, 10, 7),
                 CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)),
-                Child = new TextBlock
-                {
-                    Text = text,
-                    Foreground = new SolidColorBrush(Colors.White),
-                    TextWrapping = TextWrapping.Wrap,
-                    MaxHeight = 120
-                }
+                Child = captionBlock
             };
         }
 
@@ -1074,18 +1164,33 @@ namespace Amugram.Controls.Messages.Content
 
         private void StoryViewer_MediaOpened(object sender, RoutedEventArgs e)
         {
+            if (!ReferenceEquals(sender, _storyViewer) || _storyDirectAttempted) return;
             if (_storyViewer != null &&
                 _storyViewer.NaturalVideoWidth <= 0 &&
                 _storyViewer.NaturalVideoHeight <= 0 &&
                 _storySoftwareViewer != null &&
                 !string.IsNullOrEmpty(_storyVideoPath))
             {
-                _ = TryStartSoftwareStoryDecoderAsync(_storyViewer, _storySoftwareViewer, _storyVideoPath);
+                _ = TryStartDirectStoryPlayerAsync(_storyViewer);
+                return;
             }
+
+            if (_storyPlaceholder != null) _storyPlaceholder.Visibility = Visibility.Collapsed;
+            StartStoryPositionUpdates();
+        }
+
+        private void StartStoryPositionUpdates()
+        {
 
             if (_storySeek != null)
             {
                 var durationSeconds = _storyDurationSeconds;
+
+                if (durationSeconds <= 0 && _storyDirectReady)
+                {
+                    var natural = _storyDirectPlayer.PlaybackSession.NaturalDuration.TotalSeconds;
+                    if (natural > 0 && natural < 21600) durationSeconds = natural;
+                }
 
                 if (durationSeconds <= 0 &&
                     _storyViewer?.NaturalDuration.HasTimeSpan == true)
@@ -1122,28 +1227,150 @@ namespace Amugram.Controls.Messages.Content
             _storyPositionTimer.Start();
         }
 
-        private async System.Threading.Tasks.Task TryStartSoftwareStoryDecoderAsync(
-            MediaElement mediaPlayer,
-            AnimationView softwarePlayer,
-            string path)
+        private async System.Threading.Tasks.Task WatchStoryPlatformOpenAsync(MediaElement viewer)
         {
-            // Give the platform decoder a short opportunity to publish its first frame.
-            await System.Threading.Tasks.Task.Delay(500);
-            if (_previewClosed || !ReferenceEquals(mediaPlayer, _storyViewer) ||
-                !ReferenceEquals(softwarePlayer, _storySoftwareViewer) ||
-                mediaPlayer.NaturalVideoWidth > 0 || mediaPlayer.NaturalVideoHeight > 0)
+            await System.Threading.Tasks.Task.Delay(2500);
+            if (!_previewClosed && ReferenceEquals(viewer, _storyViewer) && !_storyDirectAttempted &&
+                viewer.NaturalVideoWidth <= 0 && viewer.NaturalVideoHeight <= 0)
             {
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.PlatformTimeout);
+                await TryStartDirectStoryPlayerAsync(viewer);
+            }
+        }
+
+        private async System.Threading.Tasks.Task TryStartDirectStoryPlayerAsync(MediaElement viewer)
+        {
+            if (_previewClosed || !ReferenceEquals(viewer, _storyViewer) || _storyDirectAttempted) return;
+            _storyDirectAttempted = true;
+            if (!ApiInformation.IsTypePresent("Windows.UI.Xaml.Controls.MediaPlayerElement") ||
+                string.IsNullOrEmpty(_storyVideoPath))
+            {
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectUnavailable);
+                StartSoftwareStoryFallback();
                 return;
             }
 
             try
             {
-                softwarePlayer.Visibility = Visibility.Visible;
-                softwarePlayer.Source = new Uri("file:///" + path.Replace("\\", "/"));
-                Amugram.Common.MediaTrace.Write("stories.viewer.decoder", "state=software-fallback-start,codec-probe=file,bytes=" + new System.IO.FileInfo(path).Length);
+                var file = await StorageFile.GetFileFromPathAsync(_storyVideoPath);
+                if (_previewClosed || !ReferenceEquals(viewer, _storyViewer)) return;
+                var parent = viewer.Parent as Panel;
+                if (parent == null) { StartSoftwareStoryFallback(); return; }
+                _storyDirectSource = MediaSource.CreateFromStorageFile(file);
+                _storyDirectPlayer = new MediaPlayer { AutoPlay = false };
+                _storyDirectPlayer.MediaOpened += DirectStory_MediaOpened;
+                _storyDirectPlayer.MediaEnded += DirectStory_MediaEnded;
+                _storyDirectPlayer.MediaFailed += DirectStory_MediaFailed;
+                _storyDirectViewer = new MediaPlayerElement
+                {
+                    Width = viewer.Width,
+                    Height = viewer.Height,
+                    AreTransportControlsEnabled = false,
+                    Stretch = Stretch.Uniform
+                };
+                Grid.SetRow(_storyDirectViewer, Grid.GetRow(viewer));
+                _storyDirectViewer.SetMediaPlayer(_storyDirectPlayer);
+                parent.Children.Insert(parent.Children.IndexOf(viewer) + 1, _storyDirectViewer);
+                viewer.MediaOpened -= StoryViewer_MediaOpened;
+                viewer.MediaEnded -= StoryViewer_MediaEnded;
+                viewer.MediaFailed -= StoryViewer_MediaFailed;
+                try { viewer.Stop(); } catch { }
+                viewer.Visibility = Visibility.Collapsed;
+                var direct = _storyDirectPlayer;
+                direct.Source = _storyDirectSource;
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectStart, direct);
+                direct.Play();
+                // W10M can deliver MediaOpened before the video dimensions are
+                // populated. Give the platform decoder time to publish them
+                // before replacing it with the much slower software decoder.
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    await System.Threading.Tasks.Task.Delay(500);
+                    if (!ReferenceEquals(direct, _storyDirectPlayer) || _storyDirectReady) return;
+                    if (TryMarkDirectStoryReady(direct)) return;
+                }
+                if (ReferenceEquals(direct, _storyDirectPlayer) && !_storyDirectReady)
+                {
+                    Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectTimeout, direct);
+                    StartSoftwareStoryFallback();
+                }
             }
             catch (Exception ex)
             {
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectException, exception: ex);
+                if (ReferenceEquals(viewer, _storyViewer)) StartSoftwareStoryFallback();
+            }
+        }
+
+        private bool TryMarkDirectStoryReady(MediaPlayer player)
+        {
+            if (_previewClosed || !ReferenceEquals(player, _storyDirectPlayer) || _storySoftwareViewer?.Source != null)
+                return false;
+            if (_storyDirectReady) return true;
+            var session = player.PlaybackSession;
+            if (session.NaturalVideoWidth == 0 || session.NaturalVideoHeight == 0) return false;
+            _storyDirectReady = true;
+            if (_storyPlaceholder != null) _storyPlaceholder.Visibility = Visibility.Collapsed;
+            StartStoryPositionUpdates();
+            return true;
+        }
+
+        private void DirectStory_MediaOpened(MediaPlayer sender, object args)
+        {
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (!ReferenceEquals(sender, _storyDirectPlayer) || _storySoftwareViewer?.Source != null) return;
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectOpened, sender);
+                TryMarkDirectStoryReady(sender);
+            });
+        }
+
+        private void DirectStory_MediaEnded(MediaPlayer sender, object args)
+        {
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (ReferenceEquals(sender, _storyDirectPlayer) && _storyDirectReady) CloseStoryViewer();
+            });
+        }
+
+        private void DirectStory_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
+        {
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                if (ReferenceEquals(sender, _storyDirectPlayer))
+                {
+                    Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.DirectFailed, sender, args);
+                    StartSoftwareStoryFallback();
+                }
+            });
+        }
+
+        private void StartSoftwareStoryFallback()
+        {
+            if (_previewClosed || _storySoftwareViewer == null || string.IsNullOrEmpty(_storyVideoPath) ||
+                _storySoftwareViewer.Source != null) return;
+            Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.SoftwareStart);
+            _storyFallbackOffset = _storyDirectReady
+                ? Math.Max(0, _storyDirectPlayer.PlaybackSession.Position.TotalSeconds) : 0;
+            _storyDirectReady = false;
+            if (_storyViewer != null)
+            {
+                _storyViewer.MediaOpened -= StoryViewer_MediaOpened;
+                _storyViewer.MediaEnded -= StoryViewer_MediaEnded;
+                _storyViewer.MediaFailed -= StoryViewer_MediaFailed;
+                try { _storyViewer.Stop(); } catch { }
+                _storyViewer.Visibility = Visibility.Collapsed;
+            }
+            ReleaseDirectStoryPlayer();
+            try
+            {
+                _storySoftwareViewer.Visibility = Visibility.Visible;
+                _storySoftwareViewer.Source = new Uri("file:///" + _storyVideoPath.Replace("\\", "/"));
+                Amugram.Common.MediaTrace.Write("stories.viewer.decoder", "state=software-fallback-start");
+            }
+            catch (Exception ex)
+            {
+                Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.SoftwareFailed, exception: ex);
                 Amugram.Common.MediaTrace.Write("stories.viewer.decoder", "state=software-fallback-start-failed,error=" + ex.GetType().Name);
             }
         }
@@ -1152,16 +1379,27 @@ namespace Amugram.Controls.Messages.Content
         {
             if (_previewClosed || !ReferenceEquals(sender, _storySoftwareViewer)) return;
 
+            Amugram.Common.StoryPlaybackTrace.Record(Amugram.Common.StoryPlaybackTrace.Stage.SoftwareFirstFrame);
             _storySoftwareVisible = true;
             _storySoftwarePaused = false;
+            if (_storyFallbackOffset > 0)
+                _storySoftwareViewer.SeekToMilliseconds((long)(_storyFallbackOffset * 1000));
+            _storyFallbackClock.Restart();
             _storySoftwareViewer.Visibility = Visibility.Visible;
             if (_storyPlaceholder != null) _storyPlaceholder.Visibility = Visibility.Collapsed;
             if (_storyPlayPause != null) _storyPlayPause.Content = "❚❚";
+            StartStoryPositionUpdates();
             Amugram.Common.MediaTrace.Write("stories.viewer.decoder", "state=software-fallback-first-frame");
         }
 
         private void StoryPositionTimer_Tick(object sender, object e)
         {
+            if (_storySoftwareVisible && _storyDurationSeconds > 0 &&
+                _storyFallbackOffset + _storyFallbackClock.Elapsed.TotalSeconds >= _storyDurationSeconds)
+            {
+                CloseStoryViewer();
+                return;
+            }
             UpdateStoryPosition();
         }
 
@@ -1172,7 +1410,9 @@ namespace Amugram.Controls.Messages.Content
                 return;
             }
 
-            var position = _storyViewer.Position;
+            var position = _storySoftwareVisible
+                ? TimeSpan.FromSeconds(_storyFallbackOffset + _storyFallbackClock.Elapsed.TotalSeconds)
+                : _storyDirectReady ? _storyDirectPlayer.PlaybackSession.Position : _storyViewer.Position;
             var durationSeconds = _storyDurationSeconds;
 
             if (durationSeconds <= 0 && _storySeek != null)
@@ -1203,7 +1443,8 @@ namespace Amugram.Controls.Messages.Content
 
         private void StorySeek_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
-            if (_updatingStorySeek || _storyViewer == null)
+            if (_updatingStorySeek || _storyViewer == null ||
+                (_storyDirectAttempted && !_storyDirectReady && !_storySoftwareVisible))
             {
                 return;
             }
@@ -1221,8 +1462,17 @@ namespace Amugram.Controls.Messages.Content
 
             try
             {
-                _storyViewer.Position = TimeSpan.FromSeconds(seconds);
-                _storySoftwareViewer?.SeekToMilliseconds((long)(seconds * 1000));
+                if (_storySoftwareVisible)
+                {
+                    _storyFallbackOffset = seconds;
+                    _storyFallbackClock.Reset();
+                    if (!_storySoftwarePaused) _storyFallbackClock.Start();
+                    _storySoftwareViewer?.SeekToMilliseconds((long)(seconds * 1000));
+                }
+                else if (_storyDirectReady)
+                    _storyDirectPlayer.PlaybackSession.Position = TimeSpan.FromSeconds(seconds);
+                else
+                    _storyViewer.Position = TimeSpan.FromSeconds(seconds);
                 UpdateStoryPosition();
             }
             catch
@@ -1232,7 +1482,7 @@ namespace Amugram.Controls.Messages.Content
 
         private void StoryPlayPause_Click(object sender, RoutedEventArgs e)
         {
-            if (_storyViewer == null)
+            if (_storyViewer == null || (_storyDirectAttempted && !_storyDirectReady && !_storySoftwareVisible))
             {
                 return;
             }
@@ -1241,8 +1491,8 @@ namespace Amugram.Controls.Messages.Content
             {
                 if (!_storySoftwarePaused)
                 {
-                    _storyViewer.Pause();
                     _storySoftwareViewer.Pause();
+                    _storyFallbackClock.Stop();
                     _storySoftwarePaused = true;
                     UpdateStoryPosition();
                     _storyPositionTimer?.Stop();
@@ -1250,11 +1500,27 @@ namespace Amugram.Controls.Messages.Content
                 }
                 else
                 {
-                    _storyViewer.Play();
                     _storySoftwareViewer.Play();
+                    _storyFallbackClock.Start();
                     _storySoftwarePaused = false;
                     _storyPositionTimer?.Start();
                     if (_storyPlayPause != null) _storyPlayPause.Content = "❚❚";
+                }
+            }
+            else if (_storyDirectReady)
+            {
+                if (_storyDirectPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
+                {
+                    _storyDirectPlayer.Pause();
+                    UpdateStoryPosition();
+                    _storyPositionTimer?.Stop();
+                    _storyPlayPause.Content = "▶";
+                }
+                else
+                {
+                    _storyDirectPlayer.Play();
+                    _storyPositionTimer?.Start();
+                    _storyPlayPause.Content = "❚❚";
                 }
             }
             else if (_storyViewer.CurrentState == MediaElementState.Playing)
@@ -1290,14 +1556,13 @@ namespace Amugram.Controls.Messages.Content
 
         private void StoryViewer_MediaEnded(object sender, RoutedEventArgs e)
         {
-            CloseStoryViewer();
+            if (ReferenceEquals(sender, _storyViewer) && !_storyDirectAttempted) CloseStoryViewer();
         }
 
         private void StoryViewer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
         {
-            CloseStoryViewer();
-            _state.Text = Amugram.Services.LocaleService.Current.GetString("Additional.BackportText512");
-            _state.Visibility = Visibility.Visible;
+            if (ReferenceEquals(sender, _storyViewer) && !_storyDirectAttempted)
+                _ = TryStartDirectStoryPlayerAsync(_storyViewer);
         }
 
         public void ClosePreview()
@@ -1307,8 +1572,54 @@ namespace Amugram.Controls.Messages.Content
             CloseStoryViewer();
         }
 
+        private void ReleaseDirectStoryPlayer()
+        {
+            var player = _storyDirectPlayer;
+            var source = _storyDirectSource;
+            var viewer = _storyDirectViewer;
+            _storyDirectPlayer = null;
+            _storyDirectSource = null;
+            _storyDirectViewer = null;
+            _storyDirectReady = false;
+
+            if (player != null)
+            {
+                player.MediaOpened -= DirectStory_MediaOpened;
+                player.MediaEnded -= DirectStory_MediaEnded;
+                player.MediaFailed -= DirectStory_MediaFailed;
+                try { player.Pause(); } catch { }
+                try { player.Source = null; } catch { }
+            }
+            if (viewer != null)
+            {
+                try { viewer.SetMediaPlayer(null); } catch { }
+                try { (viewer.Parent as Panel)?.Children.Remove(viewer); } catch { }
+            }
+            try { player?.Dispose(); } catch { }
+            try { source?.Dispose(); } catch { }
+        }
+        private void AttachStoryBackHandler()
+        {
+            if (_storyBackHandlerAttached) return;
+            Amugram.Navigation.BootStrapper.BackRequested += StoryViewer_BackRequested;
+            _storyBackHandlerAttached = true;
+        }
+
+        private void StoryViewer_BackRequested(object sender, Amugram.Common.HandledRoutedEventArgs args)
+        {
+            if (_storyPopup?.IsOpen != true) return;
+            args.Handled = true;
+            CloseStoryViewer();
+        }
+
         private void CloseStoryViewer()
         {
+            if (_storyBackHandlerAttached)
+            {
+                Amugram.Navigation.BootStrapper.BackRequested -= StoryViewer_BackRequested;
+                _storyBackHandlerAttached = false;
+            }
+
             if (_message != null && _posterChatId != 0 && _storyId != 0 && _storyPopup?.IsOpen == true)
             {
                 _message.ProtoService.Send(new CloseStory(_posterChatId, _storyId));
@@ -1332,6 +1643,12 @@ namespace Amugram.Controls.Messages.Content
             catch
             {
             }
+
+            ReleaseDirectStoryPlayer();
+            _storyDirectAttempted = false;
+            _storyDirectReady = false;
+            _storyFallbackClock.Reset();
+            _storyFallbackOffset = 0;
 
             if (_storyPopup != null)
             {

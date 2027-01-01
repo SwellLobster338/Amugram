@@ -408,7 +408,7 @@ namespace Amugram.Views.Popups
             var header = new ListView();
             header.SelectionMode = ListViewSelectionMode.Multiple;
             header.ItemsSource = flags;
-            header.ItemTemplate = App.Current.Resources["FolderPickerTemplate"] as DataTemplate;
+            header.ItemTemplate = new Amugram.Themes.Messages()["FolderPickerTemplate"] as DataTemplate;
             header.ItemContainerStyle = App.Current.Resources["DefaultListViewItemStyle"] as Style;
             header.ContainerContentChanging += Header_ContainerContentChanging;
 

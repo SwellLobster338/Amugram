@@ -14,11 +14,22 @@ function Get-NamedElement([string]$name) {
 $country = Get-NamedElement 'CountryPicker'
 $phone = Get-NamedElement 'PrimaryInput'
 $panel = Get-NamedElement 'PhonePanel'
+$inner = Get-NamedElement 'PhoneInnerPanel'
 $card = Get-NamedElement 'PhoneEntryCard'
 $next = Get-NamedElement 'NextButton'
 if ($panel.HorizontalAlignment -ne 'Stretch' -or [double]$panel.MaxWidth -gt 400 -or
-    $card.HorizontalAlignment -ne 'Stretch' -or $card.Margin -ne '0,0,24,0' -or $next.Margin -ne '0,12,24,4') {
-    throw 'The input card must be visibly narrower and left-aligned within the responsive content area.'
+    $inner.Margin -ne '12,0' -or $card.HorizontalAlignment -ne 'Stretch' -or
+    $card.Margin -ne '0' -or $next.Margin -ne '0,12,0,4') {
+    throw 'The input card and action must share symmetric responsive margins.'
+}
+foreach ($file in @('SignInPasswordPage.xaml','SignInRecoveryPage.xaml')) {
+    [xml]$page = Get-Content -LiteralPath (Join-Path $repo "Amugram/Views/SignIn/$file") -Raw
+    $content = $page.SelectSingleNode("//*[@x:Name='ContentPanel']", $names)
+    if (!$content -or $content.HorizontalAlignment -ne 'Stretch' -or
+        $content.MaxWidth -ne '400' -or $content.Padding -ne '28,20,28,112' -or
+        $content.ParentNode.HorizontalContentAlignment -ne 'Stretch') {
+        throw "$file must use the same bounded, responsive field width."
+    }
 }
 if ([double]$country.MinHeight -gt 46 -or $country.VerticalContentAlignment -ne 'Center' -or
     $country.LocalName -ne 'Button' -or $country.Click -ne 'CountryPicker_Click') {

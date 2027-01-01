@@ -171,7 +171,7 @@
             <ListView.Footer>
                 <StackPanel Margin="12,8,12,24" MaxWidth="640">
                     <Border Style="{StaticResource AmugramMobileSurfaceCardStyle}" Padding="12,8">
-                        <CheckBox x:Name="FieldCalls" IsEnabled="False"
+                        <CheckBox Style="{StaticResource AmugramSettingsNativeCheckBoxStyle}" x:Name="FieldCalls" IsEnabled="False"
                                   AutomationProperties.Name="{CustomResource UseProxyForCalls}"
                                   MinHeight="{StaticResource AmugramMobileTouchPreferred}">
                             <TextBlock Text="{CustomResource UseProxyForCalls}" TextWrapping="Wrap"

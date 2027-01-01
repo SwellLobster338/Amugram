@@ -10,10 +10,18 @@
 
 
 
+declare_args() {
+  # Opt in only for a separately built diagnostic engine.
+  vw_miniapp_diagnostics = false
+}
+
 template("venetium_miniapp_engine") {
   shared_library(target_name) {
     output_name = "venetium_engine"
     defines = [ "VENETIUM_W10M_ENGINE_IMPLEMENTATION" ]
+    if (!vw_miniapp_diagnostics) {
+      defines += [ "AMUGRAM_ENGINE_RELEASE" ]
+    }
 
     sources = [
       "app/vw_content_client.cc",

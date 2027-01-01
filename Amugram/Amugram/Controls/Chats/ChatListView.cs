@@ -7,6 +7,7 @@ using Amugram.Common;
 using Amugram.Controls.Messages;
 using Amugram.ViewModels;
 using Windows.Foundation;
+using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
@@ -22,12 +23,15 @@ namespace Amugram.Controls.Chats
 
         private DisposableMutex _loadMoreLock = new DisposableMutex();
         private bool _loadingMore = false;
+        private bool _viewportLoaded;
+        private bool _viewportFillScheduled;
 
         public ChatListView()
         {
             DefaultStyleKey = typeof(ListView);
 
             Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
         }
 
         protected override void OnDoubleTapped(SelectorItem selector)
@@ -48,30 +52,68 @@ namespace Amugram.Controls.Chats
             }
         }
 
-        private async void OnLoaded(object sender, RoutedEventArgs e)
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            _viewportLoaded = true;
             SetItemsStack(ItemsPanelRoot as ItemsStackPanel);
             if (ItemsStack != null)
             {
                 SetScrollMode();
             }
 
-            _loadingMore = true;
+            QueueViewportFill();
+        }
 
-            using (await _loadMoreLock.WaitAsync())
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            _viewportLoaded = false;
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering -= OnViewportRendering;
+            _viewportFillScheduled = false;
+        }
+
+        private void QueueViewportFill()
+        {
+            if (!_viewportLoaded || _viewportFillScheduled) return;
+            _viewportFillScheduled = true;
+            // ScrollableHeight is often zero before the initial history has
+            // been measured. Let the initial rows reach a render opportunity
+            // before deciding that another history page is necessary.
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering += OnViewportRendering;
+        }
+
+        private void OnViewportRendering(object sender, object args)
+        {
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering -= OnViewportRendering;
+            _ = Dispatcher.RunAsync(CoreDispatcherPriority.Low, async () =>
             {
-                if (ScrollingHost.ScrollableHeight < 200 && Items.Count > 0)
-                {
-                    if (ViewModel.IsFirstSliceLoaded != true)
-                    {
-                        await ViewModel.LoadPreviousSliceAsync(false, true);
-                    }
+                _viewportFillScheduled = false;
+                await FillViewportAsync();
+            });
+        }
 
-                    await ViewModel.LoadNextSliceAsync(false, true);
+        private async Task FillViewportAsync()
+        {
+            var viewModel = ViewModel;
+            if (!_viewportLoaded || _loadingMore || viewModel == null ||
+                ScrollingHost == null || ItemsStack == null ||
+                ScrollingHost.ViewportHeight <= 0 || ItemsStack.ActualHeight <= 0 ||
+                Items.Count == 0 || ScrollingHost.ScrollableHeight >= 200)
+                return;
+
+            _loadingMore = true;
+            try
+            {
+                using (await _loadMoreLock.WaitAsync())
+                {
+                    if (!_viewportLoaded || !ReferenceEquals(ViewModel, viewModel)) return;
+                    if (viewModel.IsLastSliceLoaded != true)
+                        await viewModel.LoadNextSliceAsync(false, true);
+                    if (_viewportLoaded && ReferenceEquals(ViewModel, viewModel) &&
+                        viewModel.IsFirstSliceLoaded != true)
+                        await viewModel.LoadPreviousSliceAsync(false, true);
                 }
             }
-
-            _loadingMore = false;
+            finally { _loadingMore = false; }
         }
 
         protected override void OnApplyTemplate()
@@ -121,63 +163,59 @@ namespace Amugram.Controls.Chats
             }
         }
 
-        private async void Panel_SizeChanged(object sender, SizeChangedEventArgs e)
+        private void Panel_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            _loadingMore = true;
-
-            using (await _loadMoreLock.WaitAsync())
-            {
-                if (ScrollingHost.ScrollableHeight < 200)
-                {
-                    if (ViewModel.IsLastSliceLoaded != true)
-                    {
-                        await ViewModel.LoadNextSliceAsync(false, true);
-                    }
-
-                    if (ViewModel.IsFirstSliceLoaded != true)
-                    {
-                        await ViewModel.LoadPreviousSliceAsync(false, true);
-                    }
-                }
-            }
-
-            _loadingMore = false;
+            QueueViewportFill();
         }
 
         private async void ScrollingHost_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
         {
-            if (ScrollingHost == null || ItemsStack == null || ViewModel == null || _loadingMore)
+            var viewModel = ViewModel;
+            var panel = ItemsStack;
+            if (ScrollingHost == null || panel == null || viewModel == null || _loadingMore)
             {
                 return;
             }
 
-            _loadingMore = true;
-
-            //if (ScrollingHost.VerticalOffset < 200 && ScrollingHost.ScrollableHeight > 0 && !e.IsIntermediate)
-            //if (ItemsStack.FirstCacheIndex == 0 && !e.IsIntermediate)
-            using (await _loadMoreLock.WaitAsync())
+            // Most scroll notifications are in the middle of the loaded
+            // history. Avoid acquiring the async mutex on every frame.
+            if (!(panel.FirstCacheIndex == 0 && viewModel.IsLastSliceLoaded != true))
             {
-                if (ItemsStack.FirstCacheIndex == 0 && ViewModel.IsLastSliceLoaded != true)
+                if (!(panel.LastCacheIndex >= 0 && panel.LastCacheIndex == viewModel.Items.Count - 1)) return;
+                // At the loaded end, the scroll mode is usually already set.
+                // Repeated ViewChanged events then have no work to perform.
+                if (viewModel.IsFirstSliceLoaded == true &&
+                    panel.ItemsUpdatingScrollMode == ItemsUpdatingScrollMode.KeepLastItemInView) return;
+            }
+
+            _loadingMore = true;
+            try
+            {
+                using (await _loadMoreLock.WaitAsync())
                 {
-                    await ViewModel.LoadNextSliceAsync(true);
-                }
-                //else if (ScrollingHost.ScrollableHeight - ScrollingHost.VerticalOffset < 200 && ScrollingHost.ScrollableHeight > 0)
-                else if (ItemsStack.LastCacheIndex == ViewModel.Items.Count - 1)
-                {
-                    if (ViewModel.IsFirstSliceLoaded != true)
+                    if (!ReferenceEquals(ViewModel, viewModel) || !ReferenceEquals(ItemsStack, panel)) return;
+                    if (panel.FirstCacheIndex == 0 && viewModel.IsLastSliceLoaded != true)
                     {
-                        await ViewModel.LoadPreviousSliceAsync(true);
+                        await viewModel.LoadNextSliceAsync(true);
                     }
-                    else
+                    else if (panel.LastCacheIndex >= 0 && panel.LastCacheIndex == viewModel.Items.Count - 1)
                     {
-                        SetScrollMode(ItemsUpdatingScrollMode.KeepLastItemInView, true);
+                        if (viewModel.IsFirstSliceLoaded != true)
+                        {
+                            await viewModel.LoadPreviousSliceAsync(true);
+                        }
+                        else
+                        {
+                            SetScrollMode(ItemsUpdatingScrollMode.KeepLastItemInView, true);
+                        }
                     }
                 }
             }
-
-            _loadingMore = false;
+            finally
+            {
+                _loadingMore = false;
+            }
         }
-
         private ItemsUpdatingScrollMode? _pendingMode;
         private bool? _pendingForce;
 

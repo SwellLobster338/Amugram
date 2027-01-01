@@ -14,6 +14,32 @@ ASSETS = ("venetium_engine.dll", "venetium_engine.pak", "icudtl.dat",
           "snapshot_blob.bin", "libEGL.dll", "libGLESv2.dll")
 
 
+def check_release_engine(data):
+    # Check the shipped PE, including wide strings, rather than relying on
+    # the host never passing a switch that remains enabled in the engine.
+    for marker in ("vw-diagnostics", "diagnostics: on (--vw-diagnostics)"):
+        if any(marker.encode(encoding) in data for encoding in ("ascii", "utf-16le", "utf-16be")):
+            raise ValueError(f"Release engine contains diagnostic switch: {marker}")
+
+
+def check_release_host_logging(data, name):
+    # These filenames belong exclusively to diagnostic writers in the host.
+    for marker in ("MiniAppAppLifecycle.txt", "MiniAppBridgeTrace.txt", "tgcalls-managed.log",
+                   "MiniAppNativeException.txt", "MiniAppProcessExit.txt", "MiniAppLifecycle.txt",
+                   "MiniAppMemory.txt", "MiniAppTrace.txt", "MiniAppPresentation.txt",
+                   "MiniAppUnhandled.txt", "MiniAppCycles.txt"):
+        if any(marker.encode(encoding) in data for encoding in ("ascii", "utf-16le", "utf-16be")):
+            raise ValueError(f"{name} contains diagnostic log filename: {marker}")
+
+
+def check_release_hosts(app):
+    for name in ("Amugram.exe", "Amugram.Venetium.dll"):
+        matches = [n for n in app.namelist() if n.replace("\\", "/").rsplit("/", 1)[-1].lower() == name.lower()]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one release host {name}, found {len(matches)}")
+        check_release_host_logging(app.read(matches[0]), name)
+
+
 def required_exports(native):
     host = (native / "engine" / "EngineHost.cpp").read_text(encoding="utf-8-sig")
     mini = (native / "MiniHost.cpp").read_text(encoding="utf-8-sig")
@@ -104,7 +130,7 @@ def check_host_activation(app):
     return problems
 
 
-def verify(bundle, manifest, native, require_host_activation=False):
+def verify(bundle, manifest, native, require_host_activation=False, require_release_engine=False):
     hashes = json.loads(manifest.read_text(encoding="utf-8-sig"))
     if set(hashes) != set(ASSETS):
         raise ValueError("Stage manifest must contain exactly the six runtime assets")
@@ -117,6 +143,8 @@ def verify(bundle, manifest, native, require_host_activation=False):
             raise ValueError("Expected exactly one ARM application package")
         # Seekable buffer allows zipfile to read the nested package without extracting files.
         with zipfile.ZipFile(io.BytesIO(outer.read(packages[0].attrib["FileName"]))) as app:
+            if require_release_engine:
+                check_release_hosts(app)
             host_problems = check_host_activation(app)
             for problem in host_problems:
                 print(f"HOST {'FAIL' if require_host_activation else 'WARN'} {problem}", file=sys.stderr)
@@ -134,6 +162,8 @@ def verify(bundle, manifest, native, require_host_activation=False):
                 if name.endswith(".dll"):
                     exports = pe_exports(data)
                     if name == "venetium_engine.dll":
+                        if require_release_engine:
+                            check_release_engine(data)
                         missing = required - exports
                         if missing:
                             raise ValueError("Missing engine exports: " + ", ".join(sorted(missing)))
@@ -149,9 +179,12 @@ def main():
                         default=Path(__file__).resolve().parents[3] / "Amugram.Native.Venetium")
     parser.add_argument("--require-host-activation", action="store_true",
                         help="fail if native WinRT host activation is unavailable")
+    parser.add_argument("--require-release-engine", action="store_true",
+                        help="reject the diagnostic switch in the packaged engine")
     args = parser.parse_args()
     try:
-        verify(args.bundle, args.manifest, args.native_source, args.require_host_activation)
+        verify(args.bundle, args.manifest, args.native_source, args.require_host_activation,
+               args.require_release_engine)
     except (OSError, ValueError, KeyError, TypeError, struct.error, zipfile.BadZipFile, ET.ParseError) as exc:
         print(f"FAIL {exc}", file=sys.stderr)
         return 1

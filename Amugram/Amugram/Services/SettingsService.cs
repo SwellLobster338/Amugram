@@ -115,23 +115,19 @@ namespace Amugram.Services
 
         protected bool AddOrUpdateValue(ApplicationDataContainer container, string key, Object value)
         {
-            bool valueChanged = false;
-
-            if (container.Values.ContainsKey(key))
+            // WinRT boxes scalar settings on retrieval. Reference comparison would
+            // rewrite unchanged numbers and booleans during every session restore.
+            var values = container.Values;
+            if (values.TryGetValue(key, out var existing))
             {
-                if (container.Values[key] != value)
-                {
-                    container.Values[key] = value;
-                    valueChanged = true;
-                }
+                if (Equals(existing, value)) return false;
+                values[key] = value;
             }
             else
             {
-                container.Values.Add(key, value);
-                valueChanged = true;
+                values.Add(key, value);
             }
-
-            return valueChanged;
+            return true;
         }
 
 

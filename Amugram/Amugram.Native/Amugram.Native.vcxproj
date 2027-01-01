@@ -273,6 +273,7 @@
     <ClInclude Include="QR\QrSegment.hpp" />
     <ClInclude Include="StringUtils.h" />
     <ClInclude Include="SVG\nanosvg.h" />
+    <ClInclude Include="StoryFrameTiming.h" />
     <ClInclude Include="VideoAnimation.h" />
     <ClInclude Include="WebP\DemuxerWrapper.h" />
     <ClInclude Include="Helpers\MathHelper.h" />
@@ -448,6 +449,9 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(AmugramDiagnosticsEnabled)' == 'true'">
+    <ClCompile><PreprocessorDefinitions>AMUGRAM_NATIVE_DIAGNOSTICS;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+  </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\Win2D.uwp.1.25.0\build\native\Win2D.uwp.targets" Condition="Exists('..\packages\Win2D.uwp.1.25.0\build\native\Win2D.uwp.targets')" />

@@ -32,6 +32,7 @@ namespace Amugram.Views
     {
         private bool _headerDateUpdatePending;
         private bool _headerDateUpdateIntermediate;
+        private ScrollVisibilityCoalescer _scrollVisibility;
         private long _lastReportedVisibleChatId;
         private List<long> _lastReportedVisibleMessageIds;
 #if DEBUG || AMUGRAM_DIAGNOSTICS
@@ -65,7 +66,14 @@ namespace Amugram.Views
                 //VisualUtilities.SetIsVisible(Arrow, true);
             }
 
-            ViewVisibleMessages(e.IsIntermediate);
+            if (_scrollVisibility == null)
+            {
+                _scrollVisibility = new ScrollVisibilityCoalescer(action =>
+                {
+                    _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => action());
+                }, ViewVisibleMessages);
+            }
+            _scrollVisibility.Request(e.IsIntermediate);
             ScheduleHeaderDateUpdate(e.IsIntermediate);
         }
 
@@ -403,14 +411,27 @@ namespace Amugram.Views
             }
             else if (ViewModel.PinnedMessages.Count > 0)
             {
-                var currentPinned = ViewModel.LockedPinnedMessageId != 0
-                    ? ViewModel.PinnedMessages.LastOrDefault(x => x.Id < firstVisibleId) ?? ViewModel.PinnedMessages.LastOrDefault()
-                    : ViewModel.PinnedMessages.LastOrDefault(x => x.Id <= lastVisibleId) ?? ViewModel.PinnedMessages.FirstOrDefault();
+                // This runs during scrolling. Find the last matching pin from
+                // the end and keep its index for the banner, avoiding repeated
+                // LINQ enumeration and a second IndexOf scan.
+                var pins = ViewModel.PinnedMessages;
+                var locked = ViewModel.LockedPinnedMessageId != 0;
+                int pinIndex = pins.Count - 1;
+                while (pinIndex >= 0)
+                {
+                    var pin = pins[pinIndex];
+                    if (locked ? pin.Id < firstVisibleId : pin.Id <= lastVisibleId)
+                        break;
+                    pinIndex--;
+                }
+                if (pinIndex < 0)
+                    pinIndex = locked ? pins.Count - 1 : 0;
+                var currentPinned = pins[pinIndex];
                 if (currentPinned != null)
                 {
                     //PinnedMessage.UpdateIndex(ViewModel.PinnedMessages.IndexOf(currentPinned), ViewModel.PinnedMessages.Count, intermediate);
                     PinnedMessage.UpdateMessage(ViewModel.Chat, currentPinned, false,
-                        ViewModel.PinnedMessages.IndexOf(currentPinned), ViewModel.PinnedMessages.Count, intermediate);
+                        pinIndex, pins.Count, intermediate);
                 }
                 else
                 {
@@ -687,20 +708,21 @@ namespace Amugram.Views
 
             foreach (var message in items)
             {
-                if (respectPowerSaving)
-                {
-                    if (staticMedia) continue;
-                    var preview = (message.Content as MessageText)?.LinkPreview;
-                    var video = message.Content is MessageVideoNote || message.Content is MessageVideo
-                        || preview?.GetVideoNote() != null || preview?.GetVideo() != null;
-                    if (video ? !DesktopPowerSavingPolicy.AutoPlayVideos : !DesktopPowerSavingPolicy.AutoPlayAnimations) continue;
-                }
+                if (staticMedia) continue;
+
                 var animation = message.GetAnimation();
                 if (animation == null || !animation.Local.IsDownloadingCompleted)
                 {
                     continue;
                 }
 
+                if (respectPowerSaving)
+                {
+                    var preview = (message.Content as MessageText)?.LinkPreview;
+                    var video = message.Content is MessageVideoNote || message.Content is MessageVideo
+                        || preview?.GetVideoNote() != null || preview?.GetVideo() != null;
+                    if (video ? !DesktopPowerSavingPolicy.AutoPlayVideos : !DesktopPowerSavingPolicy.AutoPlayAnimations) continue;
+                }
                 var container = Messages.ContainerFromItem(message) as ListViewItem;
                 if (container == null)
                 {
@@ -903,6 +925,14 @@ namespace Amugram.Views
             foreach (var message in items)
             {
                 if (message.Content is MessageAnimatedEmoji ? !emojiAllowed : !stickersAllowed) continue;
+                // Animated sticker controls already register with InlineEmojiPlayback.
+                // Starting them here bypasses its visibility and decoder budget.
+                // Dice retain their one-shot playback path below.
+                if (message.Content is MessageSticker || message.Content is MessageAnimatedEmoji ||
+                    (message.Content is MessageText text && text.LinkPreview?.GetSticker() != null))
+                {
+                    continue;
+                }
                 var animation = message.IsAnimatedStickerDownloadCompleted();
                 if (animation == false)
                 {
@@ -961,7 +991,6 @@ namespace Amugram.Views
                 {
                     lottie.Tag = message;
                     next[message.AnimationHash()] = new LottieViewItem { Player = lottie };
-                    System.Diagnostics.Debug.WriteLine("Hash: " + message.AnimationHash());
                 }
             }
 
@@ -1067,7 +1096,62 @@ namespace Amugram.Views
             args.IsContainerPrepared = true;
         }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        private long _diagnosticContainerNavigation;
+        private long _diagnosticContainerTicks;
+        private long _diagnosticContainerMaxTicks;
+        private long _diagnosticBubbleTicks;
+        private long _diagnosticBubbleMaxTicks;
+        private int _diagnosticContainerCount;
+        private int _diagnosticBubbleCount;
+
         private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            var navigation = ViewModel?.DiagnosticNavigationStarted ?? 0;
+            if (navigation == 0 || args.InRecycleQueue)
+            {
+                OnContainerContentChangingCore(sender, args);
+                return;
+            }
+
+            if (_diagnosticContainerNavigation != navigation)
+            {
+                _diagnosticContainerNavigation = navigation;
+                _diagnosticContainerTicks = _diagnosticContainerMaxTicks = 0;
+                _diagnosticBubbleTicks = _diagnosticBubbleMaxTicks = 0;
+                _diagnosticContainerCount = _diagnosticBubbleCount = 0;
+            }
+
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            try
+            {
+                OnContainerContentChangingCore(sender, args);
+            }
+            finally
+            {
+                var elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - started;
+                _diagnosticContainerCount++;
+                _diagnosticContainerTicks += elapsed;
+                _diagnosticContainerMaxTicks = Math.Max(_diagnosticContainerMaxTicks, elapsed);
+            }
+        }
+
+        private string DiagnosticContainerSummary(long navigation)
+        {
+            if (_diagnosticContainerNavigation != navigation) return " containers=0";
+            var frequency = System.Diagnostics.Stopwatch.Frequency;
+            return " containers=" + _diagnosticContainerCount
+                + " containerMs=" + (_diagnosticContainerTicks * 1000L / frequency)
+                + " containerMaxMs=" + (_diagnosticContainerMaxTicks * 1000L / frequency)
+                + " bubbles=" + _diagnosticBubbleCount
+                + " bubbleMs=" + (_diagnosticBubbleTicks * 1000L / frequency)
+                + " bubbleMaxMs=" + (_diagnosticBubbleMaxTicks * 1000L / frequency);
+        }
+
+        private void OnContainerContentChangingCore(ListViewBase sender, ContainerContentChangingEventArgs args)
+#else
+        private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+#endif
         {
             if (args.InRecycleQueue == true)
             {
@@ -1138,46 +1222,50 @@ namespace Amugram.Views
                     photo.Visibility = Visibility.Collapsed;
                     photo.Tag = message;
 
-                    if (message.IsSaved())
+                    // Grouped messages without a visible avatar need no image lookup.
+                    if (message.IsLast)
                     {
-                        if (message.ForwardInfo?.Origin is MessageOriginUser fromUser)
+                        if (message.IsSaved())
                         {
-                            var user = message.ProtoService.GetUser(fromUser.SenderUserId);
-                            if (user != null)
+                            if (message.ForwardInfo?.Origin is MessageOriginUser fromUser)
                             {
-                                photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, user, 30);
+                                var user = message.ProtoService.GetUser(fromUser.SenderUserId);
+                                if (user != null)
+                                {
+                                    photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, user, 30);
+                                }
+                            }
+                            else if (message.ForwardInfo?.Origin is MessageOriginChat fromChat)
+                            {
+                                var chat = message.ProtoService.GetChat(fromChat.SenderChatId);
+                                if (chat != null)
+                                {
+                                    photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 30);
+                                }
+                            }
+                            else if (message.ForwardInfo?.Origin is MessageOriginChannel fromChannel)
+                            {
+                                var chat = message.ProtoService.GetChat(fromChannel.ChatId);
+                                if (chat != null)
+                                {
+                                    photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 30);
+                                }
+                            }
+                            else if (message.ForwardInfo?.Origin is MessageOriginHiddenUser fromHiddenUser)
+                            {
+                                photo.Source = PlaceholderHelper.GetNameForUser(fromHiddenUser.SenderName, 30);
                             }
                         }
-                        else if (message.ForwardInfo?.Origin is MessageOriginChat fromChat)
+                        else if (message.ProtoService.TryGetUser(message.SenderId, out User senderUser))
                         {
-                            var chat = message.ProtoService.GetChat(fromChat.SenderChatId);
-                            if (chat != null)
-                            {
-                                photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 30);
-                            }
+                            photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, senderUser, 30);
                         }
-                        else if (message.ForwardInfo?.Origin is MessageOriginChannel fromChannel)
+                        else if (message.ProtoService.TryGetChat(message.SenderId, out Chat senderChat))
                         {
-                            var chat = message.ProtoService.GetChat(fromChannel.ChatId);
-                            if (chat != null)
-                            {
-                                photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, chat, 30);
-                            }
+                            photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, senderChat, 30);
                         }
-                        else if (message.ForwardInfo?.Origin is MessageOriginHiddenUser fromHiddenUser)
-                        {
-                            photo.Source = PlaceholderHelper.GetNameForUser(fromHiddenUser.SenderName, 30);
-                        }
-                    }
-                    else if (message.ProtoService.TryGetUser(message.SenderId, out User senderUser))
-                    {
-                        photo.Source = PlaceholderHelper.GetUser(ViewModel.ProtoService, senderUser, 30);
-                    }
-                    else if (message.ProtoService.TryGetChat(message.SenderId, out Chat senderChat))
-                    {
-                        photo.Source = PlaceholderHelper.GetChat(ViewModel.ProtoService, senderChat, 30);
-                    }
 
+                    }
                     photo.Visibility = message.IsLast && photo.Source != null
                         ? Visibility.Visible
                         : Visibility.Collapsed;
@@ -1249,7 +1337,22 @@ namespace Amugram.Views
             if (content is MessageBubble bubble)
             {
                 bubble.UpdateQuery(ViewModel.Search?.Query);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                var bubbleStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                try
+                {
+                    bubble.UpdateMessage(args.Item as MessageViewModel);
+                }
+                finally
+                {
+                    var elapsed = System.Diagnostics.Stopwatch.GetTimestamp() - bubbleStarted;
+                    _diagnosticBubbleCount++;
+                    _diagnosticBubbleTicks += elapsed;
+                    _diagnosticBubbleMaxTicks = Math.Max(_diagnosticBubbleMaxTicks, elapsed);
+                }
+#else
                 bubble.UpdateMessage(args.Item as MessageViewModel);
+#endif
                 args.Handled = true;
             }
             else if (content is MessageService service)
@@ -1273,7 +1376,12 @@ namespace Amugram.Views
         private SelectorItem CreateSelectorItem(string typeName)
         {
             SelectorItem item = new ChatListViewItem(Messages);
-            item.ContentTemplate = _typeToTemplateMapping[typeName];
+            if (!_typeToTemplateMapping.TryGetValue(typeName, out var template))
+            {
+                template = Resources[typeName] as DataTemplate;
+                _typeToTemplateMapping.Add(typeName, template);
+            }
+            item.ContentTemplate = template;
             item.Tag = typeName;
 
             // For some reason the event is available since Anniversary Update,

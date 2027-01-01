@@ -274,6 +274,13 @@ namespace Amugram.Common
             count = 0;
             text = text.Trim();
 
+            // ASCII letters cannot start an emoji sequence. Keycaps beginning
+            // with digits, # or * still go through the full parser.
+            if (text.Length == 0 || (text[0] >= 'A' && text[0] <= 'Z') || (text[0] >= 'a' && text[0] <= 'z'))
+            {
+                return false;
+            }
+
             if (text.Contains(" "))
             {
                 return false;

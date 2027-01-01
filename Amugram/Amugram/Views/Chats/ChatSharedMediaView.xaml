@@ -20,7 +20,7 @@
                 <Setter Property="MinHeight" Value="{StaticResource AmugramMobileTouchPreferred}"/>
                 <Setter Property="Height" Value="48"/>
                 <Setter Property="Margin" Value="8,8,8,8"/>
-                <Setter Property="Padding" Value="0,14,8,14"/>
+                <Setter Property="Padding" Value="0,0,8,0"/>
                 <Setter Property="VerticalAlignment" Value="Center"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -63,6 +63,7 @@
                                     Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
                                     FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}"
                                     Foreground="{TemplateBinding Foreground}" IsTabStop="False"
+                                    VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
                                     HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
                                     VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Hidden"
                                     ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
@@ -70,7 +71,7 @@
                                     Margin="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
                                     Text="{TemplateBinding PlaceholderText}" FontSize="{TemplateBinding FontSize}"
                                     FontFamily="{TemplateBinding FontFamily}" Foreground="{TemplateBinding Foreground}"
-                                    Opacity="0.65" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                                    VerticalAlignment="Center" Opacity="0.65" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
                                 <Button x:Name="DeleteButton" Grid.Column="2"
                                     Style="{StaticResource TextDeleteButtonStyle}" Width="40" Height="40"
                                     Margin="0" VerticalAlignment="Center" IsTabStop="False"

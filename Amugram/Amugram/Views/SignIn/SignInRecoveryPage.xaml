@@ -26,6 +26,7 @@
 
             <ScrollViewer
                 x:Name="RecoveryScrollViewer"
+                HorizontalContentAlignment="Stretch"
                 Grid.Row="1"
                 VerticalScrollBarVisibility="Hidden"
                 VerticalScrollMode="Auto"
@@ -35,10 +36,10 @@
                 IsTabStop="False">
                 <StackPanel
                     x:Name="ContentPanel"
-                    HorizontalAlignment="Center"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Top"
-                    Padding="20,20,20,112"
-                    MaxWidth="440">
+                    Padding="28,20,28,112"
+                    MaxWidth="400">
 
                     <Border
                         Width="64"

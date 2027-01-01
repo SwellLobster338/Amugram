@@ -398,7 +398,7 @@
              navigation/TDLib finishes. -->
         <Grid x:Name="StartupOverlay"
               Grid.ColumnSpan="2"
-              Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+              Background="Black"
               Canvas.ZIndex="10000">
             <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center">

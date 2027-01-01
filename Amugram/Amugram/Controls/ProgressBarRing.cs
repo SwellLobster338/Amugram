@@ -19,14 +19,26 @@ namespace Amugram.Controls
         private Storyboard _angleStoryboard;
 
         private CompositionGeometry _ellipse;
+        private ShapeVisual _ringVisual;
+        private ScalarKeyFrameAnimation _rotationAnimation;
+        private bool _ringLoaded;
+        private bool _rotationRunning;
 
         public ProgressBarRing()
         {
             DefaultStyleKey = typeof(ProgressBarRing);
+            Loaded += (sender, args) => { _ringLoaded = true; UpdateRotation(); };
+            Unloaded += (sender, args) => { _ringLoaded = false; UpdateRotation(); };
         }
 
         protected override void OnApplyTemplate()
         {
+            if (_ringVisual != null && _rotationRunning)
+                _ringVisual.StopAnimation("RotationAngleInDegrees");
+            _ringVisual = null;
+            _rotationAnimation = null;
+            _rotationRunning = false;
+            _ellipse = null;
             Indicator = (ProgressBarRingSlice)GetTemplateChild("Indicator");
             Rotation = (RotateTransform)GetTemplateChild("Rotation");
 
@@ -71,11 +83,33 @@ namespace Amugram.Controls
 
                 ellipse.ImplicitAnimations = animations;
                 visual.StartAnimation("IsVisible", visibility);
-                visual.StartAnimation("RotationAngleInDegrees", forever);
+                _ringVisual = visual;
+                _rotationAnimation = forever;
 
                 _ellipse = ellipse;
 
                 ElementCompositionPreview.SetElementChildVisual(this, visual);
+                UpdateRotation();
+            }
+        }
+
+        private void UpdateRotation()
+        {
+            if (_ringVisual == null || _rotationAnimation == null) return;
+            // A zero-length or completed arc has no visible rotation. Avoid
+            // keeping an infinite compositor animation alive for those states
+            // and for controls that have left the visual tree.
+            var shouldRotate = _ringLoaded && Value > 0 && Value < 1;
+            if (shouldRotate == _rotationRunning) return;
+            _rotationRunning = shouldRotate;
+            if (shouldRotate)
+            {
+                _ringVisual.RotationAngleInDegrees = 0;
+                _ringVisual.StartAnimation("RotationAngleInDegrees", _rotationAnimation);
+            }
+            else
+            {
+                _ringVisual.StopAnimation("RotationAngleInDegrees");
             }
         }
 
@@ -149,6 +183,7 @@ namespace Amugram.Controls
             if (_ellipse != null)
             {
                 _ellipse.TrimEnd = (float)newValue;
+                UpdateRotation();
                 return;
             }
 

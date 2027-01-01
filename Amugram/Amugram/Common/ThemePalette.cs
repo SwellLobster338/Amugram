@@ -21,6 +21,14 @@ namespace Amugram.Common
         private static readonly Lazy<XDocument> Definitions = new Lazy<XDocument>(() => XDocument.Load(
             Path.Combine(Windows.ApplicationModel.Package.Current.InstalledLocation.Path, "Assets", "Themes", "Palette.xml")));
 
+        // Load the packaged XML while native services and the splash are starting.
+        // Resolve still owns error handling if the package resource cannot be read.
+        internal static void Warmup()
+        {
+            try { var definitions = Definitions.Value; }
+            catch { }
+        }
+
         internal static Dictionary<string, Value> Resolve(bool dark, bool system, IDictionary<string, Color> overrides)
         {
             var palette = Definitions.Value.Root.Elements("palette").First(p =>
@@ -32,7 +40,7 @@ namespace Amugram.Common
         internal static Dictionary<string, Value> Resolve(XElement palette, IDictionary<string, Color> overrides)
         {
             var entries = palette.Elements("r").ToDictionary(p => (string)p.Attribute("k"));
-            var result = new Dictionary<string, Value>();
+            var result = new Dictionary<string, Value>(entries.Count);
             var visiting = new HashSet<string>();
             Func<string, Value> resolve = null;
             resolve = key =>

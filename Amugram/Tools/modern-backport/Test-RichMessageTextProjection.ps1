@@ -115,3 +115,36 @@ if ($value -ne 'A😀' -or
     throw 'A date without formatting must preserve the original nested rich text.'
 }
 'PASS: compiled projection preserves native links, spoiler/date payload and UTF-16 offsets in bounded previews.'
+
+# Run the production clipping method against exact-boundary and surrogate
+# cases. An excerpt of exactly N UTF-16 units must not acquire an ellipsis.
+$clip = [regex]::Match($source, 'private void ClipIfNeeded\(\)[\s\S]*?\r?\n            \}')
+if (!$clip.Success) { throw 'Preview clipping method missing.' }
+$clipCode = $clip.Value.Replace('private void ClipIfNeeded()', 'public void ClipIfNeeded()')
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Text;
+public class ClipProbe {
+    public class TextEntity { public int Offset, Length; public object Type; }
+    public class TextEntityTypeCustomEmoji { }
+    public StringBuilder _text = new StringBuilder();
+    public List<TextEntity> _entities = new List<TextEntity>();
+    public int _maxCharacters;
+    public bool _truncated;
+    $clipCode
+}
+"@
+foreach ($case in @(
+    @('abc', 3, 'abc'),
+    @('abcd', 3, 'ab…'),
+    @('a😀b', 3, 'a…'),
+    @('a😀', 3, 'a😀')
+)) {
+    $probe = [ClipProbe]::new()
+    $probe._maxCharacters = $case[1]
+    [void]$probe._text.Append([string]$case[0])
+    $probe.ClipIfNeeded()
+    if ($probe._text.ToString() -cne $case[2]) { throw "Preview clipping failed for $($case[0])." }
+}
+'PASS: exact-length previews and surrogate boundaries remain intact.'

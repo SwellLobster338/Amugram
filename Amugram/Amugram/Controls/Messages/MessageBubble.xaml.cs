@@ -28,6 +28,8 @@ namespace Amugram.Controls.Messages
     public sealed partial class MessageBubble : StackPanel
     {
         private MessageViewModel _message;
+        private Run _plainTextRun;
+        private LineBreak _plainTextBreak;
 
         private bool _placeholder;
         private bool _placeholderVertical;
@@ -67,6 +69,41 @@ namespace Amugram.Controls.Messages
             gradient.EndPoint = new Point(0, bottom);
         }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        // UI-thread only. The caller resets these counters at the start of a navigation
+        // and reads them once after the first populated render opportunity.
+        private static readonly long[] _diagnosticPhaseTicks = new long[8];
+        private static int _diagnosticUpdates;
+        private static readonly long[] _diagnosticContentTicks = new long[3];
+
+        private static void RecordDiagnosticPhase(int phase, ref long started)
+        {
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            _diagnosticPhaseTicks[phase] += now - started;
+            started = now;
+            if (phase == 7) _diagnosticUpdates++;
+        }
+
+        internal static void ResetDiagnosticUpdateTiming()
+        {
+            Array.Clear(_diagnosticPhaseTicks, 0, _diagnosticPhaseTicks.Length);
+            _diagnosticUpdates = 0;
+            Array.Clear(_diagnosticContentTicks, 0, _diagnosticContentTicks.Length);
+        }
+
+        internal static string GetDiagnosticUpdateTiming()
+        {
+            var frequency = System.Diagnostics.Stopwatch.Frequency;
+            string[] names = { "attach", "header", "reply", "content", "spoiler", "interaction", "footer", "markup" };
+            var result = new StringBuilder(" updates=").Append(_diagnosticUpdates);
+            for (int i = 0; i < names.Length; i++)
+                result.Append(' ').Append(names[i]).Append("Ms=").Append(_diagnosticPhaseTicks[i] * 1000L / frequency);
+            string[] contentNames = { "layout", "text", "media" };
+            for (int i = 0; i < contentNames.Length; i++)
+                result.Append(" content.").Append(contentNames[i]).Append("Ms=").Append(_diagnosticContentTicks[i] * 1000L / frequency);
+            return result.ToString();
+        }
+#endif
         public void UpdateMessage(MessageViewModel message)
         {
             _message = message;
@@ -74,10 +111,25 @@ namespace Amugram.Controls.Messages
 
             if (message != null)
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                var phaseStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
                 UpdateAttach(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(0, ref phaseStarted);
+#endif
                 UpdateMessageHeader(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(1, ref phaseStarted);
+#endif
                 UpdateMessageReply(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(2, ref phaseStarted);
+#endif
                 UpdateMessageContent(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(3, ref phaseStarted);
+#endif
                 var content = message.GeneratedContent ?? message.Content;
                 if (content is MessageVideoNote)
                 {
@@ -93,19 +145,37 @@ namespace Amugram.Controls.Messages
                     Media.HorizontalAlignment = HorizontalAlignment.Stretch;
                 }
                 UpdateMediaSpoiler(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(4, ref phaseStarted);
+#endif
                 UpdateMessageInteractionInfo(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(5, ref phaseStarted);
+#endif
 
                 Footer.UpdateMessage(message);
-                Markup.Update(message, message.ReplyMarkup);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(6, ref phaseStarted);
+#endif
+                UpdateMarkup(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                RecordDiagnosticPhase(7, ref phaseStarted);
+#endif
             }
             else
             {
+                _plainTextRun = null;
+                _plainTextBreak = null;
                 Span.Inlines.Clear();
                 HideMessageBlocks();
                 Media.Child = null;
-                ReactionsPanel.Children.Clear();
-                ReactionsPanel.Visibility = Visibility.Collapsed;
-                ReactionsScroll.Visibility = Visibility.Collapsed;
+                if (ReactionsScroll != null)
+                {
+                    ReactionsPanel.Children.Clear();
+                    ReactionsPanel.Visibility = Visibility.Collapsed;
+                    ReactionsScroll.Visibility = Visibility.Collapsed;
+                }
+                Markup?.Update(null, null);
             }
 
             if (_highlight != null)
@@ -322,11 +392,34 @@ namespace Amugram.Controls.Messages
 
         public void UpdateMessageHeader(MessageViewModel message)
         {
+            // Member badges are only used for group/saved-message headers.
+            // Avoid constructing their Border and TextBlock for private chat rows.
+            if (AdminBadge == null && message != null)
+            {
+                var chatType = message.GetChat()?.Type;
+                if (message.IsSaved() || (chatType is ChatTypeBasicGroup || chatType is ChatTypeSupergroup))
+                    FindName(nameof(AdminBadge));
+            }
+
             var paragraph = HeaderParagraph;
             var admin = AdminLabel;
             var parent = Header;
 
             paragraph.Inlines.Clear();
+            // Message bubbles are recycled. Invalidate the old holder before
+            // detaching it so an outstanding emoji load cannot update a new row.
+            if (HeaderEmojiStatusHost.Child is ContentControl oldStatus)
+                oldStatus.Tag = null;
+            HeaderEmojiStatusHost.Child = null;
+            HeaderEmojiStatusHost.Visibility = Visibility.Collapsed;
+            HeaderNamePanel.Margin = new Thickness(0);
+            Grid.SetRow(HeaderNamePanel, 0);
+            if (ForwardPhoto != null) Grid.SetRow(ForwardPhoto, 0);
+            if (ForwardContextLabel != null)
+            {
+                ForwardContextLabel.Text = string.Empty;
+                ForwardContextLabel.Visibility = Visibility.Collapsed;
+            }
 
             if (ForwardPhoto != null)
             {
@@ -342,7 +435,7 @@ namespace Amugram.Controls.Messages
             var chat = message.GetChat();
             var content = message.GeneratedContent ?? message.Content;
 
-            var singleLargeEmoji = SettingsService.Current.IsLargeEmojiEnabled && content is MessageText mt && Emoji.TryCountEmojis(mt.Text.Text, out int emojiCount, 3) && emojiCount > 0;
+            var singleLargeEmoji = SettingsService.Current.IsLargeEmojiEnabled && content is MessageText mt && MayContainEmoji(mt.Text.Text) && Emoji.TryCountEmojis(mt.Text.Text, out int emojiCount, 3) && emojiCount > 0;
             var sticker = content is MessageSticker;
             var light = singleLargeEmoji || sticker || content is MessageDice || content is MessageVideoNote || content is MessageBigEmoji;
             var shown = false;
@@ -475,9 +568,11 @@ namespace Amugram.Controls.Messages
             }
 
             var forward = false;
+            var dedicatedForwardHeader = false;
 
             if (message.ForwardInfo != null && !sticker && !message.IsSaved())
             {
+                var hasHeaderContent = paragraph.Inlines.Count > 0;
                 if (paragraph.Inlines.Count > 0)
                 {
                     paragraph.Inlines.Add(new LineBreak());
@@ -500,17 +595,34 @@ namespace Amugram.Controls.Messages
                 }
                 else
                 {
-                    paragraph.Inlines.Add(new Run
+                    var context = string.Format(
+                        LocaleService.Current.GetString("Additional.TopicHistoryForwardContext"), string.Empty).TrimEnd();
+                    if (!hasHeaderContent)
                     {
-                        Text = string.Format(LocaleService.Current.GetString("Additional.TopicHistoryForwardContext"), string.Empty).TrimEnd(),
-                        FontWeight = FontWeights.Normal
-                    });
+                        if (ForwardContextLabel == null) FindName(nameof(ForwardContextLabel));
+                        if (ForwardContextLabel != null)
+                        {
+                            ForwardContextLabel.Text = context;
+                            ForwardContextLabel.Visibility = Visibility.Visible;
+                            Grid.SetRow(HeaderNamePanel, 1);
+                            // ForwardPhoto is lazy-loaded below when the origin has an
+                            // avatar. It can still be null here while a recycled row
+                            // is being rebound during channel scrolling.
+                            if (ForwardPhoto != null) Grid.SetRow(ForwardPhoto, 1);
+                            dedicatedForwardHeader = true;
+                        }
+                    }
+
+                    if (!dedicatedForwardHeader)
+                    {
+                        paragraph.Inlines.Add(new Run { Text = context, FontWeight = FontWeights.Normal });
+                        paragraph.Inlines.Add(new LineBreak());
+                    }
 
                     if (PsaInfo != null)
                     {
                         PsaInfo.Visibility = Visibility.Collapsed;
                     }
-                    paragraph.Inlines.Add(new LineBreak());
                 }
 
                 if (message.ForwardInfo.PublicServiceAnnouncementType.Length > 0)
@@ -522,7 +634,7 @@ namespace Amugram.Controls.Messages
                 var title = string.Empty;
                 var bold = true;
 
-                if (ForwardPhoto != null)
+                if (message.ForwardInfo?.Origin is MessageOriginUser || message.ForwardInfo?.Origin is MessageOriginChat || message.ForwardInfo?.Origin is MessageOriginChannel)
                 {
                     if (message.ForwardInfo?.Origin is MessageOriginUser photoUserOrigin &&
                         message.ProtoService.GetUser(photoUserOrigin.SenderUserId) is User photoUser)
@@ -532,6 +644,7 @@ namespace Amugram.Controls.Messages
 
                         if (!duplicatesVisibleSender)
                         {
+                            if (ForwardPhoto == null) FindName(nameof(ForwardPhoto));
                             ForwardPhoto.Source = PlaceholderHelper.GetUser(message.ProtoService, photoUser, 22);
                             ForwardPhoto.Visibility = Visibility.Visible;
                         }
@@ -539,12 +652,14 @@ namespace Amugram.Controls.Messages
                     else if (message.ForwardInfo?.Origin is MessageOriginChat photoChatOrigin &&
                         message.ProtoService.GetChat(photoChatOrigin.SenderChatId) is Chat photoChat)
                     {
+                        if (ForwardPhoto == null) FindName(nameof(ForwardPhoto));
                         ForwardPhoto.Source = PlaceholderHelper.GetChat(message.ProtoService, photoChat, 22);
                         ForwardPhoto.Visibility = Visibility.Visible;
                     }
                     else if (message.ForwardInfo?.Origin is MessageOriginChannel photoChannelOrigin &&
                         message.ProtoService.GetChat(photoChannelOrigin.ChatId) is Chat photoChannel)
                     {
+                        if (ForwardPhoto == null) FindName(nameof(ForwardPhoto));
                         ForwardPhoto.Source = PlaceholderHelper.GetChat(message.ProtoService, photoChannel, 22);
                         ForwardPhoto.Visibility = Visibility.Visible;
                     }
@@ -574,7 +689,11 @@ namespace Amugram.Controls.Messages
 
                 if (ForwardPhoto?.Visibility == Visibility.Visible)
                 {
-                    paragraph.Inlines.Add(new InlineUIContainer { Child = new Border { Width = 28, Height = 1 } });
+                    HeaderNamePanel.Margin = new Thickness(28, 0, 0, 0);
+                    if (dedicatedForwardHeader)
+                    {
+                        Grid.SetRow(ForwardPhoto, 1);
+                    }
                 }
 
                 var hyperlink = new Hyperlink();
@@ -791,7 +910,7 @@ namespace Amugram.Controls.Messages
             return CustomEmojiInlineHelper.GetEmojiStatusCustomEmojiId(owner);
         }
 
-        private static void AppendEmojiStatus(MessageViewModel message, object owner, Paragraph target, double size)
+        private void AppendEmojiStatus(MessageViewModel message, object owner, Paragraph target, double size)
         {
             var customEmojiId = GetEmojiStatusCustomEmojiId(owner);
             if (customEmojiId == 0 || message == null || target == null)
@@ -813,8 +932,10 @@ namespace Amugram.Controls.Messages
                     [customEmojiId] = new List<ContentControl> { holder }
                 };
 
-                target.Inlines.Add(new Run { Text = "\u00A0" });
-                target.Inlines.Add(new InlineUIContainer { Child = holder });
+                // InlineUIContainer overlaps the start of a no-wrap hyperlink
+                // on W10M. Reserve a real grid column after the measured name.
+                HeaderEmojiStatusHost.Child = holder;
+                HeaderEmojiStatusHost.Visibility = Visibility.Visible;
                 CustomEmojiInlineHelper.LoadAsync(message, targets, size);
             }
             catch
@@ -863,6 +984,17 @@ namespace Amugram.Controls.Messages
             }
         }
 
+        private void UpdateMarkup(MessageViewModel message)
+        {
+            if (Markup == null && message?.ReplyMarkup is ReplyMarkupInlineKeyboard)
+            {
+                FindName(nameof(Markup));
+                // UpdateAttach may have run before the lazy panel existed.
+                UpdateAttach(message);
+            }
+            Markup?.Update(message, message?.ReplyMarkup);
+        }
+
         public void UpdateMessageState(MessageViewModel message)
         {
             Footer.UpdateMessageState(message);
@@ -871,7 +1003,7 @@ namespace Amugram.Controls.Messages
         public void UpdateMessageEdited(MessageViewModel message)
         {
             Footer.UpdateMessageEdited(message);
-            Markup.Update(message, message.ReplyMarkup);
+            UpdateMarkup(message);
         }
 
         public void UpdateMessageIsPinned(MessageViewModel message)
@@ -969,11 +1101,16 @@ namespace Amugram.Controls.Messages
 
         private void UpdateMessageReactions(MessageViewModel message)
         {
-            ReactionsPanel.Children.Clear();
-            ReactionsPanel.Visibility = Visibility.Collapsed;
-            ReactionsScroll.Visibility = Visibility.Collapsed;
-
             var reactions = message?.InteractionInfo?.Reactions?.Reactions;
+            if (ReactionsScroll == null && reactions != null && reactions.Count > 0)
+                FindName(nameof(ReactionsScroll));
+
+            if (ReactionsScroll != null)
+            {
+                ReactionsPanel.Children.Clear();
+                ReactionsPanel.Visibility = Visibility.Collapsed;
+                ReactionsScroll.Visibility = Visibility.Collapsed;
+            }
             if (reactions == null || reactions.Count == 0)
             {
                 return;
@@ -1136,6 +1273,9 @@ namespace Amugram.Controls.Messages
 
         public void UpdateMessageContent(MessageViewModel message, bool padding = false)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var contentStart = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
             string display = null;
 
             //if (message == null || message.Media == null || message.Media is TLMessageMediaEmpty || empty)
@@ -1144,14 +1284,14 @@ namespace Amugram.Controls.Messages
             {
                 display = text.Text.Text;
 
-                Media.Margin = new Thickness(0);
+                SetMediaMargin(new Thickness(0));
                 _placeholder = true;
-                var singleLargeEmoji = SettingsService.Current.IsLargeEmojiEnabled && content is MessageText mt && Emoji.TryCountEmojis(mt.Text.Text, out int emojiCount, 3) && emojiCount > 0;
+                var singleLargeEmoji = SettingsService.Current.IsLargeEmojiEnabled && content is MessageText mt && MayContainEmoji(mt.Text.Text) && Emoji.TryCountEmojis(mt.Text.Text, out int emojiCount, 3) && emojiCount > 0;
                 if (singleLargeEmoji)
                     FooterToLightMedia(message.IsOutgoing && !message.IsChannelPost && !message.IsSaved());
                 else
                     FooterToNormal();
-                Grid.SetRow(Footer, 2);
+                SetFooterRow(2);
                 SetTextRow(2);
             }
             else if (IsFullMedia(content))
@@ -1190,9 +1330,9 @@ namespace Amugram.Controls.Messages
                     FooterToMedia();
                 }
 
-                Media.Margin = new Thickness(left, top, right, bottom);
+                SetMediaMargin(new Thickness(left, top, right, bottom));
                 _placeholder = caption;
-                Grid.SetRow(Footer, caption ? 4 : 3);
+                SetFooterRow(caption ? 4 : 3);
                 SetTextRow(caption ? 4 : 2);
             }
             else if (content is MessageSticker || content is MessageDice || content is MessageVideoNote || content is MessageBigEmoji)
@@ -1215,36 +1355,36 @@ namespace Amugram.Controls.Messages
             //        Panel.Placeholder = content is MessageBigEmoji;
             //    }
             //}
-                Media.Margin = new Thickness(0);
+                SetMediaMargin(new Thickness(0));
                 _placeholder = false;
                 FooterToLightMedia(message.IsOutgoing && !message.IsChannelPost && !message.IsSaved());
-                Grid.SetRow(Footer, 3);
+                SetFooterRow(3);
                 SetTextRow(2);
             }
             else if ((content is MessageText LinkPreview && LinkPreview.LinkPreview != null) || content is MessageGame || (content is MessageContact contact && !string.IsNullOrEmpty(contact.Contact.Vcard)))
             {
-                Media.Margin = new Thickness(0);
+                SetMediaMargin(new Thickness(0));
                 _placeholder = false;
                 FooterToNormal();
-                Grid.SetRow(Footer, 4);
+                SetFooterRow(4);
                 SetTextRow(2);
             }
             else if (content is MessagePoll)
             {
-                Media.Margin = new Thickness(0);
+                SetMediaMargin(new Thickness(0));
                 _placeholder = false;
                 FooterToNormal();
-                Grid.SetRow(Footer, 3);
+                SetFooterRow(3);
                 SetTextRow(2);
             }
             else if (content is MessageInvoice invoice)
             {
                 var caption = invoice.ProductInfo?.Photo == null;
 
-                Media.Margin = new Thickness(0);
+                SetMediaMargin(new Thickness(0));
                 _placeholder = caption;
                 FooterToNormal();
-                Grid.SetRow(Footer, caption ? 3 : 4);
+                SetFooterRow(caption ? 3 : 4);
                 SetTextRow(2);
             }
             else /*if (IsInlineMedia(message.Media))*/
@@ -1265,9 +1405,9 @@ namespace Amugram.Controls.Messages
                     FooterToNormal();
                 }
 
-                Media.Margin = new Thickness(0, 4, 0, caption ? 8 : 2);
+                SetMediaMargin(new Thickness(0, 4, 0, caption ? 8 : 2));
                 _placeholder = caption;
-                Grid.SetRow(Footer, caption ? 4 : 3);
+                SetFooterRow(caption ? 4 : 3);
                 SetTextRow(caption ? 4 : 2);
             }
 
@@ -1291,8 +1431,26 @@ namespace Amugram.Controls.Messages
                 return;
             }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var textStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _diagnosticContentTicks[0] += textStart - contentStart;
+#endif
             UpdateMessageText(message);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            var mediaStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _diagnosticContentTicks[1] += mediaStart - textStart;
+#endif
 
+            // Plain text has no media. Avoid probing every media content type and
+            // repeatedly crossing the XAML boundary for an empty Border child.
+            if (content is MessageText plainText && plainText.LinkPreview == null)
+            {
+                if (Media.Child != null) Media.Child = null;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                _diagnosticContentTicks[2] += System.Diagnostics.Stopwatch.GetTimestamp() - mediaStart;
+#endif
+                return;
+            }
             if (Media.Child is IContent media && media.IsValid(content, true))
             {
                 media.UpdateMessage(message);
@@ -1436,18 +1594,16 @@ namespace Amugram.Controls.Messages
                 }
                 else
                 {
-                    Media.Child = null;
+                    if (Media.Child != null) Media.Child = null;
                 }
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            _diagnosticContentTicks[2] += System.Diagnostics.Stopwatch.GetTimestamp() - mediaStart;
+#endif
         }
 
         private void UpdateMediaSpoiler(MessageViewModel message)
         {
-            if (SpoilerOverlay == null)
-            {
-                return;
-            }
-
             var content = message?.GeneratedContent ?? message?.Content;
             var hasSpoiler =
                 (content is MessagePhoto photo && photo.HasSpoiler) ||
@@ -1455,8 +1611,11 @@ namespace Amugram.Controls.Messages
 
             var hidden = hasSpoiler && _revealedSpoilerMessageId != message.Id;
 
-            SpoilerOverlay.Visibility = hidden ? Visibility.Visible : Visibility.Collapsed;
-            Media.Opacity = hidden ? 0.08 : 1;
+            if (hidden && SpoilerOverlay == null) FindName(nameof(SpoilerOverlay));
+            if (SpoilerOverlay != null)
+                SpoilerOverlay.Visibility = hidden ? Visibility.Visible : Visibility.Collapsed;
+            var opacity = hidden ? 0.08 : 1;
+            if (Media.Opacity != opacity) Media.Opacity = opacity;
 
             if (SpoilerOverlayLabel != null)
             {
@@ -1501,7 +1660,50 @@ namespace Amugram.Controls.Messages
             _richTextGeneration++;
             _richMedia.Clear();
             _richMediaSnapshot = null;
-            Span.Inlines.Clear();
+
+            IList<EmojiFontFallback.TextSegment> plainSegments = null;
+            // Keep the native Run for unformatted text when the container is
+            // reused. This avoids tearing down and rebuilding the inline tree.
+            // Emoji fallback, entities and translations still use the full path.
+            if (message.TranslatedText == null
+                && (message.GeneratedContent ?? message.Content) is MessageText plain
+                && plain.LinkPreview == null && !string.IsNullOrEmpty(plain.Text?.Text)
+                && (plain.Text.Entities == null || plain.Text.Entities.Count == 0)
+                && (!MayContainEmoji(plain.Text.Text) || (plainSegments = EmojiFontFallback.SplitSelectedEmoji(plain.Text.Text)) == null))
+            {
+                var value = plain.Text.Text;
+                if (_plainTextRun == null)
+                {
+                    if (Span.Inlines.Count != 0) Span.Inlines.Clear();
+                    _plainTextBreak = null;
+                    _plainTextRun = new Run { Text = value };
+                    Span.Inlines.Add(_plainTextRun);
+                }
+                else if (_plainTextRun.Text != value)
+                {
+                    _plainTextRun.Text = value;
+                }
+
+                HideMessageBlocks();
+                if (Message.Visibility != Visibility.Visible) Message.Visibility = Visibility.Visible;
+                FinishTextLayout(message, Span, value, out var plainAdjust);
+                _placeholderVertical = plainAdjust;
+                if (plainAdjust && _plainTextBreak == null)
+                {
+                    _plainTextBreak = new LineBreak();
+                    Span.Inlines.Add(_plainTextBreak);
+                }
+                else if (!plainAdjust && _plainTextBreak != null)
+                {
+                    Span.Inlines.Remove(_plainTextBreak);
+                    _plainTextBreak = null;
+                }
+                return;
+            }
+
+            _plainTextRun = null;
+            _plainTextBreak = null;
+            if (Span.Inlines.Count != 0) Span.Inlines.Clear();
             Span.FontSize = Message.FontSize;
 
             var result = false;
@@ -1585,7 +1787,7 @@ namespace Amugram.Controls.Messages
                     return;
                 }
 
-                result = ReplaceEntities(message, Span, formatted, out adjust);
+                result = ReplaceEntities(message, Span, formatted, out adjust, plainSegments);
             }
 
             HideMessageBlocks();
@@ -1972,11 +2174,21 @@ namespace Amugram.Controls.Messages
             return stack;
         }
 
+        private void SetMediaMargin(Thickness margin)
+        {
+            if (!Media.Margin.Equals(margin)) Media.Margin = margin;
+        }
+
+        private void SetFooterRow(int row)
+        {
+            if (Grid.GetRow(Footer) != row) Grid.SetRow(Footer, row);
+        }
+
         private void SetTextRow(int row)
         {
-            Grid.SetRow(Message, row);
+            if (Grid.GetRow(Message) != row) Grid.SetRow(Message, row);
 
-            if (MessageBlocks != null)
+            if (MessageBlocks != null && Grid.GetRow(MessageBlocks) != row)
             {
                 Grid.SetRow(MessageBlocks, row);
             }
@@ -2010,7 +2222,7 @@ namespace Amugram.Controls.Messages
             }
         }
 
-        private bool ReplaceEntities(MessageViewModel message, Span span, FormattedText text, out bool adjust)
+        private bool ReplaceEntities(MessageViewModel message, Span span, FormattedText text, out bool adjust, IList<EmojiFontFallback.TextSegment> selectedSegments = null)
         {
             if (text == null)
             {
@@ -2018,10 +2230,10 @@ namespace Amugram.Controls.Messages
                 return false;
             }
 
-            return ReplaceEntities(message, span, text.Text, text.Entities, out adjust);
+            return ReplaceEntities(message, span, text.Text, text.Entities, out adjust, selectedSegments: selectedSegments);
         }
 
-        private bool ReplaceEntities(MessageViewModel message, Span span, string text, IList<TextEntity> entities, out bool adjust, RichTextBlock host = null, double? customEmojiSize = null)
+        private bool ReplaceEntities(MessageViewModel message, Span span, string text, IList<TextEntity> entities, out bool adjust, RichTextBlock host = null, double? customEmojiSize = null, IList<EmojiFontFallback.TextSegment> selectedSegments = null)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -2034,7 +2246,26 @@ namespace Amugram.Controls.Messages
                 host = Message;
             }
 
-            entities = entities ?? new TextEntity[0];
+            if (entities == null || entities.Count == 0)
+            {
+                // Plain text has no style runs, quotes or custom emoji targets.
+                if (selectedSegments == null)
+                {
+                    AppendEmojiAwareInlines(span.Inlines, text);
+                }
+                else
+                {
+                    // Reuse the fallback scan already performed by the plain-text path.
+                    foreach (var segment in selectedSegments)
+                    {
+                        var run = new Run { Text = text.Substring(segment.Start, segment.Length) };
+                        if (segment.FontFamily != null) run.FontFamily = segment.FontFamily;
+                        span.Inlines.Add(run);
+                    }
+                }
+                return FinishTextLayout(message, span, text, out adjust);
+            }
+
             var emojiSize = customEmojiSize ?? Math.Max(12, host.FontSize * 1.25);
             var runs = TextStyleRun.GetRuns(text, entities);
             var previous = 0;
@@ -2325,35 +2556,45 @@ namespace Amugram.Controls.Messages
             //    }
             //}
 
+            return FinishTextLayout(message, span, text, out adjust);
+        }
+
+        private bool FinishTextLayout(MessageViewModel message, Span span, string text, out bool adjust)
+        {
             if (AdjustEmojis(span, text))
             {
-                Message.FlowDirection = FlowDirection.LeftToRight;
+                SetMessageFlowDirection(FlowDirection.LeftToRight);
                 adjust = (message.ReplyToMessageId == 0 || message.ReplyToMessageState == ReplyToMessageState.Hidden) && message.Content is MessageText;
             }
             else if (ApiInfo.FlowDirection == FlowDirection.LeftToRight && MessageHelper.IsAnyCharacterRightToLeft(text))
             {
                 //Footer.HorizontalAlignment = HorizontalAlignment.Left;
                 //span.Inlines.Add(new LineBreak());
-                Message.FlowDirection = FlowDirection.RightToLeft;
+                SetMessageFlowDirection(FlowDirection.RightToLeft);
                 adjust = true;
             }
             else if (ApiInfo.FlowDirection == FlowDirection.RightToLeft && !MessageHelper.IsAnyCharacterRightToLeft(text))
             {
                 //Footer.HorizontalAlignment = HorizontalAlignment.Left;
                 //span.Inlines.Add(new LineBreak());
-                Message.FlowDirection = FlowDirection.LeftToRight;
+                SetMessageFlowDirection(FlowDirection.LeftToRight);
                 adjust = true;
             }
             else
             {
                 //Footer.HorizontalAlignment = HorizontalAlignment.Right;
-                Message.FlowDirection = ApiInfo.FlowDirection;
+                SetMessageFlowDirection(ApiInfo.FlowDirection);
                 adjust = false;
             }
 
             return true;
         }
 
+        private void SetMessageFlowDirection(FlowDirection direction)
+        {
+            if (Message.FlowDirection != direction)
+                Message.FlowDirection = direction;
+        }
         private static void AppendEmojiAwareInlines(InlineCollection target, string text)
         {
             EmojiFontFallback.AppendSelectedEmojiInlines(target, text);
@@ -2390,28 +2631,49 @@ namespace Amugram.Controls.Messages
             EmojiFontFallback.ApplySelectedEmoji(block, text);
             return block;
         }
+        // A Unicode emoji below U+2000 must start with copyright or registered
+        // sign, or include a variation/keycap character above this range.
+        // Avoid initializing the emoji font tables for ordinary text.
+        private string _emojiProbeText;
+        private bool _emojiProbeResult;
+
+        private bool MayContainEmoji(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            if (ReferenceEquals(text, _emojiProbeText)) return _emojiProbeResult;
+            _emojiProbeText = text;
+            _emojiProbeResult = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (c >= '\u2000' || c == '\u00A9' || c == '\u00AE') return _emojiProbeResult = true;
+            }
+            return false;
+        }
+
         private bool AdjustEmojis(Span span, string text)
         {
-            if (SettingsService.Current.IsLargeEmojiEnabled && Emoji.TryCountEmojis(text, out int count, 3))
+            if (SettingsService.Current.IsLargeEmojiEnabled && MayContainEmoji(text) && Emoji.TryCountEmojis(text, out int count, 3))
             {
                 switch (count)
                 {
                     case 1:
                         //Message.TextAlignment = TextAlignment.Center;
-                        span.FontSize = 32;
+                        if (span.FontSize != 32) span.FontSize = 32;
                         return true;
                     case 2:
                         //Message.TextAlignment = TextAlignment.Center;
-                        span.FontSize = 28;
+                        if (span.FontSize != 28) span.FontSize = 28;
                         return true;
                     case 3:
                         //Message.TextAlignment = TextAlignment.Center;
-                        span.FontSize = 24;
+                        if (span.FontSize != 24) span.FontSize = 24;
                         return true;
                 }
             }
 
-            span.FontSize = (double)App.Current.Resources["MessageFontSize"];
+            var fontSize = (double)App.Current.Resources["MessageFontSize"];
+            if (span.FontSize != fontSize) span.FontSize = fontSize;
             return false;
         }
 
@@ -2469,9 +2731,18 @@ namespace Amugram.Controls.Messages
             }
         }
 
+        private void GoToLayoutState(string state)
+        {
+            // The group belongs to ContentPanel in the XAML, and can be changed
+            // by other code. Consult its current state rather than caching a name
+            // across recycling or template changes.
+            var groups = VisualStateManager.GetVisualStateGroups(ContentPanel);
+            if (groups.Count > 0 && groups[0].CurrentState?.Name == state) return;
+            VisualStateManager.GoToState(LayoutRoot, state, false);
+        }
         private void FooterToLightMedia(bool isOut)
         {
-            VisualStateManager.GoToState(LayoutRoot, "LightState" + (isOut ? "Out" : string.Empty), false);
+            GoToLayoutState(isOut ? "LightStateOut" : "LightState");
 
             if (Reply != null)
             {
@@ -2481,7 +2752,7 @@ namespace Amugram.Controls.Messages
 
         private void FooterToMedia()
         {
-            VisualStateManager.GoToState(LayoutRoot, "MediaState", false);
+            GoToLayoutState("MediaState");
 
             if (Reply != null)
             {
@@ -2491,7 +2762,7 @@ namespace Amugram.Controls.Messages
 
         private void FooterToHidden()
         {
-            VisualStateManager.GoToState(LayoutRoot, "HiddenState", false);
+            GoToLayoutState("HiddenState");
 
             if (Reply != null)
             {
@@ -2501,7 +2772,7 @@ namespace Amugram.Controls.Messages
 
         private void FooterToNormal()
         {
-            VisualStateManager.GoToState(LayoutRoot, "Normal", false);
+            GoToLayoutState("Normal");
 
             if (Reply != null)
             {
@@ -2757,7 +3028,7 @@ namespace Amugram.Controls.Messages
 
             Header.Visibility = Visibility.Visible;
             HeaderLabel.Visibility = Visibility.Collapsed;
-            AdminLabel.Visibility = Visibility.Collapsed;
+            if (AdminLabel != null) AdminLabel.Visibility = Visibility.Collapsed;
             if (AdminBadge != null)
             {
                 AdminBadge.Visibility = Visibility.Collapsed;
@@ -2872,6 +3143,8 @@ namespace Amugram.Controls.Messages
 
         private void UpdateMockup(bool outgoing, bool first, bool last)
         {
+            _plainTextRun = null;
+            _plainTextBreak = null;
             var topLeft = 15d;
             var topRight = 15d;
             var bottomRight = 15d;

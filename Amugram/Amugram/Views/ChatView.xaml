@@ -2,6 +2,7 @@
     x:Class="Amugram.Views.ChatView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:themes="using:Amugram.Themes"
     xmlns:local="using:Amugram.Views"
     xmlns:common="using:Amugram.Common"
     xmlns:controls="using:Amugram.Controls"
@@ -26,6 +27,10 @@
     </Page.Transitions>-->
 
     <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <themes:Messages/>
+            </ResourceDictionary.MergedDictionaries>
         <x:Double x:Key="MenuFlyoutMaxWidth">360</x:Double>
         <!-- Keep the conversation lane compact while giving message bubbles a little more width. -->
         <Thickness x:Key="ModernMessageItemPadding">6,0,6,0</Thickness>
@@ -331,6 +336,7 @@
                 </Border>
             </Grid>
         </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <local:HostedPage.Header>
@@ -723,6 +729,7 @@
 
             <Grid 
                 x:Name="CallbackQueryAnswerPanel"
+                x:DeferLoadStrategy="Lazy"
                 Grid.Row="0"
                 Visibility="{x:Bind ViewModel.InformativeMessage, Converter={StaticResource NullToVisibilityConverter}, Mode=OneWay}"
                 Background="{ThemeResource PageSubHeaderBackgroundBrush}"
@@ -791,6 +798,7 @@
                     <ItemsPanelTemplate>
                         <ItemsStackPanel Loading="ItemsStackPanel_Loading"
                                          SizeChanged="OnViewSizeChanged"
+                                         CacheLength="1.5"
                                          ItemsUpdatingScrollMode="KeepItemsInView"
                                          VerticalAlignment="Bottom" />
                     </ItemsPanelTemplate>
@@ -962,7 +970,9 @@
                     CornerRadius="20"
                     Background="{ThemeResource PageSubHeaderBackgroundBrush}"
                     Visibility="{x:Bind ViewModel.BotIntroVisibility, Mode=OneWay}">
-                <ScrollViewer VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="BotIntroScrollViewer"
+                              x:Load="{x:Bind IsBotIntroVisible(ViewModel.BotIntroVisibility), Mode=OneWay}"
+                              VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
                         <Border Height="{x:Bind ViewModel.BotIntroImageHeight, Mode=OneWay}"
@@ -993,7 +1003,7 @@
                     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
                     Padding="24"
                     IsHitTestVisible="False"
-                    Visibility="{x:Bind ConvertPinnedEmptyVisibility(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
+                    x:Load="{x:Bind IsPinnedEmptyVisible(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
                     <Border Width="64"
                             Height="64"
@@ -1031,7 +1041,7 @@
                     Padding="24"
                     IsHitTestVisible="False"
                     AutomationProperties.LiveSetting="Polite"
-                    Visibility="{x:Bind ConvertPinnedLoadingVisibility(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
+                    x:Load="{x:Bind IsPinnedLoadingVisible(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
                     <ProgressRing Width="32"
                                   Height="32"
@@ -1055,7 +1065,7 @@
                     Padding="24"
                     IsHitTestVisible="False"
                     AutomationProperties.Name="{CustomResource NoScheduledMessages}"
-                    Visibility="{x:Bind ConvertScheduledEmptyVisibility(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading, ViewModel.IsLastSliceLoaded), Mode=OneWay}">
+                    x:Load="{x:Bind IsScheduledEmptyVisible(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading, ViewModel.IsLastSliceLoaded), Mode=OneWay}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
                     <Border Width="64"
                             Height="64"
@@ -1087,7 +1097,7 @@
                     Padding="24"
                     IsHitTestVisible="False"
                     AutomationProperties.LiveSetting="Polite"
-                    Visibility="{x:Bind ConvertScheduledLoadingVisibility(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
+                    x:Load="{x:Bind IsScheduledLoadingVisible(ViewModel.Type, ViewModel.Items.Count, ViewModel.IsLoading), Mode=OneWay}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320">
                     <ProgressRing Width="32"
                                   Height="32"
@@ -1184,6 +1194,7 @@
                     VerticalAlignment="Bottom"/>
                 <controls:OrientableListView
                     x:Name="ListAutocomplete"
+                    x:Load="False"
                     ItemTemplateSelector="{StaticResource AutocompleteTemplate}"
                     ChoosingItemContainer="Autocomplete_ChoosingItemContainer"
                     ContainerContentChanging="Autocomplete_ContainerContentChanging"

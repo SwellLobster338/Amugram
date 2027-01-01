@@ -5,6 +5,7 @@
 
 #include <mutex>
 
+#if defined(_DEBUG) || defined(AMUGRAM_NATIVE_DIAGNOSTICS)
 namespace venetium_w10m::client {
 namespace {
 
@@ -196,3 +197,5 @@ void Log::Mirror() {
 }
 
 }  // namespace venetium_w10m::client
+
+#endif

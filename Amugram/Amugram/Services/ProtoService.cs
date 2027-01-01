@@ -602,7 +602,7 @@ namespace Amugram.Services
             if (activeSessionId == _session)
             {
                 // Local cached chats must not wait for an independent GetMe reply.
-                _ = GetChatListAsync(new ChatListMain(), 0, 20);
+                _ = WarmMainChatListAsync();
             }
             else
             {
@@ -1908,9 +1908,11 @@ namespace Amugram.Services
 
         public void OnResult(BaseObject update)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
             _diagProcessingType = update?.GetType().Name ?? "null";
             Interlocked.Exchange(ref _diagProcessingStarted, began);
+#endif
             try
             {
                 ProcessResult(update);
@@ -1926,6 +1928,7 @@ namespace Amugram.Services
                 StartupDiagnostics.Failure(ex, "TDLib.OnResult:" + type);
                 System.Diagnostics.Debug.WriteLine($"TDLib update handler failed: {message}");
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             finally
             {
                 var elapsedTicks = System.Diagnostics.Stopwatch.GetTimestamp() - began;
@@ -1936,6 +1939,7 @@ namespace Amugram.Services
                 }
                 Interlocked.Exchange(ref _diagProcessingStarted, 0);
             }
+#endif
         }
 
         private static int GetRuntimeUpdateCategory(BaseObject update)
@@ -1959,7 +1963,9 @@ namespace Amugram.Services
 
         private void ProcessResult(BaseObject update)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             Interlocked.Increment(ref _diagUpdateCount);
+#endif
             // A supplementary feature cache must not prevent authorization/chat
             // updates from reaching the established receive pipeline on the phone.
             try { ModernFeatures.Update(update); }
@@ -2136,7 +2142,9 @@ namespace Amugram.Services
             }
             else if (update is UpdateChatAddedToList updateChatAddedToList)
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 Interlocked.Increment(ref _diagChatAddedCount);
+#endif
             }
             else if (update is UpdateChatRemovedFromList updateChatRemovedFromList)
             {
@@ -2144,7 +2152,9 @@ namespace Amugram.Services
             }
             else if (update is UpdateChatPosition updateChatPosition)
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 Interlocked.Increment(ref _diagChatPositionCount);
+#endif
                 if (_chats.TryGetValue(updateChatPosition.ChatId, out Chat value))
                 {
                     Monitor.Enter(value);
@@ -2316,7 +2326,9 @@ namespace Amugram.Services
             }
             else if (update is UpdateNewChat updateNewChat)
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 Interlocked.Increment(ref _diagNewChatCount);
+#endif
                 if (_chats.TryGetValue(updateNewChat.Chat.Id, out var oldChat) &&
                     oldChat.Type is ChatTypePrivate oldPeer &&
                     (!(updateNewChat.Chat.Type is ChatTypePrivate newPeer) || newPeer.UserId != oldPeer.UserId))
@@ -2325,7 +2337,11 @@ namespace Amugram.Services
                 _chats[updateNewChat.Chat.Id] = updateNewChat.Chat;
                 if (updateNewChat.Chat.Type is ChatTypePrivate privatePeer)
                     _privateChatByUser[privatePeer.UserId] = updateNewChat.Chat.Id;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                // ConcurrentDictionary.Count acquires all bucket locks. This
+                // count is diagnostic only and is unnecessary for chat caching.
                 Interlocked.Exchange(ref _diagCachedChatCount, _chats.Count);
+#endif
 
                 Monitor.Enter(updateNewChat.Chat);
                 SetChatPositions(updateNewChat.Chat, updateNewChat.Chat.Positions);

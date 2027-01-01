@@ -19,13 +19,13 @@ $content = $style.SelectSingleNode(".//*[local-name()='ScrollViewer' and @*[loca
 $placeholder = $style.SelectSingleNode(".//*[local-name()='TextBlock' and @*[local-name()='Name']='PlaceholderTextContentPresenter']")
 $delete = $style.SelectSingleNode(".//*[local-name()='Button' and @*[local-name()='Name']='DeleteButton']")
 $visible = $style.SelectSingleNode(".//*[local-name()='VisualState' and @*[local-name()='Name']='ButtonVisible']")
-if ($null -eq $content -or $content.HasAttribute('VerticalAlignment') -or
+if ($null -eq $content -or $content.GetAttribute('VerticalContentAlignment') -ne '{TemplateBinding VerticalContentAlignment}' -or
     $content.HasAttribute('Height') -or $content.GetAttribute('Margin') -ne '{TemplateBinding BorderThickness}' -or
     $content.GetAttribute('Padding') -ne '{TemplateBinding Padding}' -or
     $content.GetAttribute('Foreground') -ne '{TemplateBinding Foreground}' -or
     $content.GetAttribute('FontSize') -ne '{TemplateBinding FontSize}' -or
     $content.GetAttribute('FontFamily') -ne '{TemplateBinding FontFamily}' -or
-    $null -eq $placeholder -or $placeholder.HasAttribute('VerticalAlignment') -or
+    $null -eq $placeholder -or $placeholder.GetAttribute('VerticalAlignment') -ne 'Center' -or
     $placeholder.GetAttribute('Margin') -ne '{TemplateBinding BorderThickness}' -or
     $placeholder.GetAttribute('Padding') -ne '{TemplateBinding Padding}' -or
     $placeholder.GetAttribute('Text') -ne '{TemplateBinding PlaceholderText}' -or

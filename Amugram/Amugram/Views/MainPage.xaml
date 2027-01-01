@@ -423,6 +423,7 @@
                          chats/settings just like Telegram's collapsed call surface. -->
                     <Border
                         x:Name="GlobalGroupCallBar"
+                        x:Load="False"
                         Canvas.ZIndex="20"
                         Visibility="Collapsed"
                         Height="56"
@@ -728,7 +729,7 @@
                             </TextBox.Header>
                         </TextBox>
 
-                        <Grid x:Name="ManagePanel" Background="{ThemeResource PageHeaderBackgroundBrush}" Visibility="Collapsed" Grid.ColumnSpan="3" Grid.RowSpan="3">
+                        <Grid x:Name="ManagePanel" x:Load="False" Background="{ThemeResource PageHeaderBackgroundBrush}" Visibility="Collapsed" Grid.ColumnSpan="3" Grid.RowSpan="3">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -1142,7 +1143,7 @@
                                         <RowDefinition/>
                                     </Grid.RowDefinitions>
 
-                    <Border x:Name="StoriesStripHost" Height="86"
+                    <Border x:Name="StoriesStripHost" x:Load="False" Height="86"
                         Grid.Row="0"
                         Visibility="Collapsed"
                         ManipulationMode="TranslateY"
@@ -1312,6 +1313,7 @@
                                                     <Border x:Name="ArchivedChatsPanel">
                                                     <cells:ChatCell
                                                         x:Name="ArchivedChats"
+                                                        x:Load="False"
                                                         Click="ArchivedChats_Click"
                                                         ContextRequested="ArchivedChats_ContextRequested"
                                                         Visibility="Collapsed"
@@ -1323,6 +1325,8 @@
                                                 <Border VerticalAlignment="Bottom">
                                                     <Border x:Name="ArchivedChatsCompactPanel" Background="{ThemeResource PageBackgroundDarkBrush}">
                                                         <cells:ChatCell
+                                                            x:Name="ArchivedChatsCompact"
+                                                            x:Load="False"
                                                             Content="{CustomResource ArchivedChats}"
                                                             Click="ArchivedChats_Click"
                                                             ContextRequested="ArchivedChats_ContextRequested"

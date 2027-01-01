@@ -154,9 +154,9 @@ namespace Amugram.ViewModels
 
 
 
-        protected readonly StickerDrawerViewModel _stickers;
+        private StickerDrawerViewModel _stickers;
 
-        protected readonly AnimationDrawerViewModel _animations;
+        private AnimationDrawerViewModel _animations;
 
 
 
@@ -211,10 +211,6 @@ namespace Amugram.ViewModels
 
 
             //_stickers = new DialogStickersViewModel(protoService, cacheService, settingsService, aggregator);
-
-            _stickers = StickerDrawerViewModel.GetForCurrentView(protoService.SessionId);
-
-            _animations = AnimationDrawerViewModel.GetForCurrentView(protoService.SessionId);
 
 
 
@@ -478,9 +474,9 @@ namespace Amugram.ViewModels
 
 
 
-                _stickers.Dispatcher = value;
+                if (_stickers != null) _stickers.Dispatcher = value;
 
-                _animations.Dispatcher = value;
+                if (_animations != null) _animations.Dispatcher = value;
 
             }
 
@@ -1435,7 +1431,7 @@ namespace Amugram.ViewModels
 
 
 
-                    var replied = messagesValue.OrderByDescending(x => x.Id).Select(x => _messageFactory.Create(this, x)).ToList();
+                    var replied = CreateOrderedMessages(messagesValue, descending: true);
 
                     await ProcessMessagesAsync(chat, replied);
 
@@ -1684,7 +1680,7 @@ namespace Amugram.ViewModels
 
 
 
-                    var replied = messagesValue.OrderBy(x => x.Id).Select(x => _messageFactory.Create(this, x)).ToList();
+                    var replied = CreateOrderedMessages(messagesValue, descending: false);
 
                     await ProcessMessagesAsync(chat, replied);
 
@@ -2534,7 +2530,7 @@ namespace Amugram.ViewModels
 
 
 
-                var replied = messagesValue.OrderByDescending(x => x.Id).Select(x => _messageFactory.Create(this, x)).ToList();
+                var replied = CreateOrderedMessages(messagesValue, descending: true);
 
 
 
@@ -2578,6 +2574,12 @@ namespace Amugram.ViewModels
 
 
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        // Monotonic timestamps for a single navigation, shared with the view.
+        internal long DiagnosticNavigationRequested { get; set; }
+        internal long DiagnosticNavigationStarted { get; private set; }
+        internal long DiagnosticHistoryReady { get; private set; }
+#endif
         private static int _slowFirstSliceSamples;
 
         public async Task LoadMessageSliceAsync(long? previousId, long maxId, VerticalAlignment alignment = VerticalAlignment.Center, double? pixel = null, ScrollIntoViewAlignment? direction = null, bool? disableAnimation = null, bool second = false)
@@ -2643,6 +2645,9 @@ namespace Amugram.ViewModels
             if (already != null)
 
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                var cachedNavigation = DiagnosticNavigationStarted;
+#endif
 
                 var field = ListField;
 
@@ -2653,6 +2658,14 @@ namespace Amugram.ViewModels
                     await field.ScrollToItem(already, alignment, alignment == VerticalAlignment.Center, pixel, direction ?? ScrollIntoViewAlignment.Leading, disableAnimation);
 
                 }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                if (!second && cachedNavigation != 0 && cachedNavigation == DiagnosticNavigationStarted && already.ChatId == _chat?.Id)
+                {
+                    DiagnosticHistoryReady = System.Diagnostics.Stopwatch.GetTimestamp();
+                    Amugram.Common.StartupDiagnostics.Trace("chat.timeline.historyCached navMs="
+                        + ((DiagnosticHistoryReady - cachedNavigation) * 1000L / System.Diagnostics.Stopwatch.Frequency));
+                }
+#endif
 
 
 
@@ -2764,6 +2777,9 @@ namespace Amugram.ViewModels
 
 
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                var requestAt = firstSliceStart != 0 ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
                 var send = ProtoService.SendAsync(func);
 
 
@@ -2777,6 +2793,9 @@ namespace Amugram.ViewModels
                 var response = await send;
 #if DEBUG || AMUGRAM_DIAGNOSTICS
                 var responseAt = firstSliceStart != 0 ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+                if (requestAt != 0)
+                    Amugram.Common.StartupDiagnostics.Trace("chat.historyRequest ms=" +
+                        (int)((responseAt - requestAt) * 1000.0 / System.Diagnostics.Stopwatch.Frequency));
 #endif
                 var messagesValue = response.GetMessagesCompat();
 
@@ -2980,7 +2999,19 @@ namespace Amugram.ViewModels
 
                     MigratedChat = null;
 
-                    Items.ReplaceWith(replied);
+                    Items.ReplaceHistory(replied);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    if (!second && DiagnosticNavigationStarted != 0)
+                    {
+                        var ready = System.Diagnostics.Stopwatch.GetTimestamp();
+                        if (ready >= DiagnosticNavigationStarted)
+                        {
+                            DiagnosticHistoryReady = ready;
+                            Amugram.Common.StartupDiagnostics.Trace("chat.timeline.historyReady navMs="
+                                + ((ready - DiagnosticNavigationStarted) * 1000L / System.Diagnostics.Stopwatch.Frequency));
+                        }
+                    }
+#endif
 
 
 
@@ -3293,6 +3324,40 @@ namespace Amugram.ViewModels
 
 
 
+        private List<MessageViewModel> CreateOrderedMessages(IList<Message> messages, bool descending)
+        {
+            // TDLib normally returns newest first. Avoid allocating a sorting
+            // buffer and LINQ iterators for the common ordered page.
+            bool newestFirst = true;
+            bool oldestFirst = true;
+            for (int i = 1; i < messages.Count; i++)
+            {
+                newestFirst &= messages[i - 1].Id > messages[i].Id;
+                oldestFirst &= messages[i - 1].Id < messages[i].Id;
+                if (!newestFirst && !oldestFirst)
+                    break;
+            }
+
+            var result = new List<MessageViewModel>(messages.Count);
+            if ((descending && newestFirst) || (!descending && oldestFirst))
+            {
+                for (int i = 0; i < messages.Count; i++)
+                    result.Add(_messageFactory.Create(this, messages[i]));
+            }
+            else if ((descending && oldestFirst) || (!descending && newestFirst))
+            {
+                for (int i = messages.Count - 1; i >= 0; i--)
+                    result.Add(_messageFactory.Create(this, messages[i]));
+            }
+            else
+            {
+                // Preserve stable ordering for equal IDs or unordered responses.
+                var ordered = descending ? messages.OrderByDescending(x => x.Id) : messages.OrderBy(x => x.Id);
+                foreach (var message in ordered)
+                    result.Add(_messageFactory.Create(this, message));
+            }
+            return result;
+        }
         protected Task ProcessMessagesAsync(Chat chat, IList<MessageViewModel> messages)
 
         {
@@ -3348,6 +3413,10 @@ namespace Amugram.ViewModels
             var hasAnimatedSet = ProtoService.TryGetAnimatedSet(AnimatedSetType.Emoji, out StickerSet set);
 
             var warmAnimatedSet = false;
+            // Scope the index to this slice so a refreshed sticker set cannot leave stale entries.
+            Dictionary<string, Sticker> animatedEmojiIndex = null;
+            string firstAnimatedEmoji = null;
+            Sticker firstAnimatedSticker = null;
 
 
 
@@ -3383,7 +3452,8 @@ namespace Amugram.ViewModels
 
                 // Custom emoji fallback text can be a letter rather than Unicode
                 // emoji. Count the actual entities before testing fallback glyphs.
-                if (message.Content is MessageText customText && customText.Text?.Entities != null)
+                if (message.Content is MessageText customText && customText.Text?.Entities != null
+                    && customText.Text.Entities.Count > 0 && customText.Text.Entities.Count <= 3)
                 {
                     var entities = customText.Text.Entities.OrderBy(entity => entity.Offset).ToArray();
                     var position = 0;
@@ -3445,22 +3515,43 @@ namespace Amugram.ViewModels
 
                     var emoji = Emoji.RemoveModifiers(text.Text.Text, false);
 
-                    foreach (var sticker in set.Stickers)
-
+                    Sticker matchingSticker;
+                    if (firstAnimatedEmoji == null)
                     {
-
-                        var stickerEmoji = Emoji.RemoveModifiers(sticker.Emoji, false);
-
-                        if (string.Equals(stickerEmoji, emoji, StringComparison.OrdinalIgnoreCase))
-
+                        // A single emoji needs only the original short-circuit search.
+                        firstAnimatedEmoji = emoji;
+                        foreach (var sticker in set.Stickers)
                         {
-
-                            message.GeneratedContent = new MessageSticker(sticker, false);
-
-                            break;
-
+                            if (sticker?.Emoji != null && string.Equals(Emoji.RemoveModifiers(sticker.Emoji, false), emoji, StringComparison.OrdinalIgnoreCase))
+                            {
+                                firstAnimatedSticker = sticker;
+                                break;
+                            }
                         }
-
+                        matchingSticker = firstAnimatedSticker;
+                    }
+                    else if (string.Equals(firstAnimatedEmoji, emoji, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchingSticker = firstAnimatedSticker;
+                    }
+                    else
+                    {
+                        if (animatedEmojiIndex == null)
+                        {
+                            animatedEmojiIndex = new Dictionary<string, Sticker>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var sticker in set.Stickers)
+                            {
+                                if (sticker?.Emoji == null) continue;
+                                var key = Emoji.RemoveModifiers(sticker.Emoji, false);
+                                // The old linear search selected the first matching sticker.
+                                if (!animatedEmojiIndex.ContainsKey(key)) animatedEmojiIndex.Add(key, sticker);
+                            }
+                        }
+                        animatedEmojiIndex.TryGetValue(emoji, out matchingSticker);
+                    }
+                    if (matchingSticker != null)
+                    {
+                        message.GeneratedContent = new MessageSticker(matchingSticker, false);
                     }
 
                 }
@@ -3737,69 +3828,69 @@ namespace Amugram.ViewModels
 
                 {
 
-                    if (textMessage.LinkPreview?.GetAnimation() != null)
+                    if (textMessage.LinkPreview?.GetAnimation() is var previewAnimation && previewAnimation != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetAnimation();
+                        content = previewAnimation;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetAudio() != null)
+                    else if (textMessage.LinkPreview?.GetAudio() is var previewAudio && previewAudio != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetAudio();
+                        content = previewAudio;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetDocument() != null)
+                    else if (textMessage.LinkPreview?.GetDocument() is var previewDocument && previewDocument != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetDocument();
+                        content = previewDocument;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetSticker() != null)
+                    else if (textMessage.LinkPreview?.GetSticker() is var previewSticker && previewSticker != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetSticker();
+                        content = previewSticker;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetVideo() != null)
+                    else if (textMessage.LinkPreview?.GetVideo() is var previewVideo && previewVideo != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetVideo();
+                        content = previewVideo;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetVideoNote() != null)
+                    else if (textMessage.LinkPreview?.GetVideoNote() is var previewVideoNote && previewVideoNote != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetVideoNote();
+                        content = previewVideoNote;
 
                     }
 
-                    else if (textMessage.LinkPreview?.GetVoiceNote() != null)
+                    else if (textMessage.LinkPreview?.GetVoiceNote() is var previewVoiceNote && previewVoiceNote != null)
 
                     {
 
-                        content = textMessage.LinkPreview.GetVoiceNote();
+                        content = previewVoiceNote;
 
                     }
 
                     // PHOTO SHOULD ALWAYS BE AT THE END!
 
-                    else if (textMessage?.LinkPreview?.GetPhoto() != null)
+                    else if (textMessage.LinkPreview?.GetPhoto() is var previewPhoto && previewPhoto != null)
 
                     {
 
-                        content = textMessage?.LinkPreview?.GetPhoto();
+                        content = previewPhoto;
 
                     }
 
@@ -4087,9 +4178,9 @@ namespace Amugram.ViewModels
 
             updated = null;
 
-            var groups = new Dictionary<long, Tuple<MessageViewModel, MessageAlbum>>();
+            Dictionary<long, Tuple<MessageViewModel, MessageAlbum>> groups = null;
 
-            var newGroups = new Dictionary<long, long>();
+            Dictionary<long, long> newGroups = null;
 
 
 
@@ -4108,6 +4199,12 @@ namespace Amugram.ViewModels
                 }
 
 
+
+                if (groups == null)
+                {
+                    groups = new Dictionary<long, Tuple<MessageViewModel, MessageAlbum>>();
+                    newGroups = new Dictionary<long, long>();
+                }
 
                 var groupedId = message.MediaAlbumId;
 
@@ -4191,6 +4288,12 @@ namespace Amugram.ViewModels
 
 
 
+            // Most history slices contain no albums. Avoid allocating their maps.
+            if (groups == null)
+            {
+                return;
+            }
+
             foreach (var group in groups.Values)
 
             {
@@ -4239,13 +4342,14 @@ namespace Amugram.ViewModels
 
         {
 
+            Dictionary<long, MessageViewModel> localMessages = null;
             foreach (var message in slice)
 
             {
 
                 var thread = _thread;
 
-                if (thread?.ChatId == message.ReplyInChatId &&
+                if (thread?.Messages?.Count > 0 && thread.ChatId == message.ReplyInChatId &&
 
                     thread?.Messages[thread.Messages.Count - 1].Id == message.ReplyToMessageId)
 
@@ -4259,6 +4363,34 @@ namespace Amugram.ViewModels
 
 
 
+                // A regular same-chat reply can already be present in this
+                // history slice. Resolve it locally before issuing a TDLib
+                // request. Keep special service replies on GetRepliedMessage.
+                var replyId = message.ReplyToMessageId;
+                if (replyId > 0 && (message.ReplyInChatId == 0 || message.ReplyInChatId == message.ChatId)
+                    && !(message.Content is MessagePinMessage)
+                    && !(message.Content is MessageGameScore)
+                    && !(message.Content is MessagePaymentSuccessful))
+                {
+                    if (localMessages == null)
+                    {
+                        localMessages = new Dictionary<long, MessageViewModel>();
+                        foreach (var candidate in slice)
+                        {
+                            if (candidate.ChatId == chat.Id && candidate.Id > 0)
+                                localMessages[candidate.Id] = candidate;
+                        }
+                    }
+
+                    if (localMessages.TryGetValue(replyId, out var local) && local.ChatId == message.ChatId
+                        && !ReferenceEquals(local, message))
+                    {
+                        message.ReplyToMessage = _messageFactory.Create(this, local.Get());
+                        message.ReplyToMessageState = ReplyToMessageState.None;
+                        BeginOnUIThread(() => Handle(message, bubble => bubble.UpdateMessageReply(message), service => service.UpdateMessage(message)));
+                        continue;
+                    }
+                }
                 if (message.ReplyToMessageId != 0 ||
 
                     message.Content is MessagePinMessage ||
@@ -4315,6 +4447,8 @@ namespace Amugram.ViewModels
 
 #if DEBUG || AMUGRAM_DIAGNOSTICS
             var chatNavigationStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            DiagnosticNavigationStarted = chatNavigationStarted;
+            DiagnosticHistoryReady = 0;
             Amugram.Common.StartupDiagnostics.Trace("chat.nav.begin mode=" + mode);
 #endif
 
@@ -6486,6 +6620,19 @@ namespace Amugram.ViewModels
 
         {
 
+            // Opening a chat does not require either drawer. Resolve the
+            // per-view models only when the user opens the sticker panel.
+            if (_stickers == null)
+            {
+                _stickers = StickerDrawerViewModel.GetForCurrentView(ProtoService.SessionId);
+                _stickers.Dispatcher = base.Dispatcher;
+            }
+            if (_animations == null)
+            {
+                _animations = AnimationDrawerViewModel.GetForCurrentView(ProtoService.SessionId);
+                _animations.Dispatcher = base.Dispatcher;
+            }
+
             _stickers.SyncStickers(_chat);
 
             _animations.Update();
@@ -8026,6 +8173,48 @@ namespace Amugram.ViewModels
 
         public Action<IEnumerable<MessageViewModel>> AttachChanged;
 
+        private bool _replacingHistory;
+
+        // A reset replaces every visible container. Compute grouping normally,
+        // but publish the count and collection reset only after the slice is ready.
+        internal void ReplaceHistory(IEnumerable<MessageViewModel> items)
+        {
+            if (items == null)
+                throw new ArgumentNullException(nameof(items));
+
+            _replacingHistory = true;
+            try
+            {
+                using (SuppressEvents())
+                {
+                    Clear();
+                    foreach (var item in items)
+                        Add(item);
+                }
+            }
+            finally
+            {
+                _replacingHistory = false;
+            }
+
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Count"));
+            base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs("Item[]"));
+            RaiseCollectionChanged(new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
+                System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+
+        protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (!_replacingHistory)
+                base.OnPropertyChanged(e);
+        }
+
+        protected override void ClearItems()
+        {
+            _messages.Clear();
+            base.ClearItems();
+        }
+
 
 
         //~MessageCollection()
@@ -8112,7 +8301,7 @@ namespace Amugram.ViewModels
 
 
 
-            AttachChanged?.Invoke(new[]
+            if (!_replacingHistory) AttachChanged?.Invoke(new[]
 
             {
 

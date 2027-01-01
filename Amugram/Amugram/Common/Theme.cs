@@ -21,7 +21,7 @@ namespace Amugram.Common
 
         private readonly ApplicationDataContainer isolatedStore;
         private readonly List<WeakReference<ResourceDictionary>> _outgoing = new List<WeakReference<ResourceDictionary>>();
-        private readonly Dictionary<string, SolidColorBrush> _paletteBrushes = new Dictionary<string, SolidColorBrush>();
+        private Dictionary<string, SolidColorBrush> _paletteBrushes;
         private static int _externalResourceFailures;
         internal ElementTheme AppliedMode { get; private set; }
 
@@ -92,7 +92,13 @@ namespace Amugram.Common
             var settings = SettingsService.Current.Appearance;
             if (settings.RequestedThemeType == TelegramThemeType.Custom && File.Exists(settings.RequestedThemeCustom))
             {
-                InitializeCustom(settings.RequestedThemeCustom);
+                // Reading a user theme from storage can stall the UI dispatcher on
+                // W10M. Parse the file on a worker and apply XAML resources here.
+                var path = settings.RequestedThemeCustom;
+                var flags = settings.RequestedTheme == ElementTheme.Light ? TelegramTheme.Light : TelegramTheme.Dark;
+                var values = await Task.Run(() => ReadCustomPalette(path, flags));
+                await ApplyPaletteForStartupAsync(values, false);
+                UpdateCustomTitleBar();
                 return;
             }
 
@@ -112,10 +118,15 @@ namespace Amugram.Common
 
         private void InitializeCustom(string path)
         {
+            var flags = SettingsService.Current.Appearance.RequestedTheme == ElementTheme.Light ? TelegramTheme.Light : TelegramTheme.Dark;
+            Update(ReadCustomPalette(path, flags));
+            UpdateCustomTitleBar();
+        }
+
+        private static Dictionary<string, Color> ReadCustomPalette(string path, TelegramTheme flags)
+        {
             var lines = File.ReadAllLines(path);
             var dict = new Dictionary<string, Color>();
-
-            var flags = SettingsService.Current.Appearance.RequestedTheme == ElementTheme.Light ? TelegramTheme.Light : TelegramTheme.Dark;
 
             foreach (var line in lines)
             {
@@ -161,8 +172,11 @@ namespace Amugram.Common
                 }
             }
 
-            Update(dict);
+            return dict;
+        }
 
+        private static void UpdateCustomTitleBar()
+        {
             if (ApiInfo.HasStatusBar)
             {
                 try
@@ -246,7 +260,17 @@ namespace Amugram.Common
             var dictionaryTicks = measurePhases ? ownedStarted - dictionaryStarted : 0L;
             long externalTicks = 0;
             var externalKeys = 0;
+            long brushCreateTicks = 0;
+            long resourceInsertTicks = 0;
 #endif
+            // Snapshot the outer theme dictionaries once. Enumerating WinRT values
+            // for every application brush adds dispatcher work during cold start.
+            var applicationThemeDictionaries = Application.Current.Resources.ThemeDictionaries.Values
+                .OfType<ResourceDictionary>().ToArray();
+            // The complete palette size is known before creating the live brushes.
+            // Avoid repeated dictionary growth on the UI thread during startup.
+            if (_paletteBrushes == null)
+                _paletteBrushes = new Dictionary<string, SolidColorBrush>(palette.Count);
             foreach (var item in palette)
             {
                 object resource;
@@ -259,20 +283,40 @@ namespace Amugram.Common
                         // Most palette brushes use full opacity. Initialize their
                         // color in one native brush construction and avoid a second
                         // WinRT property write for the default opacity on cold start.
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                        var brushStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
                         brush = new SolidColorBrush(item.Value.Color);
                         if (item.Value.Opacity != 1)
                             brush.Opacity = item.Value.Opacity;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                        if (measurePhases) brushCreateTicks += System.Diagnostics.Stopwatch.GetTimestamp() - brushStarted;
+                        var insertStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
                         this[item.Key] = brush;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                        if (measurePhases) resourceInsertTicks += System.Diagnostics.Stopwatch.GetTimestamp() - insertStarted;
+#endif
                         _paletteBrushes.Add(item.Key, brush);
                     }
                     else
                     {
-                        brush.Color = item.Value.Color;
-                        brush.Opacity = item.Value.Opacity;
+                        // Avoid invalidating every XAML consumer when the palette is unchanged.
+                        if (!brush.Color.Equals(item.Value.Color)) brush.Color = item.Value.Color;
+                        if (brush.Opacity != item.Value.Opacity) brush.Opacity = item.Value.Opacity;
                     }
                     resource = brush;
                 }
-                else resource = this[item.Key] = item.Value.Color;
+                else
+                {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    var insertStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+#endif
+                    resource = this[item.Key] = item.Value.Color;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    if (measurePhases) resourceInsertTicks += System.Diagnostics.Stopwatch.GetTimestamp() - insertStarted;
+#endif
+                }
                 // StaticResource aliases can share ONE brush across unrelated
                 // keys (including Transparent). Never recolor framework/merged
                 // brushes by alias: the last key would change every other user.
@@ -282,7 +326,7 @@ namespace Amugram.Common
 #if DEBUG || AMUGRAM_DIAGNOSTICS
                     var externalStarted = measurePhases ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
 #endif
-                    foreach (var dictionary in Application.Current.Resources.ThemeDictionaries.Values.OfType<ResourceDictionary>())
+                    foreach (var dictionary in applicationThemeDictionaries)
                         UpdateExistingResource(dictionary, item.Key, resource);
 #if DEBUG || AMUGRAM_DIAGNOSTICS
                     if (measurePhases)
@@ -314,6 +358,8 @@ namespace Amugram.Common
                 StartupDiagnostics.Trace("theme.palette.apply.phases dictionaryMs=" + PalettePhaseMilliseconds(dictionaryTicks)
                     + " dictionaryLoaded=" + loadDictionary
                     + " ownedMs=" + PalettePhaseMilliseconds(ownedDone - ownedStarted - externalTicks)
+                    + " brushCreateMs=" + PalettePhaseMilliseconds(brushCreateTicks)
+                    + " resourceInsertMs=" + PalettePhaseMilliseconds(resourceInsertTicks)
                     + " externalMs=" + PalettePhaseMilliseconds(externalTicks) + " externalKeys=" + externalKeys
                     + " outgoingMs=" + PalettePhaseMilliseconds(outgoingTicks) + " resources=" + palette.Count);
             }
@@ -336,8 +382,10 @@ namespace Amugram.Common
             {
                 if (dictionary.ContainsKey(key) && dictionary[key] is SolidColorBrush existing && !ReferenceEquals(existing, brush))
                 {
-                    existing.Color = brush.Color;
-                    existing.Opacity = brush.Opacity;
+                    var color = brush.Color;
+                    var opacity = brush.Opacity;
+                    if (!existing.Color.Equals(color)) existing.Color = color;
+                    if (existing.Opacity != opacity) existing.Opacity = opacity;
                 }
             }
             catch (Exception ex)

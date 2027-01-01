@@ -37,6 +37,8 @@ namespace Amugram.Common
 {
     public static class Extensions
     {
+        private static ResourceDictionary _teachingTipResources;
+
         public static async Task<StorageMedia> PickSingleMediaAsync(this FileOpenPicker picker)
         {
             var file = await picker.PickSingleFileAsync();
@@ -81,8 +83,18 @@ namespace Amugram.Common
             {
                 TextWrapping = TextWrapping.Wrap
             };
+            // The custom template is needed only when a tip is actually shown.
+            if (_teachingTipResources == null)
+            {
+                _teachingTipResources = new ResourceDictionary
+                {
+                    Source = new Uri("ms-appx:///Themes/TeachingTip.xaml")
+                };
+            }
+
             var tip = new Microsoft.UI.Xaml.Controls.TeachingTip
             {
+                Style = (Style)_teachingTipResources["DefaultTeachingTipStyle"],
                 Target = target,
                 PreferredPlacement = placement,
                 IsLightDismissEnabled = true,

@@ -179,6 +179,7 @@ void VwWebAppFrameObserver::DidCreateScriptContext(
           static_cast<v8::PropertyAttribute>(v8::ReadOnly | v8::DontDelete))
       .FromMaybe(false);
 
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   // Sample the authorized main-frame isolate after startup, without
   // collecting garbage or reading page data. Navigation invalidates the weak
   // pointers, and SampleHeap checks the document again on the renderer thread.
@@ -194,6 +195,7 @@ void VwWebAppFrameObserver::DidCreateScriptContext(
         FROM_HERE, base::BindOnce(&VwWebAppFrameObserver::SnapshotCapabilities,
                                   weak_factory_.GetWeakPtr()), base::Seconds(seconds));
   }
+#endif
 
   const bool wasm_available = context->Global()
       ->HasOwnProperty(context, V8String(isolate, "WebAssembly"))
@@ -280,7 +282,11 @@ void VwWebAppFrameObserver::InstallDiagnostics(v8::Local<v8::Context> context) {
       !add->IsFunction() ||
       !v8::Function::New(context, &VwWebAppFrameObserver::RuntimeError, data).ToLocal(&listener))
     return;
+#if defined(AMUGRAM_ENGINE_RELEASE)
+  for (const char* type : {"error"}) {
+#else
   for (const char* type : {"error", "unhandledrejection"}) {
+#endif
     v8::Local<v8::Value> args[] = {V8String(isolate, type), listener, v8::True(isolate)};
     if (add.As<v8::Function>()->Call(context, context->Global(), 3, args).IsEmpty())
       errors.Reset();
@@ -306,6 +312,16 @@ void VwWebAppFrameObserver::RuntimeError(
   v8::Local<v8::Value> trusted, type, target, tag;
   if (!get(event, "isTrusted", &trusted) || !trusted->IsTrue() ||
       !get(event, "type", &type) || !type->IsString()) return;
+#if defined(AMUGRAM_ENGINE_RELEASE)
+  // The trusted script-error listener also supplies the bundled Telegram SDK
+  // fallback. Keep that behavior while omitting diagnostic classification.
+  if (type->StrictEquals(V8String(isolate, "error")) &&
+      get(event, "target", &target) && target->IsObject() &&
+      get(target.As<v8::Object>(), "tagName", &tag) &&
+      tag->StrictEquals(V8String(isolate, "SCRIPT")))
+    self->QueueBundledSdk(context, event, target.As<v8::Object>());
+  return;
+#else
   unsigned kind = 0, category = 5;
   if (type->StrictEquals(V8String(isolate, "unhandledrejection"))) {
     kind = 1;
@@ -437,6 +453,7 @@ void VwWebAppFrameObserver::RuntimeError(
   const char* const kinds[] = {"error", "rejection", "script"};
   const char* const categories[] = {"wasm", "syntax", "reference", "type", "security", "other"};
   NoteF("webapp: runtime kind=%s category=%s", kinds[kind], categories[category]);
+#endif
 }
 
 // One read-only sample per authorized document. Do not execute page script,

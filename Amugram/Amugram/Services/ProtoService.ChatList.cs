@@ -100,7 +100,15 @@ namespace Amugram.Services
             return GetChatListAsyncImpl(chatList, offset, limit, false);
         }
 
-        private async Task<Chats> GetChatListAsyncImpl(ChatList chatList, int offset, int limit, bool reentrancy)
+        private Task WarmMainChatListAsync()
+        {
+            // Warm only the first row. The visible chat collection fills the
+            // remaining page after its first-row render gate. Loading the tail
+            // here competes with cold XAML layout and duplicates that request.
+            return GetChatListAsync(new ChatListMain(), 0, 1);
+        }
+
+        private async Task<Chats> GetChatListAsyncImpl(ChatList chatList, int offset, int limit, bool reentrancy, bool retryShared = true)
         {
             if (offset < 0)
             {
@@ -121,6 +129,7 @@ namespace Amugram.Services
             bool hasKnownSlice;
             bool initialized;
             bool ownsLoad = false;
+            int coveredBefore;
             TaskCompletionSource<BaseObject> pendingLoad = null;
             Chats knownSlice = null;
 
@@ -133,6 +142,7 @@ namespace Amugram.Services
                 // Their count does not establish that the ordered prefix is loaded.
                 initialized = _initializedChatLists.Contains(listId) || haveFullList;
                 var loadedCount = _loadedChatListCounts.TryGetValue(listId, out var loaded) ? loaded : 0;
+                coveredBefore = initialized ? Math.Max(sorted.Count, loadedCount) : 0;
                 // LoadChats may return Ok before all UpdateNewChat positions have
                 // reached this cache. Count the successful request as covered so
                 // another caller cannot immediately issue the same load and get
@@ -169,24 +179,49 @@ namespace Amugram.Services
                     // screen. Start its tail fill away from the XAML dispatcher
                     // so TDLib request setup and completion cannot compete with
                     // the first chat row.
-                    _ = Task.Run(() => LoadChatListAsync(chatList, listId, count, pendingLoad));
+                    _ = Task.Run(() => LoadChatListAsync(chatList, listId, count, coveredBefore, pendingLoad));
                 }
                 else
                 {
-                    _ = LoadChatListAsync(chatList, listId, count, pendingLoad);
+                    _ = LoadChatListAsync(chatList, listId, count, coveredBefore, pendingLoad);
                 }
             }
 
             // Cached rows can be shown while the shared request fills the rest.
-            if (knownSlice != null) return knownSlice;
+            // If this request joined the one-row warmup, ensure the larger
+            // requested page is still filled after that smaller request ends.
+            if (knownSlice != null)
+            {
+                if (!ownsLoad && pendingLoad != null && retryShared)
+                    _ = ContinueChatListLoadAsync(pendingLoad.Task, chatList, offset, limit);
+                return knownSlice;
+            }
             if (pendingLoad == null)
                 return new Chats(haveFullList ? -1 : 0, new long[0]);
 
-            await pendingLoad.Task;
+            var result = await pendingLoad.Task;
+            // A larger request can join the initial one-chat warmup. Give it
+            // one chance to issue its own bounded load after that request.
+            // Never retry failures or repeatedly drain an unbounded page.
+            if (!ownsLoad && retryShared && result is Ok)
+                return await GetChatListAsyncImpl(chatList, offset, limit, false, false);
             return await GetChatListAsyncImpl(chatList, offset, limit, true);
         }
 
-        private async Task LoadChatListAsync(ChatList chatList, int listId, int count, TaskCompletionSource<BaseObject> pendingLoad)
+        private async Task ContinueChatListLoadAsync(Task<BaseObject> pending, ChatList chatList, int offset, int limit)
+        {
+            try
+            {
+                if (await pending.ConfigureAwait(false) is Ok)
+                    await GetChatListAsyncImpl(chatList, offset, limit, false).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Failure(ex, "Chat list continuation");
+            }
+        }
+
+        private async Task LoadChatListAsync(ChatList chatList, int listId, int count, int coveredBefore, TaskCompletionSource<BaseObject> pendingLoad)
         {
 #if DEBUG || AMUGRAM_DIAGNOSTICS
             var started = System.Diagnostics.Stopwatch.StartNew();
@@ -212,7 +247,7 @@ namespace Amugram.Services
                     {
                         _initializedChatLists.Add(listId);
                         var loadedCount = _loadedChatListCounts.TryGetValue(listId, out var previous) ? previous : 0;
-                        _loadedChatListCounts[listId] = Math.Max(loadedCount, count);
+                        _loadedChatListCounts[listId] = Math.Max(loadedCount, (int)Math.Min(int.MaxValue, (long)coveredBefore + count));
                     }
                 }
                 ApplyLoadChatsResult(listId, response);

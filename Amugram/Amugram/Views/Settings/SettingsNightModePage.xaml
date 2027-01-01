@@ -133,7 +133,7 @@
                     Padding="0,8,0,0"
                     Radius="{StaticResource AmugramMobileRadiusCard}">
 
-                    <CheckBox x:Name="AutoNightLocation"
+                    <CheckBox Style="{StaticResource AmugramSettingsNativeCheckBoxStyle}" x:Name="AutoNightLocation"
                               Content="{CustomResource AutoNightLocation}"
                               AutomationProperties.Name="{CustomResource AutoNightLocation}"
                               IsChecked="{x:Bind ViewModel.IsLocationBased, Mode=TwoWay}"

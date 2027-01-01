@@ -86,10 +86,101 @@ namespace Amugram.Views
 
         private bool _selectionFromItemClick;
         private string _chatTitleText = string.Empty;
+        private long _renderedTitleEmojiId;
+        private bool _hasRenderedChatTitle;
 
         private DispatcherTimer _slowModeTimer;
         private DateTime _slowModeExpiresAtUtc;
         private bool _isLoaded;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        private long _diagnosticRenderStart;
+        private long _diagnosticRenderNavigation;
+        private int _diagnosticRenderPasses;
+        private MessageViewModel _diagnosticRenderMessage;
+        private bool _diagnosticRenderSubscribed;
+
+        private void BeginDiagnosticRenderObservation()
+        {
+            EndDiagnosticRenderObservation();
+            Amugram.Controls.Messages.MessageBubble.ResetDiagnosticUpdateTiming();
+            _diagnosticRenderStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _diagnosticRenderNavigation = 0;
+            _diagnosticRenderPasses = 0;
+            _diagnosticRenderMessage = null;
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering += OnDiagnosticRendering;
+            _diagnosticRenderSubscribed = true;
+        }
+
+        private void EndDiagnosticRenderObservation()
+        {
+            if (!_diagnosticRenderSubscribed) return;
+            Windows.UI.Xaml.Media.CompositionTarget.Rendering -= OnDiagnosticRendering;
+            _diagnosticRenderSubscribed = false;
+        }
+
+        private void OnDiagnosticRendering(object sender, object args)
+        {
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            var frequency = System.Diagnostics.Stopwatch.Frequency;
+            if (!_isLoaded || now - _diagnosticRenderStart > 15L * frequency)
+            {
+                EndDiagnosticRenderObservation();
+                return;
+            }
+
+            var vm = ViewModel;
+            var navigation = vm?.DiagnosticNavigationStarted ?? 0;
+            var historyReady = vm?.DiagnosticHistoryReady ?? 0;
+            if (navigation == 0 || historyReady < navigation) return;
+            if (_diagnosticRenderNavigation != navigation)
+            {
+                _diagnosticRenderNavigation = navigation;
+                _diagnosticRenderPasses = 0;
+                _diagnosticRenderMessage = null;
+            }
+
+            var panel = Messages.ItemsPanelRoot as ItemsStackPanel;
+            MessageViewModel visibleMessage = null;
+            var first = panel?.FirstVisibleIndex ?? -1;
+            var last = panel?.LastVisibleIndex ?? -1;
+            for (int index = first; index >= 0 && index <= last; index++)
+            {
+                var container = Messages.ContainerFromIndex(index) as SelectorItem;
+                if (container == null || !(Messages.ItemFromContainer(container) is MessageViewModel message)) continue;
+                var root = container.ContentTemplateRoot as FrameworkElement;
+                var bubble = root as Amugram.Controls.Messages.MessageBubble
+                    ?? (root as Grid)?.FindName("Bubble") as Amugram.Controls.Messages.MessageBubble;
+                if (bubble != null && ReferenceEquals(bubble.Tag, message))
+                {
+                    visibleMessage = message;
+                    break;
+                }
+            }
+            if (visibleMessage == null)
+            {
+                _diagnosticRenderPasses = 0;
+                _diagnosticRenderMessage = null;
+                return;
+            }
+            if (!ReferenceEquals(_diagnosticRenderMessage, visibleMessage))
+            {
+                _diagnosticRenderMessage = visibleMessage;
+                _diagnosticRenderPasses = 0;
+            }
+
+            // Rendering is raised before submission. A second callback gives
+            // the populated container an opportunity to reach the compositor.
+            if (++_diagnosticRenderPasses < 2) return;
+            EndDiagnosticRenderObservation();
+            StartupDiagnostics.Trace("chat.timeline.renderOpportunity navMs="
+                + ((now - navigation) * 1000L / frequency)
+                + " afterHistoryMs=" + ((now - historyReady) * 1000L / frequency)
+                + " requestMs=" + (vm.DiagnosticNavigationRequested > 0 && vm.DiagnosticNavigationRequested <= navigation
+                    ? (now - vm.DiagnosticNavigationRequested) * 1000L / frequency : -1)
+                + DiagnosticContainerSummary(navigation)
+                + Amugram.Controls.Messages.MessageBubble.GetDiagnosticUpdateTiming());
+        }
+#endif
         private Visibility _contextMenuVisibilityBeforeRecording = Visibility.Collapsed;
         private Visibility _stickerVisibilityBeforeRecording = Visibility.Visible;
         private float? _attachButtonOffsetBeforeRecording;
@@ -180,17 +271,7 @@ namespace Amugram.Views
 #endif
             ViewModel.Sticker_Click = Stickers_ItemClick;
 
-            _autocompleteHandler = new AnimatedListHandler<Sticker>(ListAutocomplete);
-            _autocompleteHandler.DownloadFile = (id, sticker) =>
-            {
-                _viewModel?.ProtoService.DownloadFile(id, 1);
-            };
 
-            _autocompleteZoomer = new ZoomableListHandler(ListAutocomplete);
-            _autocompleteZoomer.Opening = _autocompleteHandler.UnloadVisibleItems;
-            _autocompleteZoomer.Closing = _autocompleteHandler.ThrottleVisibleItems;
-            _autocompleteZoomer.DownloadFile = fileId => ViewModel.ProtoService.DownloadFile(fileId, 32);
-            _autocompleteZoomer.GetEmojisAsync = fileId => ViewModel.ProtoService.SendAsync(new GetStickerEmojis(new InputFileId(fileId)));
 
             TextField.IsFormattingVisible = ViewModel.Settings.IsTextFormattingVisible;
 #if DEBUG
@@ -209,13 +290,8 @@ namespace Amugram.Views
             _typeToItemHashSetMapping.Add("ServiceMessageUnreadTemplate", new HashSet<SelectorItem>());
             _typeToItemHashSetMapping.Add("EmptyMessageTemplate", new HashSet<SelectorItem>());
 
-            _typeToTemplateMapping.Add("UserMessageTemplate", Resources["UserMessageTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("ChatFriendMessageTemplate", Resources["ChatFriendMessageTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("FriendMessageTemplate", Resources["FriendMessageTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("ServiceMessageTemplate", Resources["ServiceMessageTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("ServiceMessagePhotoTemplate", Resources["ServiceMessagePhotoTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("ServiceMessageUnreadTemplate", Resources["ServiceMessageUnreadTemplate"] as DataTemplate);
-            _typeToTemplateMapping.Add("EmptyMessageTemplate", Resources["EmptyMessageTemplate"] as DataTemplate);
+            // Resolve each message template only when its first container is
+            // realized. Most chats do not use every service-message template.
 
 #if DEBUG
             Amugram.Common.StartupDiagnostics.ChatStage = "V4";
@@ -650,6 +726,8 @@ namespace Amugram.Views
         {
             DataContext = _getViewModel(this);
             Bindings.Update();
+            if (CallbackQueryAnswerPanel != null || ViewModel.InformativeMessage != null)
+                UpdateCallbackQueryAnswer(null, ViewModel.InformativeMessage);
 
             ViewModel.TextField = TextField;
             ViewModel.ListField = Messages;
@@ -1011,6 +1089,9 @@ namespace Amugram.Views
             Amugram.Common.StartupDiagnostics.Stage("ChatView.loaded.begin");
 #endif
             _isLoaded = true;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            BeginDiagnosticRenderObservation();
+#endif
             if (btnVoiceMessage.IsRecording)
             {
                 _elapsedTimer.Start();
@@ -1049,11 +1130,15 @@ namespace Amugram.Views
 
 
             TextField.Focus(FocusState.Programmatic);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            StartupDiagnostics.Trace("chat.view.loaded.totalMs=" + loadedTimer.ElapsedMilliseconds);
+#endif
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
 #if DEBUG || AMUGRAM_DIAGNOSTICS
+            EndDiagnosticRenderObservation();
             Amugram.Common.StartupDiagnostics.Stage("ChatView.unloaded.begin");
             _firstVisibleChatPassId = 0;
 #endif
@@ -1063,6 +1148,7 @@ namespace Amugram.Views
                 btnVoiceMessage.CancelPendingRecording();
             }
             _isLoaded = false;
+            _scrollVisibility?.Cancel();
             _lastReportedVisibleChatId = 0;
             _lastReportedVisibleMessageIds = null;
             _dateHeaderTimer?.Stop();
@@ -1736,6 +1822,14 @@ namespace Amugram.Views
             if (chat == null)
             {
                 return;
+            }
+
+            // The attachment flyout and the mobile sticker/emoji panel occupy
+            // the same composer area. Close the panel without focusing the
+            // text field, which would bring the keyboard back up.
+            if (StickersPanel != null && (_stickersMode == StickersPanelMode.Overlay || _stickersMode == StickersPanelMode.Mobile))
+            {
+                Collapse_Click(StickersPanel, null);
             }
 
             var premium = CanUsePremiumComposerFeatures();
@@ -4181,37 +4275,32 @@ namespace Amugram.Views
             return type == DialogType.Pinned ? Strings.Resources.PinnedMessages : Strings.Resources.ChatHistory;
         }
 
+        // Avoid constructing the scroll viewer and formatted bot description for ordinary chats.
+        private bool IsBotIntroVisible(Visibility visibility) => visibility == Visibility.Visible;
+
         private Visibility ConvertPinnedHeaderVisibility(DialogType type)
         {
             return type == DialogType.Pinned ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private Visibility ConvertPinnedEmptyVisibility(DialogType type, int itemCount, bool isLoading)
+        private bool IsPinnedEmptyVisible(DialogType type, int itemCount, bool isLoading)
         {
-            return type == DialogType.Pinned && itemCount == 0 && !isLoading
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            return type == DialogType.Pinned && itemCount == 0 && !isLoading;
         }
 
-        private Visibility ConvertPinnedLoadingVisibility(DialogType type, int itemCount, bool isLoading)
+        private bool IsPinnedLoadingVisible(DialogType type, int itemCount, bool isLoading)
         {
-            return type == DialogType.Pinned && itemCount == 0 && isLoading
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            return type == DialogType.Pinned && itemCount == 0 && isLoading;
         }
 
-        private Visibility ConvertScheduledEmptyVisibility(DialogType type, int itemCount, bool isLoading, bool? isLastSliceLoaded)
+        private bool IsScheduledEmptyVisible(DialogType type, int itemCount, bool isLoading, bool? isLastSliceLoaded)
         {
-            return type == DialogType.ScheduledMessages && itemCount == 0 && !isLoading && isLastSliceLoaded == true
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            return type == DialogType.ScheduledMessages && itemCount == 0 && !isLoading && isLastSliceLoaded == true;
         }
 
-        private Visibility ConvertScheduledLoadingVisibility(DialogType type, int itemCount, bool isLoading)
+        private bool IsScheduledLoadingVisible(DialogType type, int itemCount, bool isLoading)
         {
-            return type == DialogType.ScheduledMessages && itemCount == 0 && isLoading
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            return type == DialogType.ScheduledMessages && itemCount == 0 && isLoading;
         }
 
         public string ConvertSelectedCount(int count, bool items)
@@ -4384,7 +4473,7 @@ namespace Amugram.Views
             if (BotIntroCard != null && ViewModel != null)
                 BotIntroCard.Width = ViewModel.GetBotIntroWidth(e.NewSize.Width);
             ListInline.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
-            ListAutocomplete.MaxHeight = Math.Min(320, Math.Max(e.NewSize.Height - 48, 0));
+            if (ListAutocomplete != null) ListAutocomplete.MaxHeight = ListInline.MaxHeight;
         }
 
         private void Arrow_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -4404,6 +4493,9 @@ namespace Amugram.Views
 
         private void ItemsStackPanel_Loading(FrameworkElement sender, object args)
         {
+#if !MOBILE
+            if (sender is ItemsStackPanel panel) panel.CacheLength = 4;
+#endif
             sender.MaxWidth = SettingsService.Current.IsAdaptiveWideEnabled ? 664 : double.PositiveInfinity;
             Messages.SetScrollMode();
         }
@@ -5424,28 +5516,39 @@ namespace Amugram.Views
                 return;
             }
 
-            _chatTitleText = text ?? string.Empty;
-            TitleParagraph.Inlines.Clear();
-            EmojiFontFallback.AppendSelectedEmojiInlines(TitleParagraph.Inlines, _chatTitleText);
-
+            var title = text ?? string.Empty;
+            long customEmojiId = 0;
             if (chat != null && ViewModel != null && ViewModel.Type == DialogType.History && chat.Type is ChatTypePrivate privateChat)
             {
                 var user = ViewModel.ProtoService.GetUser(privateChat.UserId);
-                var customEmojiId = CustomEmojiInlineHelper.GetEmojiStatusCustomEmojiId(user);
-                if (customEmojiId != 0)
+                customEmojiId = CustomEmojiInlineHelper.GetEmojiStatusCustomEmojiId(user);
+            }
+
+            // UpdateChat and UpdateUser both publish the same header during
+            // navigation. Preserve the existing inlines and pending emoji load
+            // when neither the title nor its status has changed.
+            if (_hasRenderedChatTitle && _chatTitleText == title && _renderedTitleEmojiId == customEmojiId)
+                return;
+
+            _chatTitleText = title;
+            _renderedTitleEmojiId = customEmojiId;
+            _hasRenderedChatTitle = true;
+            TitleParagraph.Inlines.Clear();
+            EmojiFontFallback.AppendSelectedEmojiInlines(TitleParagraph.Inlines, title);
+
+            if (customEmojiId != 0)
+            {
+                var holder = CustomEmojiInlineHelper.CreatePlaceholder(string.Empty, 18);
+                holder.Tag = customEmojiId;
+
+                TitleParagraph.Inlines.Add(new Run { Text = "\u00A0" });
+                TitleParagraph.Inlines.Add(new InlineUIContainer { Child = holder });
+
+                var targets = new Dictionary<long, List<ContentControl>>
                 {
-                    var holder = CustomEmojiInlineHelper.CreatePlaceholder(string.Empty, 18);
-                    holder.Tag = customEmojiId;
-
-                    TitleParagraph.Inlines.Add(new Run { Text = "\u00A0" });
-                    TitleParagraph.Inlines.Add(new InlineUIContainer { Child = holder });
-
-                    var targets = new Dictionary<long, List<ContentControl>>
-                    {
-                        { customEmojiId, new List<ContentControl> { holder } }
-                    };
-                    CustomEmojiInlineHelper.LoadAsync(ViewModel.ProtoService, targets, 18);
-                }
+                    { customEmojiId, new List<ContentControl> { holder } }
+                };
+                CustomEmojiInlineHelper.LoadAsync(ViewModel.ProtoService, targets, 18);
             }
 
             // RichTextBlock has no Text property; refresh the accessibility name
@@ -5698,10 +5801,12 @@ namespace Amugram.Views
         {
             if (message == null)
             {
-                CallbackQueryAnswerPanel.Visibility = Visibility.Collapsed;
+                if (CallbackQueryAnswerPanel != null)
+                    CallbackQueryAnswerPanel.Visibility = Visibility.Collapsed;
             }
             else
             {
+                if (CallbackQueryAnswerPanel == null) FindName("CallbackQueryAnswerPanel");
                 CallbackQueryAnswerPanel.Visibility = Visibility.Visible;
                 CallbackQueryAnswer.UpdateMessage(message, false, null);
             }
@@ -6115,7 +6220,7 @@ namespace Amugram.Views
                 UpdateComposerWaveGeometry(ComposerWaveBackdrop.ActualWidth, ComposerWaveBackdrop.ActualHeight);
 
             InlinePanel.CornerRadius = new CornerRadius(radius, radius, 0, 0);
-            ListAutocomplete.Padding = new Thickness(0, 0, 0, radius);
+            if (ListAutocomplete != null) ListAutocomplete.Padding = new Thickness(0, 0, 0, radius);
             ListInline.UpdateCornerRadius(radius);
 
             if (radius > 0)
@@ -6137,15 +6242,32 @@ namespace Amugram.Views
             Messages.Padding = new Thickness(0, 0, 0, radius + 6);
         }
 
+        private void EnsureAutocomplete()
+        {
+            if (ListAutocomplete != null) return;
+            FindName(nameof(ListAutocomplete));
+            if (ListAutocomplete == null) return;
+            ListAutocomplete.MaxHeight = ListInline.MaxHeight;
+            ListAutocomplete.Padding = new Thickness(0, 0, 0, InlinePanel.CornerRadius.TopLeft);
+            _autocompleteHandler = new AnimatedListHandler<Sticker>(ListAutocomplete);
+            _autocompleteHandler.DownloadFile = (id, sticker) => _viewModel?.ProtoService.DownloadFile(id, 1);
+            _autocompleteZoomer = new ZoomableListHandler(ListAutocomplete);
+            _autocompleteZoomer.Opening = _autocompleteHandler.UnloadVisibleItems;
+            _autocompleteZoomer.Closing = _autocompleteHandler.ThrottleVisibleItems;
+            _autocompleteZoomer.DownloadFile = fileId => ViewModel.ProtoService.DownloadFile(fileId, 32);
+            _autocompleteZoomer.GetEmojisAsync = fileId => ViewModel.ProtoService.SendAsync(new GetStickerEmojis(new InputFileId(fileId)));
+        }
         public void UpdateAutocomplete(Chat chat, IAutocompleteCollection collection)
         {
             if (collection != null)
             {
+                EnsureAutocomplete();
+                if (ListAutocomplete == null) return;
                 ListAutocomplete.ItemsSource = collection;
                 ListAutocomplete.Orientation = collection.Orientation;
                 ListAutocomplete.Visibility = Visibility.Visible;
             }
-            else
+            else if (ListAutocomplete != null)
             {
                 ListAutocomplete.Visibility = Visibility.Collapsed;
                 ListAutocomplete.ItemsSource = null;

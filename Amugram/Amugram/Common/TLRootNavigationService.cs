@@ -43,6 +43,18 @@ namespace Amugram.Common
         // on cold start (for example when TDLib is already waiting for a phone number).
         public async void Handle(AuthorizationState state)
         {
+            // TDLib parameters are an internal initialization step. It can be
+            // queued on the UI thread after TDLib has already reached Ready.
+            // Keep the loading shell until an actionable authorization state
+            // arrives instead of constructing a SignInPage that is discarded.
+            if (state is AuthorizationStateWaitTdlibParameters) return;
+
+            // Authorization updates may wait in the dispatcher queue while
+            // TDLib advances. Never navigate for a state already superseded
+            // by the active session's current state.
+            var current = _sessionService.ProtoService?.GetAuthorizationState();
+            if (state != null && current != null && state.GetType() != current.GetType()) return;
+
             // Any newer authorization state invalidates a deferred Ready. This is
             // intentionally outside the switch so newly added TDLib states also
             // supersede an earlier Ready before layout completes.
@@ -61,7 +73,6 @@ namespace Amugram.Common
                     if (!(Frame.Content is MainPage) && !TryDeferStartupReadyNavigation(true))
                         Navigate(typeof(MainPage), infoOverride: new SuppressNavigationTransitionInfo());
                     break;
-                case AuthorizationStateWaitTdlibParameters waitTdlibParameters:
                 case AuthorizationStateWaitPhoneNumber waitPhoneNumber:
                 case AuthorizationStateWaitOtherDeviceConfirmation waitOtherDeviceConfirmation:
                 case AuthorizationStateWaitPremiumPurchase waitPremiumPurchase:

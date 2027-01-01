@@ -12,6 +12,17 @@
     <local:HostedPage.Resources>
         <ResourceDictionary>
             <StaticResource x:Key="ApplicationPageBackgroundThemeBrush" ResourceKey="AmugramMobileSurfaceBrush" />
+            <Style x:Key="NotificationCheckBoxStyle" TargetType="CheckBox"
+                   BasedOn="{StaticResource AmugramSettingsNativeCheckBoxStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                       Foreground="{StaticResource AmugramMobileTextPrimaryBrush}"/>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </local:HostedPage.Resources>
 
@@ -55,7 +66,7 @@
                                 Radius="{StaticResource AmugramMobileRadiusCard}"
                                 Header="{x:Bind Title}"
                                 AutomationProperties.Name="{x:Bind Title}">
-                                <CheckBox
+                                <CheckBox Style="{StaticResource NotificationCheckBoxStyle}"
                                     Click="{x:Bind SendExecute}"
                                     IsEnabled="{x:Bind IsEditable, Mode=OneWay}"
                                     IsChecked="{x:Bind Alert, Mode=TwoWay}"
@@ -69,7 +80,7 @@
                                     Margin="12,0"/>
                                 <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                                 
-                                <CheckBox
+                                <CheckBox Style="{StaticResource NotificationCheckBoxStyle}"
                                     Click="{x:Bind SendExecute}"
                                     IsEnabled="{x:Bind IsEditable, Mode=OneWay}"
                                     IsChecked="{x:Bind Preview, Mode=TwoWay}"
@@ -108,7 +119,7 @@
                     Padding="0,8,0,0"
                     Radius="{StaticResource AmugramMobileRadiusCard}"
                     Header="{CustomResource InAppNotifications}">
-                    <CheckBox
+                    <CheckBox Style="{StaticResource NotificationCheckBoxStyle}"
                         IsChecked="{x:Bind ViewModel.InAppSounds, Mode=TwoWay}"
                         Content="{CustomResource InAppSounds}"
                         AutomationProperties.Name="{CustomResource InAppSounds}"
@@ -121,7 +132,7 @@
                     <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
 
                     <StackPanel Visibility="{x:Bind (Visibility)ViewModel.IsVibrationAvailable, Mode=OneWay}">
-                        <CheckBox
+                        <CheckBox Style="{StaticResource NotificationCheckBoxStyle}"
                             IsChecked="{x:Bind ViewModel.InAppVibrate, Mode=TwoWay}"
                             Content="{CustomResource InAppVibrate}"
                             AutomationProperties.Name="{CustomResource InAppVibrate}"
@@ -134,7 +145,7 @@
                         <Rectangle IsHitTestVisible="False" Fill="{StaticResource AmugramMobileSeparatorBrush}" Height="1" Margin="12,0,0,0"/>
                     </StackPanel>
 
-                    <CheckBox 
+                    <CheckBox Style="{StaticResource NotificationCheckBoxStyle}"
                         IsChecked="{x:Bind ViewModel.InAppPreview, Mode=TwoWay}"
                         Content="{CustomResource InAppPreview}"
                         AutomationProperties.Name="{CustomResource InAppPreview}"

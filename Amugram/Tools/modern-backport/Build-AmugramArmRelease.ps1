@@ -350,6 +350,7 @@ try {
         if (!(Test-Path -LiteralPath $nativeSource -PathType Leaf)) { throw "Native source missing: $nativeSource" }
         $nativeArgs = @($nativeProject, '/t:Build', '/p:Configuration=Release', '/p:Platform=ARM', "/p:SolutionDir=$solutionDir", '/v:minimal')
         if ($WindowsSdkVersion) { $nativeArgs += "/p:WindowsTargetPlatformVersion=$WindowsSdkVersion" }
+        if ($Diagnostics -and !$StoreUpload) { $nativeArgs += "/p:AmugramDiagnosticsEnabled=true" }
         if (!$UsePrebuiltNative) {
             & $msbuild @nativeArgs
             if ($LASTEXITCODE -ne 0) { throw 'ARM Unigram.Native build failed.' }

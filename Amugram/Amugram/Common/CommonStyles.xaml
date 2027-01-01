@@ -46,6 +46,111 @@
             </Setter>
         </Style>
 
+    <!-- Native settings rows can be taller than the default checkbox's
+         top-aligned 32-DIP glyph area. Center both columns in the row. -->
+    <Style x:Key="AmugramSettingsNativeCheckBoxStyle" TargetType="CheckBox">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource AmugramMobileTextPrimaryBrush}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="UseSystemFocusVisuals" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid x:Name="RootGrid" Background="{TemplateBinding Background}"
+                          Padding="{TemplateBinding Padding}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CombinedStates">
+                                <VisualState x:Name="UncheckedNormal"/>
+                                <VisualState x:Name="UncheckedPointerOver"/>
+                                <VisualState x:Name="UncheckedPressed"/>
+                                <VisualState x:Name="UncheckedDisabled">
+                                    <VisualState.Setters><Setter Target="RootGrid.Opacity" Value="0.5"/></VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedNormal">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckBorder.BorderBrush" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckBorder.BorderBrush" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedPressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckBorder.BorderBrush" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="CheckedDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Opacity" Value="0.5"/>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminateNormal">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Glyph" Value="&#xE73C;"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminatePointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Glyph" Value="&#xE73C;"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminatePressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Glyph" Value="&#xE73C;"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="IndeterminateDisabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="RootGrid.Opacity" Value="0.5"/>
+                                        <Setter Target="CheckBorder.Background" Value="{ThemeResource SystemControlForegroundAccentBrush}"/>
+                                        <Setter Target="CheckGlyph.Glyph" Value="&#xE73C;"/>
+                                        <Setter Target="CheckGlyph.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="CheckBorder" Width="20" Height="20" CornerRadius="3"
+                                BorderThickness="1" BorderBrush="{ThemeResource CheckBoxCheckBackgroundStrokeUnchecked}"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <FontIcon x:Name="CheckGlyph" Glyph="&#xE001;" FontSize="16"
+                                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                      Foreground="White" Opacity="0"/>
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            ContentTransitions="{TemplateBinding ContentTransitions}"
+                            Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"
+                            AutomationProperties.AccessibilityView="Raw"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="AmugramSettingsCheckBoxStyle" TargetType="controls:DesktopSettingsCheckBox">
         <Setter Property="MinHeight" Value="{StaticResource AmugramMobileRowMinimum}"/>
         <Setter Property="Padding" Value="16,8,16,8"/>

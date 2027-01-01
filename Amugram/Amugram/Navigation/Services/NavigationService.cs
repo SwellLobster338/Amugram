@@ -35,6 +35,10 @@ namespace Amugram.Navigation.Services
             set { Frame.SetNavigationState(value); }
         }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+        private object _diagnosticChatParameter;
+        private long _diagnosticChatRequested;
+#endif
         public int SessionId { get; private set; }
 
         public IDictionary<string, long> CacheKeyToChatId { get; } = new Dictionary<string, long>();
@@ -95,7 +99,13 @@ namespace Amugram.Navigation.Services
                 try
                 {
                     if (currentContent == FrameFacade.Frame.Content)
+                    {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                        await NavigateToAsync(e.NavigationMode, parameter, FrameFacade.Frame.Content, e.Parameter).ConfigureAwait(false);
+#else
                         await NavigateToAsync(e.NavigationMode, parameter, FrameFacade.Frame.Content).ConfigureAwait(false);
+#endif
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -156,7 +166,11 @@ namespace Amugram.Navigation.Services
             await dataContext.OnNavigatedFromAsync(pageState, suspending).ConfigureAwait(false);
         }
 
-        async Task NavigateToAsync(NavigationMode mode, object parameter, object frameContent = null)
+        async Task NavigateToAsync(NavigationMode mode, object parameter, object frameContent = null
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            , object frameParameter = null
+#endif
+        )
         {
             DebugWrite($"Mode: {mode}, Parameter: {parameter} FrameContent: {frameContent}");
 
@@ -186,7 +200,24 @@ namespace Amugram.Navigation.Services
                     dataContext.Dispatcher = this.GetDispatcherWrapper();
                     dataContext.SessionState = BootStrapper.Current.SessionState;
                     var pageState = FrameFacade.PageStateSettingsService(page.GetType(), parameter: parameter).Values;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    var diagnosticChat = dataContext as Amugram.ViewModels.DialogViewModel;
+                    if (diagnosticChat != null)
+                    {
+                        // ChatPage navigation resolves the frame cache key to a chat ID
+                        // before this method. Correlate with the original frame key.
+                        diagnosticChat.DiagnosticNavigationRequested = Equals(frameParameter, _diagnosticChatParameter)
+                            ? _diagnosticChatRequested : 0;
+                        _diagnosticChatRequested = 0;
+                        _diagnosticChatParameter = null;
+                    }
+                    var diagnosticNavStarted = Stopwatch.GetTimestamp();
+#endif
                     await dataContext.OnNavigatedToAsync(parameter, mode, pageState);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+                    if (diagnosticChat != null)
+                        StartupDiagnostics.Trace("chat.navigation.vm.ms=" + ((Stopwatch.GetTimestamp() - diagnosticNavStarted) * 1000L / Stopwatch.Frequency));
+#endif
 
                     // update bindings after NavTo initializes data
                     //XamlUtils.InitializeBindings(page);
@@ -271,6 +302,14 @@ namespace Amugram.Navigation.Services
                 Windows.System.MemoryManager.AppMemoryUsageLimit <= 512UL * 1024 * 1024)
                 chatPage.NavigationCacheMode = NavigationCacheMode.Disabled;
             bool result;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            if (page == typeof(ChatPage))
+            {
+                _diagnosticChatParameter = parameter;
+                _diagnosticChatRequested = Stopwatch.GetTimestamp();
+                StartupDiagnostics.Trace("chat.navigation.request");
+            }
+#endif
             try { result = FrameFacade.Navigate(page, parameter, infoOverride); }
             finally
             {
@@ -278,6 +317,13 @@ namespace Amugram.Navigation.Services
                 if (chatPage != null && FrameFacade.Frame.Content == chatPage && previousCacheMode.HasValue)
                     chatPage.NavigationCacheMode = previousCacheMode.Value;
             }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
+            if (!result && page == typeof(ChatPage))
+            {
+                _diagnosticChatParameter = null;
+                _diagnosticChatRequested = 0;
+            }
+#endif
             // A cancelled navigation must leave the current chat untouched.
             if (result && trimCache && chatPage != null &&
                 chatPage.NavigationCacheMode == NavigationCacheMode.Disabled &&

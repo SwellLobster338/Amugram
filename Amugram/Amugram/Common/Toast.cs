@@ -113,8 +113,9 @@ namespace Amugram.Common
 
         private static async Task RunBackgroundRegistrationAsync(Func<Task> register)
         {
-            await Task.Yield();
-            try { await register(); }
+            // Registration performs synchronous WinRT enumeration and unregister calls.
+            // Windows 10 permits RequestAccessAsync off the UI thread.
+            try { await Task.Run(register).ConfigureAwait(false); }
             finally
             {
                 lock (BackgroundRegistrationGate) _backgroundRegistrationTask = null;

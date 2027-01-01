@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <cstdint>
 #include <cstddef>
@@ -95,6 +95,10 @@ namespace Unigram
                     av_freep(&renderPixels);
                     renderPixelsCapacity = 0;
                 }
+                if (scaledYuvPixels != nullptr) {
+                    av_freep(&scaledYuvPixels);
+                    scaledYuvCapacity = 0;
+                }
                 if (fd != INVALID_HANDLE_VALUE) {
                     CloseHandle(fd);
                     fd = INVALID_HANDLE_VALUE;
@@ -115,6 +119,26 @@ namespace Unigram
             // Stage 10 means LoadFromFile completed successfully.
             static int GetLastLoadStage();
             static int GetLastLoadError();
+
+            // Per-instance result of the most recent RenderSync/RenderStoryFrame.
+            // 0=not attempted, 1=read, 2=decode, 3=convert, 4=QueryInterface,
+            // 5=SetPixelBytes, 6=success, 7=seek, 8=pixel format,
+            // 9=dimensions, 10=size overflow, 11=allocation,
+            // 12=swscale context, 13=swscale rows.
+            property int LastRenderStage
+            {
+                int get() { return (int)InterlockedCompareExchange(&renderStage, 0, 0); }
+            }
+            property int LastRenderError
+            {
+                int get() { return (int)InterlockedCompareExchange(&renderError, 0, 0); }
+            }
+
+            property int LastFrameFormat { int get() { return (int)InterlockedCompareExchange(&frameFormat, 0, 0); } }
+            property int LastFrameWidth { int get() { return (int)InterlockedCompareExchange(&frameWidth, 0, 0); } }
+            property int LastFrameHeight { int get() { return (int)InterlockedCompareExchange(&frameHeight, 0, 0); } }
+            property int LastOutputWidth { int get() { return (int)InterlockedCompareExchange(&outputWidthDiagnostic, 0, 0); } }
+            property int LastOutputHeight { int get() { return (int)InterlockedCompareExchange(&outputHeightDiagnostic, 0, 0); } }
 
             void Stop();
             void PrepareToSeek();
@@ -145,8 +169,102 @@ namespace Unigram
                 int get() { return video_dec_ctx != nullptr ? video_dec_ctx->active_thread_type : 0; }
             }
 
+            // Story playback uses the media clock; ordinary sticker playback keeps
+            // the existing RenderSync ABI and behavior.
+            int RenderStoryFrame(CanvasBitmap^ bitmap, double positionMs, bool preview);
+            static VideoAnimation^ LoadFromFileForStory(String^ filePath, bool preview, bool limitFps);
+
+#ifdef AMUGRAM_NATIVE_DIAGNOSTICS
+            void EnableStoryScaleNeon(bool enabled)
+            {
+                InterlockedExchange(&storyScaleNeonEnabled, enabled ? 1 : 0);
+                InterlockedExchange(&storyScaleNeonFrames, 0);
+            }
+            property int StoryScaleNeonFrames { int get() { return InterlockedCompareExchange(&storyScaleNeonFrames, 0, 0); } }
+            void EnableStoryNeon(bool enabled)
+            {
+                InterlockedExchange(&storyNeonEnabled, 0);
+                InterlockedExchange(&storyNeonFrames, 0);
+                InterlockedExchange(&storyNeonEnabled, enabled ? 1 : 0);
+            }
+            property int StoryNeonFrames { int get() { return InterlockedCompareExchange(&storyNeonFrames, 0, 0); } }
+            property bool StoryNeonAvailable
+            {
+                bool get()
+                {
+#if defined(_M_ARM)
+                    return true; // Windows ARM32 ABI requires NEON.
+#else
+                    return false;
+#endif
+                }
+            }
+            // Local benchmark only. Configure the HEVC decoder before opening it.
+            static VideoAnimation^ LoadFromFileStoryFilterTest(String^ filePath, bool preview, bool limitFps, bool skipNonReference);
+            property bool StoryHevcNonReferenceFilter
+            {
+                bool get() { return video_dec_ctx && video_dec_ctx->codec_id == AV_CODEC_ID_HEVC && video_dec_ctx->skip_loop_filter == AVDISCARD_NONREF; }
+            }
+            // Opt-in bounded aggregate timings for the local story benchmark.
+            // Values are microsecond totals over successful uploads only.
+            void EnableStoryTiming(bool enabled)
+            {
+                InterlockedExchange(&storyTimingEnabled, 0);
+                if (enabled)
+                {
+                    InterlockedExchange(&storyTimingSamples, 0);
+                    InterlockedExchange(&storyDecodeUs, 0);
+                    InterlockedExchange(&storyConvertUs, 0);
+                    InterlockedExchange(&storyUploadUs, 0);
+                    InterlockedExchange(&storyTimingEnabled, 1);
+                }
+            }
+            property int StoryTimingSamples { int get() { return InterlockedCompareExchange(&storyTimingSamples, 0, 0); } }
+            property int StoryDecodeMicroseconds { int get() { return InterlockedCompareExchange(&storyDecodeUs, 0, 0); } }
+            property int StoryConvertMicroseconds { int get() { return InterlockedCompareExchange(&storyConvertUs, 0, 0); } }
+            property int StoryUploadMicroseconds { int get() { return InterlockedCompareExchange(&storyUploadUs, 0, 0); } }
+#endif
+
         internal:
             VideoAnimation();
+            static VideoAnimation^ LoadFromFileCore(String^ filePath, bool preview, bool limitFps, bool skipNonReference);
+            void SetRenderDiagnostic(int stage, int error)
+            {
+#ifdef AMUGRAM_NATIVE_DIAGNOSTICS
+                InterlockedExchange(&renderError, error);
+                InterlockedExchange(&renderStage, stage);
+#endif
+            }
+            void SetRenderGeometry(int format, int width, int height, int outputWidth, int outputHeight)
+            {
+#ifdef AMUGRAM_NATIVE_DIAGNOSTICS
+                InterlockedExchange(&frameFormat, format);
+                InterlockedExchange(&frameWidth, width);
+                InterlockedExchange(&frameHeight, height);
+                InterlockedExchange(&outputWidthDiagnostic, outputWidth);
+                InterlockedExchange(&outputHeightDiagnostic, outputHeight);
+#endif
+            }
+            volatile LONG frameFormat = -1;
+            volatile LONG frameWidth = 0;
+            volatile LONG frameHeight = 0;
+            volatile LONG outputWidthDiagnostic = 0;
+            volatile LONG outputHeightDiagnostic = 0;
+            volatile LONG renderStage = 0;
+            volatile LONG renderError = 0;
+#ifdef AMUGRAM_NATIVE_DIAGNOSTICS
+            volatile LONG storyScaleNeonEnabled = 1;
+            volatile LONG storyScaleNeonFrames = 0;
+            volatile LONG storyNeonEnabled = 0;
+            volatile LONG storyNeonFrames = 0;
+            volatile LONG storyTimingEnabled = 0;
+            volatile LONG storyTimingSamples = 0;
+            volatile LONG storyDecodeUs = 0;
+            volatile LONG storyConvertUs = 0;
+            volatile LONG storyUploadUs = 0;
+#endif
+            int RenderFrameCore(CanvasBitmap^ bitmap, bool preview, double storyPositionMs);
+            bool ConvertYuv420(int outputWidth, int outputHeight, bool story);
 
             //int open_codec_context(int* stream_idx, AVCodecContext** dec_ctx, AVFormatContext* fmt_ctx, enum AVMediaType type);
             int decode_packet(VideoAnimation^ info, int* got_frame);
@@ -174,6 +292,8 @@ namespace Unigram
             // Reused for every converted frame; released with this animation.
             uint8_t* renderPixels = nullptr;
             size_t renderPixelsCapacity = 0;
+            uint8_t* scaledYuvPixels = nullptr;
+            size_t scaledYuvCapacity = 0;
 
             struct SwsContext* sws_ctx = nullptr;
             int swsSourceWidth = 0;
@@ -195,6 +315,12 @@ namespace Unigram
             int64_t prevDuration;
 
             int64_t nextFrame;
+            bool storyFramePending = false;
+            bool storyHasTime = false;
+            double storyPendingTimeMs = 0;
+            double storyLoopOffsetMs = 0;
+            double storyLastTimeMs = 0;
+            double storyFrameDurationMs = 1000.0 / 30;
 
             int32_t pixelWidth;
             int32_t pixelHeight;

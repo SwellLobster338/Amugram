@@ -33,7 +33,7 @@ namespace Amugram
 {
     sealed partial class App : BootStrapper
     {
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
         private static readonly object MiniLifecycleGate = new object();
 
         // Keep only fixed event names and numeric error codes. Write synchronously
@@ -62,7 +62,7 @@ namespace Amugram
 #endif
         internal static void ExitWithMiniDiagnostic(string reason)
         {
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
             MarkMiniLifecycle(reason);
 #endif
             Windows.UI.Xaml.Application.Current.Exit();
@@ -93,7 +93,7 @@ namespace Amugram
         /// </summary>
         public App()
         {
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
             MarkMiniLifecycle("App.Constructor");
             Windows.ApplicationModel.Core.CoreApplication.Suspending += (sender, args) =>
                 MarkMiniLifecycle("CoreApplication.Suspending");
@@ -102,7 +102,7 @@ namespace Amugram
 #endif
             UnhandledException += (s, args) =>
             {
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
                 MarkMiniLifecycle("Application.UnhandledException", args.Exception?.HResult ?? 0);
 #endif
                 StartupDiagnostics.Failure(args.Exception, "Application.UnhandledException");
@@ -173,13 +173,15 @@ namespace Amugram
 
             StartupDiagnostics.Begin();
             StartupDiagnostics.Stage("App.constructor");
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             TaskScheduler.UnobservedTaskException += (sender, e) =>
             {
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
                 MarkMiniLifecycle("TaskScheduler.UnobservedTaskException", e.Exception?.HResult ?? 0);
 #endif
                 StartupDiagnostics.Failure(e.Exception, "TaskScheduler.UnobservedTaskException");
             };
+#endif
             try
             {
                 if (SettingsService.Current.Appearance.RequestedTheme != ElementTheme.Default)
@@ -318,7 +320,7 @@ namespace Amugram
                 CustomXamlResourceLoader.Current = new XamlResourceLoader();
                 StartupDiagnostics.Stage("Window.base.begin");
                 base.OnWindowCreated(args);
-#if VENETIUM_MINIAPP
+#if VENETIUM_MINIAPP && (DEBUG || AMUGRAM_DIAGNOSTICS)
                 if (args.Window?.CoreWindow != null)
                 {
                     args.Window.CoreWindow.Closed += (sender, eventArgs) =>
@@ -337,6 +339,10 @@ namespace Amugram
                     EnsureServicesConfigured();
                     StartupDiagnostics.Stage("Startup.services.preinitialize.done");
                 });
+                // The first theme application needs the packaged palette XML.
+                // Load it during the splash, independently of TDLib setup. Resolve
+                // joins the same thread-safe Lazy if it gets here first.
+                _ = Task.Run(() => ThemePalette.Warmup());
 #if DEBUG || AMUGRAM_DIAGNOSTICS
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
                 var samples = 0;
@@ -670,12 +676,8 @@ namespace Amugram
                 });
                 StartupDiagnostics.Stage("Startup.frameGate.elapsedMs=" + frameGateTimer.ElapsedMilliseconds);
                 StartupDiagnostics.Stage("Startup.frameGate.wait.done");
-                // Return to the dispatcher after the Rendering event has returned.
-                StartupDiagnostics.Stage("Startup.dispatcherIdle.wait.begin");
-                var dispatcherIdleTimer = System.Diagnostics.Stopwatch.StartNew();
-                await window.Dispatcher.RunIdleAsync(_ => { });
-                StartupDiagnostics.Stage("Startup.dispatcherIdle.elapsedMs=" + dispatcherIdleTimer.ElapsedMilliseconds);
-                StartupDiagnostics.Stage("Startup.dispatcherIdle.wait.done");
+                // ShowAsync resumes asynchronously after Rendering. Waiting for dispatcher idle
+                // here can stall startup while the splash progress ring is animating.
                 StartupDiagnostics.Stage("Startup.firstFrame.completed");
             }
 
@@ -757,7 +759,16 @@ namespace Amugram
 
         public override async Task OnStartAsync(StartKind startKind, IActivatedEventArgs args)
         {
+#if AMUGRAM_STORY_BENCHMARK
+            _ = StoryBenchmark.RunAsync();
+            return;
+#elif AMUGRAM_STICKER_BENCHMARK
+            // Let BootStrapper finish activation before measuring UI playback.
+            _ = StickerBenchmark.RunAsync();
+            return;
+#else
             StartupDiagnostics.Stage("App.start");
+#endif
             if (TLContainer.Current.Passcode.IsLockscreenRequired)
             {
                 ShowPasscode();
@@ -888,7 +899,9 @@ namespace Amugram
         public override void OnResuming(object s, object e, AppExecutionState previousExecutionState)
         {
 #if VENETIUM_MINIAPP
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             MarkMiniLifecycle("resume");
+#endif
             Amugram.Venetium.MiniAppView.SetApplicationSuspended(false);
 #endif
             Logs.Logger.Info(Logs.Target.Lifecycle, "OnResuming");
@@ -906,7 +919,9 @@ namespace Amugram
         public override Task OnSuspendingAsync(object s, SuspendingEventArgs e, bool prelaunchActivated)
         {
 #if VENETIUM_MINIAPP
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             MarkMiniLifecycle("suspend");
+#endif
             Amugram.Venetium.MiniAppView.SetApplicationSuspended(true);
 #endif
             StartupDiagnostics.Stage("App.suspend");

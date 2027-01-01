@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <cstdint>
 
+#if defined(_DEBUG) || defined(AMUGRAM_NATIVE_DIAGNOSTICS)
 namespace mini_exit_diagnostics {
 
 #if defined(_M_ARM)
@@ -269,3 +270,5 @@ inline Result Install(HMODULE module, HANDLE file, unsigned moduleIndex = 0) noe
 }
 
 } // namespace mini_exit_diagnostics
+
+#endif

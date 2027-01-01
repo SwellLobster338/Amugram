@@ -74,6 +74,7 @@ HINSTANCE ThisModule() {
   return module;
 }
 
+#if !defined(AMUGRAM_ENGINE_RELEASE)
 uintptr_t g_engine_base = 0;
 uintptr_t g_engine_size = 0;
 void MarkEscapingThreadException(unsigned long code, uintptr_t address) {
@@ -83,6 +84,7 @@ void MarkEscapingThreadException(unsigned long code, uintptr_t address) {
                               : 0xffffffffu;
   WriteFatalMarker(code, nullptr, offset);
 }
+#endif
 
 // The GPU, for the log and for choosing how frames reach the screen: its
 // Direct3D 11 feature level (Windows 10 Mobile phones stop at 9_3 or reach
@@ -644,6 +646,7 @@ extern "C" VW_EXPORT int32_t venetium_w10m_run(
         engine_config.profile_dir.Append(FILE_PATH_LITERAL("Cache"));
   }
 
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   const base::FilePath fatal_marker = engine_config.profile_dir.DirName().Append(L"MiniAppFatal.txt");
   OpenFatalMarker(fatal_marker.value().c_str());
   g_engine_base = reinterpret_cast<uintptr_t>(ThisModule());
@@ -654,6 +657,7 @@ extern "C" VW_EXPORT int32_t venetium_w10m_run(
     base::SetMiniAppThreadExceptionObserver(&MarkEscapingThreadException);
   }
   partition_alloc::SetPartitionAllocOomCallback(&NoteOutOfMemory);
+#endif
   ChoosePresentation(&engine_config, PhysicalMemoryMb());
 
   VwEngine* engine = VwEngine::Get();
@@ -673,6 +677,7 @@ extern "C" VW_EXPORT int32_t venetium_w10m_run(
 
   SetUpCommandLine(engine_config);
   SetUpPaths(engine_config);
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   // Diagnostics in the log only when asked for; ANGLE, which has no command
   // line of its own, is told through the environment.
   if (base::CommandLine::ForCurrentProcess()->HasSwitch("vw-diagnostics")) {
@@ -700,6 +705,7 @@ extern "C" VW_EXPORT int32_t venetium_w10m_run(
   }
   // Before Chromium starts its threads: each is counted as it is named.
   hang_watch::StartCpuAccounting();
+#endif
 
 #if defined(VW_CHROME_INTERFACE)
   if (ChromeInterface(engine_config.switches, engine_config.profile_dir)) {

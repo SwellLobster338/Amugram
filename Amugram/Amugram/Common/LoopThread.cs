@@ -8,7 +8,8 @@ namespace Amugram.Common
     {
         private static readonly EventHandler[] EmptyHandlers = new EventHandler[0];
 
-        private TimeSpan _interval;
+        private readonly TimeSpan _interval;
+        private readonly TimeSpan _tickInterval;
 
         private readonly Timer _timerTick;
         private readonly DispatcherTimer _timerInvalidate;
@@ -20,9 +21,10 @@ namespace Amugram.Common
         private int _dropTick;
         private int _dropInvalidate;
 
-        public LoopThread(TimeSpan interval)
+        public LoopThread(TimeSpan interval, TimeSpan? tickInterval = null)
         {
             _interval = interval;
+            _tickInterval = tickInterval ?? interval;
 
             _timerTick = new Timer(OnTick, null, Timeout.Infinite, Timeout.Infinite);
 
@@ -37,7 +39,12 @@ namespace Amugram.Common
 
         [ThreadStatic]
         private static LoopThread _stories;
-        public static LoopThread Stories => _stories = _stories ?? new LoopThread(TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60));
+        // Poll story decoding twice per UI interval so a frame prepared just
+        // after a worker tick need not wait another full display interval.
+        // The UI invalidation rate remains 60 Hz.
+        public static LoopThread Stories => _stories = _stories ?? new LoopThread(
+            TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60),
+            TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 120));
 
         [ThreadStatic]
         private static LoopThread _stickers;
@@ -95,7 +102,7 @@ namespace Amugram.Common
                     var wasEmpty = _tick == null;
                     _tick += value;
                     Volatile.Write(ref _tickHandlers, CreateHandlerSnapshot(_tick));
-                    if (wasEmpty) _timerTick.Change(TimeSpan.Zero, _interval);
+                    if (wasEmpty) _timerTick.Change(TimeSpan.Zero, _tickInterval);
                 }
             }
             remove

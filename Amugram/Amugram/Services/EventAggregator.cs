@@ -257,6 +257,7 @@ namespace Amugram.Services
 
                 if (supportedHandlers.TryGetValue(messageType, out MethodInfo method))
                 {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                     var began = System.Diagnostics.Stopwatch.GetTimestamp();
                     try { method.Invoke(target, new[] { message }); }
                     finally
@@ -265,6 +266,9 @@ namespace Amugram.Services
                         if (elapsed >= 100 && System.Threading.Interlocked.Increment(ref _slowReports) <= 10)
                             Amugram.Common.StartupDiagnostics.Trace("SlowSubscriber:" + messageType.Name + ">" + target.GetType().Name + ":ms=" + elapsed);
                     }
+#else
+                    method.Invoke(target, new[] { message });
+#endif
                 }
 
                 return true;

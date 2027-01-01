@@ -1119,7 +1119,7 @@
                     </themes:ThemePartTemplateSelector.BrushTemplate>
                     <themes:ThemePartTemplateSelector.BooleanTemplate>
                         <DataTemplate x:DataType="themes:ThemeBooleanPart">
-                            <CheckBox Click="Boolean_Click"
+                            <CheckBox Style="{StaticResource AmugramSettingsNativeCheckBoxStyle}" Click="Boolean_Click"
                                       IsChecked="{x:Bind Value, Mode=TwoWay}"
                                       Tag="{x:Bind}"
                                       MinHeight="{StaticResource AmugramMobileRowMinimum}"

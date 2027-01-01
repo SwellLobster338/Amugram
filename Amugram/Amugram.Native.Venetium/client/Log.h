@@ -13,6 +13,7 @@
 
 namespace venetium_w10m::client {
 
+#if defined(_DEBUG) || defined(AMUGRAM_NATIVE_DIAGNOSTICS)
 class Log {
  public:
   // Opens the log file in |localStatePath|. Safe to call more than once.
@@ -39,5 +40,21 @@ class Log {
   // it off the UI thread.
   static void Mirror();
 };
+#else
+// Release builds never open, rotate, mirror or write diagnostic files.
+class Log {
+ public:
+  static void Init(std::wstring_view) {}
+  static void Write(std::wstring_view) {}
+  static void Write(std::wstring_view, std::wstring_view) {}
+  static void WriteNum(std::wstring_view, long long) {}
+  static void WriteUtf8(const char*) {}
+  static void WriteFromFault(std::wstring_view) {}
+  static std::vector<std::wstring> Recent() { return {}; }
+  static void OnLine(std::function<void(std::wstring)>) {}
+  static std::wstring Path() { return {}; }
+  static void Mirror() {}
+};
+#endif
 
 }  // namespace venetium_w10m::client

@@ -85,13 +85,12 @@
                                    Style="{StaticResource AmugramMobileSecondaryTextStyle}"
                                    VerticalAlignment="Center"
                                    Margin="8,0,0,0" />
-                        <TextBlock Text="{x:Bind ViewModel.SessionsLoadError, Mode=OneWay}"
-                                   Visibility="{x:Bind ViewModel.SessionsLoadError, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
-                                   Style="{StaticResource AmugramMobileSecondaryTextStyle}"
-                                   TextWrapping="Wrap"
-                                   MaxWidth="400"
-                                   TextAlignment="Center" />
                     </StackPanel>
+                    <TextBlock Text="{x:Bind ViewModel.SessionsLoadError, Mode=OneWay}"
+                               Visibility="{x:Bind ViewModel.SessionsLoadError, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
+                               Style="{StaticResource AmugramMobileSecondaryTextStyle}"
+                               TextWrapping="Wrap" MaxWidth="400" Margin="12,8"
+                               TextAlignment="Center"/>
                     <controls:HeaderedControl Header="{CustomResource Desktop.CurrentSession}"
                                               Margin="0,8,0,0"
                                               Padding="0,8,0,0"

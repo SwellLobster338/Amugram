@@ -740,6 +740,7 @@ namespace Amugram.ViewModels
             }
 
             private bool _loadRequested;
+            private bool _startupInitialLoadDeferred;
 
             public ChatList ChatList => _chatList;
 
@@ -780,7 +781,23 @@ namespace Amugram.ViewModels
                 if (_loadRequested && (_protoService.GetAuthorizationState() is AuthorizationStateReady ||
                     _protoService.GetConnectionState() is ConnectionStateReady))
                 {
-                    _ = LoadMoreItemsCoreAsync();
+                    // A cached prefix can already render the first row. Avoid
+                    // racing its initial layout with a redundant TDLib request.
+                    if (showCached && Count > 0)
+                        _startupInitialLoadDeferred = true;
+                    else
+                        _ = LoadMoreItemsCoreAsync();
+                }
+            }
+
+            public void ReleaseStartupInitialLoad()
+            {
+                if (!_startupInitialLoadDeferred) return;
+                _startupInitialLoadDeferred = false;
+                if (!_didInitialSnapshot && (_protoService.GetAuthorizationState() is AuthorizationStateReady ||
+                    _protoService.GetConnectionState() is ConnectionStateReady))
+                {
+                    _ = LoadMoreItemsCoreAsync(initialOnly: true);
                 }
             }
 
@@ -800,7 +817,7 @@ namespace Amugram.ViewModels
                 return AsyncInfo.Run(token => LoadMoreItemsCoreAsync(token));
             }
 
-            private async Task<LoadMoreItemsResult> LoadMoreItemsCoreAsync(CancellationToken cancellationToken = default(CancellationToken))
+            private async Task<LoadMoreItemsResult> LoadMoreItemsCoreAsync(CancellationToken cancellationToken = default(CancellationToken), bool initialOnly = false)
             {
                 // Ready/connection events and AsyncInfo can enter from TDLib workers.
                 // Dispatch the whole operation so collection reads, mutations and
@@ -820,7 +837,7 @@ namespace Amugram.ViewModels
                     await dispatcher.DispatchAsync((Func<Task>)(async () =>
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        result = await LoadMoreItemsOnUIThreadAsync(cancellationToken);
+                        result = await LoadMoreItemsOnUIThreadAsync(cancellationToken, initialOnly);
                     }));
                     return result;
                 }
@@ -835,11 +852,15 @@ namespace Amugram.ViewModels
                 }
             }
 
-            private async Task<LoadMoreItemsResult> LoadMoreItemsOnUIThreadAsync(CancellationToken cancellationToken = default(CancellationToken))
+            private async Task<LoadMoreItemsResult> LoadMoreItemsOnUIThreadAsync(CancellationToken cancellationToken = default(CancellationToken), bool initialOnly = false)
             {
                 using (await _loadMoreLock.WaitAsync(cancellationToken))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    // Incremental loading may have completed before the first
+                    // rendered row. Do not accidentally request the next page.
+                    if (initialOnly && _didInitialSnapshot)
+                        return new LoadMoreItemsResult { Count = 0 };
 
                     // Bootstrap once from the beginning in a larger chunk. Afterwards
                     // incremental loading continues from the currently visible count.
@@ -872,13 +893,17 @@ namespace Amugram.ViewModels
                             _didInitialSnapshot = true;
                         }
 
+                        // Snapshot IDs are ordered, but live updates may already
+                        // have inserted some of them. Index existing IDs once
+                        // rather than scanning the collection for every row.
+                        var existingIds = new HashSet<long>(this.Select(item => item.Id));
                         foreach (var id in chats.ChatIds)
                         {
                             // Chat-list ids come only from the canonical position cache,
                             // which is populated together with the Chat by UpdateNewChat.
                             var chat = _protoService.GetChat(id);
 
-                            if (chat == null || this.Any(x => x.Id == chat.Id))
+                            if (chat == null || existingIds.Contains(chat.Id))
                             {
                                 continue;
                             }
@@ -889,7 +914,14 @@ namespace Amugram.ViewModels
                                 _internalChatId = chat.Id;
                                 _internalOrder = order;
 
-                                var next = NextIndexOf(chat, order);
+                                // The normal snapshot follows the current tail.
+                                // Preserve the full ordering path for live updates
+                                // that arrived out of order or share an order.
+                                var tail = Count > 0 ? this[Count - 1] : null;
+                                var tailOrder = tail?.GetOrder(_chatList) ?? 0;
+                                var followsTail = tail == null || order < tailOrder
+                                    || (order == tailOrder && chat.Id < tail.Id);
+                                var next = followsTail ? Count : NextIndexOf(chat, order);
                                 if (next >= 0)
                                 {
                                     Insert(Math.Min(Count, next), chat);
@@ -901,6 +933,7 @@ namespace Amugram.ViewModels
                                     Add(chat);
                                 }
 
+                                existingIds.Add(chat.Id);
                                 _lastChatId = chat.Id;
                                 _lastOrder = order;
                             }

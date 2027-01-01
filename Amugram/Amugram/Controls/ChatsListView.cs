@@ -21,6 +21,7 @@ namespace Amugram.Controls
         public ChatsViewModel ViewModel => DataContext as ChatsViewModel;
 
         public MasterDetailState _viewState;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private int _startupPhase0Rows;
         private long _startupPhase0TotalTicks;
         private long _startupPhase0MaxTicks;
@@ -31,6 +32,7 @@ namespace Amugram.Controls
         private bool _startupFirstPhase0CompletedLogged;
         private bool _startupFirstPhase2Logged;
         private bool _startupFirstRowRenderLogged;
+#endif
         private bool _startupFirstChatNotificationRaised;
 
         // Raised synchronously from phase 0, before the first chat row is
@@ -211,14 +213,18 @@ namespace Amugram.Controls
                     StartupFirstChatRowPopulating = null;
                 }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 if (!_startupFirstPhase0Logged)
                 {
                     _startupFirstPhase0Logged = true;
                     StartupDiagnostics.Trace("chatlist.phase0.first.begin");
                 }
+#endif
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 var measureStartupRows = _startupPhase0Rows < 11;
                 var updateStart = measureStartupRows ? Stopwatch.GetTimestamp() : 0;
+#endif
                 if (content.GetBindingExpression(WidthProperty) == null)
                 {
                     content.SetBinding(WidthProperty, new Binding
@@ -237,6 +243,7 @@ namespace Amugram.Controls
                 content.UpdateChatFast(ViewModel.ProtoService, ViewModel, chat, DisplayedChatList ?? ViewModel.Items.ChatList);
                 content.UpdateViewState(chat, SelectedItem2 == chat && SelectionMode2 == ListViewSelectionMode.Single, _viewState == MasterDetailState.Compact, ViewModel.Settings.UseThreeLinesLayout, false);
                 content.SetSelectionMode(SelectionMode2, false);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 if (!_startupFirstPhase0CompletedLogged)
                 {
                     _startupFirstPhase0CompletedLogged = true;
@@ -270,6 +277,7 @@ namespace Amugram.Controls
                             + ",maxMs=" + (_startupPhase0MaxTicks * 1000 / Stopwatch.Frequency));
                     }
                 }
+#endif
                 args.RegisterUpdateCallback(2, OnContainerContentChanging);
                 args.Handled = true;
                 return;
@@ -279,6 +287,7 @@ namespace Amugram.Controls
             // Never let that callback paint the old chat over its new owner.
             if (args.Phase == 2 && ReferenceEquals(args.ItemContainer.Tag, chat))
             {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 if (!_startupFirstPhase2Logged)
                 {
                     _startupFirstPhase2Logged = true;
@@ -287,10 +296,12 @@ namespace Amugram.Controls
 
                 var measureStartupRows = _startupPhase2Rows < 11;
                 var updateStart = measureStartupRows ? Stopwatch.GetTimestamp() : 0;
+#endif
                 content.UpdateService(ViewModel.ProtoService, ViewModel);
                 content.UpdateChat(ViewModel.ProtoService, ViewModel, chat, DisplayedChatList ?? ViewModel.Items.ChatList);
                 content.UpdateViewState(chat, SelectedItem2 == chat && SelectionMode2 == ListViewSelectionMode.Single, _viewState == MasterDetailState.Compact, ViewModel.Settings.UseThreeLinesLayout, false);
                 content.SetSelectionMode(SelectionMode2, false);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 if (measureStartupRows)
                 {
                     var elapsed = Stopwatch.GetTimestamp() - updateStart;
@@ -304,6 +315,7 @@ namespace Amugram.Controls
                             + ",maxMs=" + (_startupPhase2MaxTicks * 1000 / Stopwatch.Frequency));
                     }
                 }
+#endif
             }
 
             args.Handled = true;

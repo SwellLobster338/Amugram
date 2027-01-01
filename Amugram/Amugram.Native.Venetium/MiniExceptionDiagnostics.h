@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string>
 
+#if defined(_DEBUG) || defined(AMUGRAM_NATIVE_DIAGNOSTICS)
 namespace mini_exception_diagnostics {
 struct Module {
     const wchar_t* file;
@@ -211,3 +212,5 @@ static void InstallMiniExceptionDiagnostics(const std::wstring& folder) noexcept
     } catch (...) { }
 }
 } // namespace mini_exception_diagnostics
+
+#endif

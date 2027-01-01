@@ -36,12 +36,18 @@ namespace Amugram.Controls
         private bool _firstFrameEventRaised;
         private int _emptyFrames;
         private int _managedPresentationPending;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private int _managedPresentedVersion;
         private int _managedDrawnVersion;
         private int _managedDrawCount;
-        private int _storyFrameVersion;
-        private int _storyInvalidatedVersion;
+#endif
+        private int _videoFrameVersion;
+        private int _storyPresentationQueued;
+        private int _videoInvalidatedVersion;
         private long _lastNativeFrameTimestamp;
+        private readonly object _storyClockSync = new object();
+        private readonly Stopwatch _storyClock = new Stopwatch();
+        private long _storyClockOffsetMs;
         private long _nativeStickerSampleTime;
         private uint _nativeStickerSampleHash;
         private bool _nativeStickerSampleComplete;
@@ -60,6 +66,7 @@ namespace Amugram.Controls
         private bool _isLoopingEnabled = true;
 
         private LoopThread _thread;
+        private LoopThread _stickerThread;
         private LoopThread _subscribedTickThread;
         private LoopThread _subscribedInvalidateThread;
         private bool _subscribed;
@@ -93,9 +100,11 @@ namespace Amugram.Controls
         private long _storyNativeRenderTicksMax;
         private bool _needsTemplateReload;
         private ManagedWebMDecoder _managedDecoder;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private int _managedFallbackFrameCount;
         private int _managedFallbackProgressReported;
         private uint _managedFallbackFirstChecksum;
+#endif
         private int _fallbackRequested;
         private int _fallbackGeneration;
         private readonly object _fallbackCancellationSync = new object();
@@ -141,7 +150,7 @@ namespace Amugram.Controls
                 {
                     var previousBitmap = _bitmap;
                     _bitmap = CanvasBitmap.CreateFromBytes(device, new byte[checked(size.Width * size.Height * 4)],
-                        size.Width, size.Height, DirectXPixelFormat.R8G8B8A8UIntNormalized);
+                        size.Width, size.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
                     _ = ReleaseRetiredBitmapAsync(previousBitmap);
                 }
                 catch { return; }
@@ -152,6 +161,13 @@ namespace Amugram.Controls
 
         private (int Width, int Height) GetRenderSize(int width, int height)
         {
+            if (UseStickerPlaybackBudget && width > 0 && height > 0)
+            {
+#if MOBILE
+                var stickerScale = Math.Min(1d, Math.Min(256d / width, 256d / height));
+                return (Math.Max(1, (int)Math.Round(width * stickerScale)), Math.Max(1, (int)Math.Round(height * stickerScale)));
+#endif
+            }
             var displayWidth = Volatile.Read(ref _storyDisplayPixelWidth);
             var displayHeight = Volatile.Read(ref _storyDisplayPixelHeight);
             if (!UseStoryPlaybackCadence || displayWidth <= 0 || displayHeight <= 0) return (width, height);
@@ -169,6 +185,71 @@ namespace Amugram.Controls
         // Story video needs a 60 Hz render opportunity when the decoder can keep up.
         // Ordinary stickers and animations retain the lower shared cadence.
         public bool UseStoryPlaybackCadence { get; set; }
+        public bool UseStickerPlaybackBudget { get; set; }
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+        internal bool CaptureBenchmarkFrames { get; set; }
+        private int _benchmarkDraws;
+        private int _benchmarkLastDrawVersion;
+        private int _benchmarkLastManagedVersion;
+        private int _benchmarkCanvasDraws;
+        private int _benchmarkTicks;
+        private int _benchmarkInvalidations;
+        private string _benchmarkNativeFailure;
+        private int _benchmarkStoryCalls;
+        private int _benchmarkStoryPositive;
+        private int _benchmarkStoryLastResult;
+        private long _benchmarkStoryRenderTicks;
+        private long _benchmarkStoryMaxTicks;
+        private long _benchmarkStoryLastPositionMs;
+        private string _benchmarkStoryException;
+        internal int BenchmarkDraws => Volatile.Read(ref _benchmarkDraws);
+        internal int BenchmarkCanvasDraws => Volatile.Read(ref _benchmarkCanvasDraws);
+        internal int BenchmarkTicks => Volatile.Read(ref _benchmarkTicks);
+        internal int BenchmarkInvalidations => Volatile.Read(ref _benchmarkInvalidations);
+        internal int BenchmarkNativeFrames => Volatile.Read(ref _videoFrameVersion);
+        internal int BenchmarkManagedFrames => Volatile.Read(ref _managedPresentedVersion);
+#if AMUGRAM_STORY_BENCHMARK
+        internal bool BenchmarkSkipHevcNonReferenceFilter { get; set; }
+        internal bool BenchmarkUseStoryNeon { get; set; }
+        internal bool BenchmarkUseStoryScaleNeon { get; set; } = true;
+        internal int BenchmarkStoryScaleNeonFrames
+        {
+            get
+            {
+                lock (_nativeLifetimeSync)
+                    return _animation?.StoryScaleNeonFrames ?? 0;
+            }
+        }
+        internal string BenchmarkNativeStoryTiming
+        {
+            get
+            {
+                lock (_nativeLifetimeSync)
+                {
+                    var animation = _animation;
+                    if (animation == null) return "nativeTiming=unavailable";
+                    var count = animation.StoryTimingSamples;
+                    if (count == 0) return "nativeTimingSamples=0";
+                    return string.Format(CultureInfo.InvariantCulture,
+                        "nativeTimingSamples={0},decodeMs={1:F3},convertMs={2:F3},uploadMs={3:F3},hevcNonRefFilter={4},neonFrames={5}", count,
+                        animation.StoryDecodeMicroseconds / (1000.0 * count),
+                        animation.StoryConvertMicroseconds / (1000.0 * count),
+                        animation.StoryUploadMicroseconds / (1000.0 * count), animation.StoryHevcNonReferenceFilter, animation.StoryNeonFrames);
+                }
+            }
+        }
+#endif
+        internal string BenchmarkState => "subscribed=" + Volatile.Read(ref _subscribed)
+            + ",suppressed=" + _playbackSuppressed + ",canvas=" + (_canvas != null)
+            + ",native=" + (_animation != null) + ",managed=" + (_managedDecoder != null) + ",nativeFailure=" + _benchmarkNativeFailure
+            + ",storyCalls=" + Volatile.Read(ref _benchmarkStoryCalls)
+            + ",storyPositive=" + Volatile.Read(ref _benchmarkStoryPositive)
+            + ",storyLastResult=" + Volatile.Read(ref _benchmarkStoryLastResult)
+            + ",storyRenderMs=" + (Interlocked.Read(ref _benchmarkStoryRenderTicks) * 1000.0 / Stopwatch.Frequency).ToString("F2", CultureInfo.InvariantCulture)
+            + ",storyMaxMs=" + (Interlocked.Read(ref _benchmarkStoryMaxTicks) * 1000.0 / Stopwatch.Frequency).ToString("F2", CultureInfo.InvariantCulture)
+            + ",storyPositionMs=" + Interlocked.Read(ref _benchmarkStoryLastPositionMs)
+            + ",storyException=" + _benchmarkStoryException;
+#endif
 #if DEBUG || AMUGRAM_DIAGNOSTICS
         private bool StoryMetricsEnabled => UseStoryPlaybackCadence && Volatile.Read(ref _storyMetricsComplete) == 0;
 #else
@@ -231,15 +312,30 @@ namespace Amugram.Controls
 
         public void Dispose()
         {
+            Subscribe(false);
             Interlocked.Increment(ref _fallbackGeneration);
             CancelPendingManagedFallback();
+            CanvasBitmap retiredBitmap;
+            lock (_nativeLifetimeSync)
+            {
+                // Invalidate pending opens before retiring the bitmap. A recycled
+                // row may keep its canvas alive after its decoder is released.
+                _canvasGeneration++;
+                _source = null;
+                retiredBitmap = _bitmap;
+                _bitmap = null;
+            }
             var decoder = _managedDecoder;
             _managedDecoder = null;
             decoder?.Dispose();
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             Interlocked.Exchange(ref _managedFallbackFrameCount, 0);
             Interlocked.Exchange(ref _managedFallbackProgressReported, 0);
+#endif
             DetachNativeAnimation();
-            _source = null;
+            _hasRenderedFrame = false;
+            if (_thumbnail != null) _thumbnail.Opacity = 1;
+            _ = ReleaseRetiredBitmapAsync(retiredBitmap);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -292,6 +388,12 @@ namespace Amugram.Controls
 
         private void OnTick(object sender, EventArgs args)
         {
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+            if (CaptureBenchmarkFrames) Interlocked.Increment(ref _benchmarkTicks);
+#endif
+            // LoopThread publishes a snapshot of handlers. A tick already in
+            // flight can arrive after this view has paused or been recycled.
+            if (!Volatile.Read(ref _subscribed)) return;
             try
             {
                 Invalidate();
@@ -304,13 +406,34 @@ namespace Amugram.Controls
 
         private void OnInvalidate(object sender, EventArgs e)
         {
-            if (UseStoryPlaybackCadence)
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+            if (CaptureBenchmarkFrames) Interlocked.Increment(ref _benchmarkInvalidations);
+#endif
+            // A previously captured handler can run after unsubscription.
+            if (!Volatile.Read(ref _subscribed)) return;
+            if (UseStoryPlaybackCadence || UseStickerPlaybackBudget)
             {
-                var version = Volatile.Read(ref _storyFrameVersion);
-                if (version == _storyInvalidatedVersion) return;
-                _storyInvalidatedVersion = version;
+                var version = Volatile.Read(ref _videoFrameVersion);
+                if (version == _videoInvalidatedVersion) return;
+                _videoInvalidatedVersion = version;
             }
             _canvas?.Invalidate();
+        }
+
+        private void QueueStoryPresentation(CanvasBitmap bitmap)
+        {
+            // Present completed story frames promptly, coalescing UI work.
+            if (Interlocked.Exchange(ref _storyPresentationQueued, 1) != 0) return;
+            try
+            {
+                _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+                {
+                    Volatile.Write(ref _storyPresentationQueued, 0);
+                    if (Volatile.Read(ref _subscribed) && ReferenceEquals(bitmap, _bitmap))
+                        _canvas?.Invalidate();
+                });
+            }
+            catch { Volatile.Write(ref _storyPresentationQueued, 0); }
         }
 
         private static object _reusableLock = new object();
@@ -341,22 +464,38 @@ namespace Amugram.Controls
                 }
 
                 VideoAnimation animation;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 var storyLoadTimer = UseStoryPlaybackCadence ? Stopwatch.StartNew() : null;
+#endif
                 try
                 {
                     // LoopThread already limits work to 25 fps. Native timestamp
                     // filtering can discard every frame of some sticker files.
+#if AMUGRAM_STORY_BENCHMARK
+                    animation = UseStoryPlaybackCadence && CaptureBenchmarkFrames && BenchmarkSkipHevcNonReferenceFilter
+                        ? VideoAnimation.LoadFromFileStoryFilterTest(source, false, false, true)
+                        : VideoAnimation.LoadFromFile(source, false, false);
+#elif MOBILE
+                    animation = UseStoryPlaybackCadence
+                        ? VideoAnimation.LoadFromFileForStory(source, false, false)
+                        : VideoAnimation.LoadFromFile(source, false, false);
+#else
                     animation = VideoAnimation.LoadFromFile(source, false, false);
+#endif
                 }
                 catch (Exception ex)
                 {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                     storyLoadTimer?.Stop();
+#endif
                     _lastDiagnostic = "WEBM:LOAD_" + ex.GetType().Name;
                     MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=WEBM:LOAD_FAILED");
                     RequestManagedOpenFallback(source);
                     return;
                 }
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 storyLoadTimer?.Stop();
+#endif
 
                 if (animation == null)
                 {
@@ -365,6 +504,15 @@ namespace Amugram.Controls
                     RequestManagedOpenFallback(source);
                     return;
                 }
+
+#if AMUGRAM_STORY_BENCHMARK
+                if (UseStoryPlaybackCadence && CaptureBenchmarkFrames)
+                    {
+                    animation.EnableStoryTiming(true);
+                    animation.EnableStoryNeon(BenchmarkUseStoryNeon);
+                    animation.EnableStoryScaleNeon(BenchmarkUseStoryScaleNeon);
+                }
+#endif
 
                 var animationTransferred = false;
                 try
@@ -379,6 +527,7 @@ namespace Amugram.Controls
                     _lastDiagnostic = "WEBM:LOADED";
 
                     MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + _lastDiagnostic);
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                     if (UseStoryPlaybackCadence)
                     {
                         MediaTrace.Write("stories.viewer.decoder",
@@ -388,6 +537,7 @@ namespace Amugram.Controls
                             + ",width=" + animation.PixelWidth
                             + ",height=" + animation.PixelHeight);
                     }
+#endif
 
                     // Rewind after stream probing before requesting the first frame.
                     animation.SeekToMilliseconds(0, false);
@@ -414,7 +564,7 @@ namespace Amugram.Controls
                     CanvasBitmap bitmap;
                     try
                     {
-                        bitmap = CanvasBitmap.CreateFromBytes(device, initialBuffer, renderSize.Width, renderSize.Height, DirectXPixelFormat.R8G8B8A8UIntNormalized);
+                        bitmap = CanvasBitmap.CreateFromBytes(device, initialBuffer, renderSize.Width, renderSize.Height, DirectXPixelFormat.B8G8R8A8UIntNormalized);
                     }
                     catch (Exception ex)
                     {
@@ -543,6 +693,21 @@ namespace Amugram.Controls
             }
 
             args.DrawingSession.DrawImage(_bitmap, new Rect(x, y, width, height));
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+            if (CaptureBenchmarkFrames)
+            {
+                Interlocked.Increment(ref _benchmarkCanvasDraws);
+                int version = Volatile.Read(ref _videoFrameVersion);
+                int managedVersion = Volatile.Read(ref _managedPresentedVersion);
+                if (version != _benchmarkLastDrawVersion || managedVersion != _benchmarkLastManagedVersion)
+                {
+                    _benchmarkLastDrawVersion = version;
+                    _benchmarkLastManagedVersion = managedVersion;
+                    Interlocked.Increment(ref _benchmarkDraws);
+                }
+            }
+#endif
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             // Count distinct fallback frames actually consumed by the UI canvas.
             if (_managedDecoder != null && _managedDrawnVersion != _managedPresentedVersion)
             {
@@ -550,6 +715,7 @@ namespace Amugram.Controls
                 if (++_managedDrawCount == 10)
                     MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=WEBM:UI_DRAW_ADVANCED,frames=10");
             }
+#endif
             RecordStoryFrameMetric(false);
 
             if (!_firstFrameEventRaised)
@@ -588,10 +754,16 @@ namespace Amugram.Controls
                 var managed = _managedDecoder;
                 if (managed != null)
                 {
+                    // Next reuses its output buffer. Do not decode into it
+                    // while the UI still owns the previous frame, or spend
+                    // CPU converting frames that cannot be presented.
+                    if (Volatile.Read(ref _managedPresentationPending) != 0) return;
                     var pixels = managed.Next(_isLoopingEnabled);
                     if (pixels != null && ReferenceEquals(managed, _managedDecoder) && _bitmap != null)
                     {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                         RecordManagedFallbackFrame(pixels);
+#endif
                         RecordStoryFrameMetric(true);
                         // Win2D canvas presentation belongs to the UI thread.
                         // Coalesce pending frames so slow UI cannot accumulate work.
@@ -609,7 +781,9 @@ namespace Amugram.Controls
                                         managedBitmap.SetPixelBytes(pixels);
                                         _hasRenderedFrame = true;
                                         _hideThumbnail = true;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                                         _managedPresentedVersion++;
+#endif
                                         _canvas.Invalidate();
                                     }
                                     catch (Exception error)
@@ -643,12 +817,18 @@ namespace Amugram.Controls
                 {
                     if (_canvas == null || bitmap == null) return;
                     var nativeRenderStarted = StoryMetricsEnabled ? Stopwatch.GetTimestamp() : 0;
-                    var rendered = animation.RenderSync(bitmap, !_hasRenderedFrame && _emptyFrames == 0);
+                    var rendered = UseStoryPlaybackCadence
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+                        ? RenderBenchmarkStoryFrame(animation, bitmap, !_hasRenderedFrame && _emptyFrames == 0)
+#else
+                        ? animation.RenderStoryFrame(bitmap, StoryPositionMilliseconds(), !_hasRenderedFrame && _emptyFrames == 0)
+#endif
+                        : animation.RenderSync(bitmap, !_hasRenderedFrame && _emptyFrames == 0);
                     if (nativeRenderStarted != 0) nativeRenderTicks = Stopwatch.GetTimestamp() - nativeRenderStarted;
 
                     if (rendered > 0)
                     {
-                        if (UseStoryPlaybackCadence) Interlocked.Increment(ref _storyFrameVersion);
+                        if (UseStoryPlaybackCadence || UseStickerPlaybackBudget) Interlocked.Increment(ref _videoFrameVersion);
                         Volatile.Write(ref _lastNativeFrameTimestamp, Stopwatch.GetTimestamp());
                         if (!_nativeStickerSampleComplete && !UseStoryPlaybackCadence && _isLoopingEnabled &&
                             Volatile.Read(ref _animationPixelWidth) <= 256 && Volatile.Read(ref _animationPixelHeight) <= 256 &&
@@ -680,6 +860,9 @@ namespace Amugram.Controls
                     {
                         return;
                     }
+
+                    if (rendered > 0 && UseStoryPlaybackCadence)
+                        QueueStoryPresentation(bitmap);
 
                     if (rendered > 0 && !_hasRenderedFrame)
                     {
@@ -716,6 +899,14 @@ namespace Amugram.Controls
                             _lastDiagnostic = "WEBM:RENDER_0";
                             MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + _lastDiagnostic);
                         }
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+                        if (CaptureBenchmarkFrames && emptyFrames == 3)
+                            _benchmarkNativeFailure = "stage=" + ReadDecoderProperty(animation, "LastRenderStage")
+                                + ",error=" + ReadDecoderProperty(animation, "LastRenderError")
+                                + ",format=" + ReadDecoderProperty(animation, "LastFrameFormat")
+                                + ",frame=" + ReadDecoderProperty(animation, "LastFrameWidth") + "x" + ReadDecoderProperty(animation, "LastFrameHeight")
+                                + ",output=" + ReadDecoderProperty(animation, "LastOutputWidth") + "x" + ReadDecoderProperty(animation, "LastOutputHeight");
+#endif
                         if (emptyFrames == 3)
                         {
                             _lastDiagnostic = "WEBM:NO_FRAMES";
@@ -821,7 +1012,9 @@ namespace Amugram.Controls
                 _ = ReleaseRetiredBitmapAsync(previousBitmap);
                 _managedDecoder = decoder;
                 decoder = null;
+#if DEBUG || AMUGRAM_DIAGNOSTICS
                 BeginManagedFallbackDiagnostics(pixels);
+#endif
                 _hasRenderedFrame = true; _hideThumbnail = true;
                 MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=WEBM:FALLBACK_OK");
                 // Detach clears native dimensions. The managed decoder outputs 200x200.
@@ -847,6 +1040,7 @@ namespace Amugram.Controls
             }
         }
 
+#if DEBUG || AMUGRAM_DIAGNOSTICS
         private void BeginManagedFallbackDiagnostics(byte[] firstFrame)
         {
             _managedDrawCount = 0;
@@ -869,6 +1063,7 @@ namespace Amugram.Controls
             var state = changed ? "WEBM:FALLBACK_ADVANCED" : "WEBM:FALLBACK_STALLED";
             MediaTrace.Write("decoder", "player=" + GetHashCode() + ",state=" + state + ",frames=10,changed=" + changed.ToString().ToLowerInvariant());
         }
+#endif
 
         private static uint ComputeManagedFrameChecksum(byte[] pixels)
         {
@@ -942,6 +1137,9 @@ namespace Amugram.Controls
             DetachNativeAnimation();
 
             _source = newValue;
+            if (UseStoryPlaybackCadence) {
+                lock (_storyClockSync) { _storyClock.Reset(); _storyClockOffsetMs = 0; }
+            }
             ResetStoryFrameMetrics();
 
             // Keep the requested playback state, but don't tick the animation
@@ -1250,6 +1448,7 @@ namespace Amugram.Controls
 
             _ = Task.Run(() =>
             {
+                long targetForStoryClock = 0;
                 try
                 {
                     while (true)
@@ -1271,6 +1470,7 @@ namespace Amugram.Controls
                         {
                             animation.PrepareToSeek();
                             animation.SeekToMilliseconds(target, false);
+                            targetForStoryClock = target;
                         }
                         catch (Exception ex)
                         {
@@ -1286,6 +1486,14 @@ namespace Amugram.Controls
                 _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
                 {
                     if (!ReferenceEquals(animation, _animation)) return;
+                    if (UseStoryPlaybackCadence)
+                    {
+                        lock (_storyClockSync)
+                        {
+                            _storyClock.Reset();
+                            _storyClockOffsetMs = Math.Max(0, targetForStoryClock);
+                        }
+                    }
                     Invalidate();
                     _canvas?.Invalidate();
                     lock (_seekSync)
@@ -1296,31 +1504,81 @@ namespace Amugram.Controls
             });
         }
 
+#if AMUGRAM_STICKER_BENCHMARK || AMUGRAM_STORY_BENCHMARK
+        private int RenderBenchmarkStoryFrame(VideoAnimation animation, CanvasBitmap bitmap, bool first)
+        {
+            if (!CaptureBenchmarkFrames)
+                return animation.RenderStoryFrame(bitmap, StoryPositionMilliseconds(), first);
+
+            var position = StoryPositionMilliseconds();
+            Interlocked.Exchange(ref _benchmarkStoryLastPositionMs, (long)position);
+            Interlocked.Increment(ref _benchmarkStoryCalls);
+            var started = Stopwatch.GetTimestamp();
+            try
+            {
+                var result = animation.RenderStoryFrame(bitmap, position, first);
+                Volatile.Write(ref _benchmarkStoryLastResult, result);
+                if (result > 0) Interlocked.Increment(ref _benchmarkStoryPositive);
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _benchmarkStoryException = ex.GetType().Name;
+                throw;
+            }
+            finally
+            {
+                var elapsed = Stopwatch.GetTimestamp() - started;
+                Interlocked.Add(ref _benchmarkStoryRenderTicks, elapsed);
+                UpdateMaximum(ref _benchmarkStoryMaxTicks, elapsed);
+            }
+        }
+#endif
+        private double StoryPositionMilliseconds()
+        {
+            lock (_storyClockSync) return _storyClockOffsetMs + _storyClock.Elapsed.TotalMilliseconds;
+        }
+
         private void Subscribe(bool subscribe)
         {
+            // Play/Pause may be repeated by viewport updates. Reattaching the
+            // same handlers rebuilds shared snapshots and restarts the timer.
+            if (Volatile.Read(ref _subscribed) == subscribe) return;
+
+            if (UseStoryPlaybackCadence)
+            {
+                lock (_storyClockSync)
+                {
+                    if (subscribe) _storyClock.Start();
+                    else _storyClock.Stop();
+                }
+            }
             var oldTickThread = _subscribedTickThread;
             var oldInvalidateThread = _subscribedInvalidateThread;
+            // Stop captured callbacks before removing them from the shared loop.
+            Volatile.Write(ref _subscribed, subscribe);
             _subscribedTickThread = null;
             _subscribedInvalidateThread = null;
             if (oldTickThread != null) oldTickThread.Tick -= OnTick;
             if (oldInvalidateThread != null) oldInvalidateThread.Invalidate -= OnInvalidate;
 
-            _subscribed = subscribe;
-
             if (subscribe)
             {
                 Volatile.Write(ref _lastNativeFrameTimestamp, Stopwatch.GetTimestamp());
                 // Static thumbnails never need a playback timer or a pool slot.
-                if (!UseStoryPlaybackCadence && _thread == null)
+                if (!UseStoryPlaybackCadence && !UseStickerPlaybackBudget && _thread == null)
                 {
                     _thread = LoopThreadPool.Animations.Get();
                 }
-                var tickThread = UseStoryPlaybackCadence ? LoopThread.Stories : _thread;
-                var invalidateThread = UseStoryPlaybackCadence ? LoopThread.Stories : LoopThread.Animations;
+                // Spread sticker decoding over the bounded pool; keep Canvas invalidation on the UI timer.
+                if (UseStickerPlaybackBudget && !UseStoryPlaybackCadence && _stickerThread == null)
+                    _stickerThread = LoopThreadPool.Stickers.Get();
+                var tickThread = UseStoryPlaybackCadence ? LoopThread.Stories : UseStickerPlaybackBudget ? _stickerThread : _thread;
+                var invalidateThread = UseStoryPlaybackCadence ? LoopThread.Stories : UseStickerPlaybackBudget ? LoopThread.Stickers : LoopThread.Animations;
                 tickThread.Tick += OnTick;
-                invalidateThread.Invalidate += OnInvalidate;
+                if (!UseStoryPlaybackCadence) invalidateThread.Invalidate += OnInvalidate;
                 _subscribedTickThread = tickThread;
-                _subscribedInvalidateThread = invalidateThread;
+                _subscribedInvalidateThread = UseStoryPlaybackCadence ? null : invalidateThread;
             }
         }
 

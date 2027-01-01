@@ -21,7 +21,7 @@ $unloaded = $source.Substring($source.IndexOf('private void OnUnloaded', [String
 if (-not $unloaded.Substring(0, $unloaded.IndexOf('public void OnAuthorizationReady', [StringComparison]::Ordinal)).Contains('ReleaseStartupChatsGate(false);')) {
     throw 'The startup viewport cap must be released when MainPage unloads.'
 }
-if ($source -notmatch 'if \(value != 0\) ReleaseStartupChatsGate\(\);') {
+if ($source -notmatch '(?s)if \(value != 0\)\s*\{\s*CollapseStoriesForNonChatTab\(\);\s*ReleaseStartupChatsGate\(\);') {
     throw 'Switching away from Chats must release the temporary viewport cap.'
 }
 $releaseStart = $source.IndexOf('private void ReleaseStartupChatsGate(', [StringComparison]::Ordinal)

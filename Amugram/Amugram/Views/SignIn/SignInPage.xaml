@@ -168,7 +168,7 @@
                     </Border>
                 </Border>
 
-                <StackPanel x:Name="PhoneInnerPanel">
+                <StackPanel x:Name="PhoneInnerPanel" Margin="12,0">
                     <TextBlock
                         x:Name="TitleLabel"
                         Text="{CustomResource YourPhone}"
@@ -190,7 +190,7 @@
                         x:Name="PhoneEntryCard"
                         Style="{StaticResource AmugramMobileSurfaceCardStyle}"
                         HorizontalAlignment="Stretch"
-                        Margin="0,0,24,0"
+                        Margin="0"
                         Padding="12,6">
                         <StackPanel>
                             <TextBlock
@@ -289,7 +289,7 @@
                         Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Stretch"
                         MinHeight="56"
-                        Margin="0,12,24,4"/>
+                        Margin="0,12,0,4"/>
 
                     <Button
                         x:Name="Switch2"

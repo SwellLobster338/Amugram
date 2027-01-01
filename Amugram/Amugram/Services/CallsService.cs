@@ -87,6 +87,7 @@ namespace Amugram.Services
         private bool _windowIsActive;
         private DateTime _callStarted;
         private DeviceWatcher _callAudioDeviceWatcher;
+        private readonly object _callAudioWatcherLock = new object();
         private VoipManager _controller;
         private VoipVideoCapture _privateVideoCapture;
         private readonly DisposableMutex _privateVideoOperationLock = new DisposableMutex();
@@ -163,8 +164,6 @@ namespace Amugram.Services
             StartupDiagnostics.Stage("VoIPService.constructor.begin");
             _viewService = viewService;
 
-            EnsureCallAudioDeviceWatcher();
-
             try { _windowIsActive = Window.Current != null && Window.Current.Visible; }
             catch { _windowIsActive = false; }
 
@@ -174,18 +173,22 @@ namespace Amugram.Services
 
         private void EnsureCallAudioDeviceWatcher()
         {
-            if (!ApiInfo.IsPhoneContractPresent || _callAudioDeviceWatcher != null) return;
-            try
+            if (!ApiInfo.IsPhoneContractPresent) return;
+            lock (_callAudioWatcherLock)
             {
-                var watcher = DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector());
-                watcher.Added += OnCallAudioDeviceChanged;
-                watcher.Removed += OnCallAudioDeviceRemoved;
-                watcher.Updated += OnCallAudioDeviceUpdated;
-                watcher.EnumerationCompleted += OnCallAudioDeviceEnumerationCompleted;
-                _callAudioDeviceWatcher = watcher;
-                watcher.Start();
+                if (_callAudioDeviceWatcher != null) return;
+                try
+                {
+                    var watcher = DeviceInformation.CreateWatcher(MediaDevice.GetAudioRenderSelector());
+                    watcher.Added += OnCallAudioDeviceChanged;
+                    watcher.Removed += OnCallAudioDeviceRemoved;
+                    watcher.Updated += OnCallAudioDeviceUpdated;
+                    watcher.EnumerationCompleted += OnCallAudioDeviceEnumerationCompleted;
+                    watcher.Start();
+                    _callAudioDeviceWatcher = watcher;
+                }
+                catch (Exception error) { StartupDiagnostics.Trace("call.audioRoute.watcherError=" + error.Message); }
             }
-            catch (Exception error) { StartupDiagnostics.Trace("call.audioRoute.watcherError=" + error.Message); }
         }
 
         private void OnCallAudioDeviceChanged(DeviceWatcher sender, DeviceInformation device) => QueueCallAudioDeviceRefresh("added");
@@ -1008,6 +1011,7 @@ namespace Amugram.Services
             // construction on the UI thread during every cold launch.
             if (update.Call.State is CallStatePending || update.Call.State is CallStateReady)
             {
+                if (isSelectedSession) EnsureCallAudioDeviceWatcher();
                 EnsureProximityWatcher();
             }
 
@@ -1322,8 +1326,10 @@ namespace Amugram.Services
             else if (result is Error error) TraceCall("incoming call action failed: " + error.Code + " " + error.Message);
         }
 
+        [System.Diagnostics.Conditional("DEBUG"), System.Diagnostics.Conditional("AMUGRAM_DIAGNOSTICS")]
         private void TraceCall(string message)
         {
+#if DEBUG || AMUGRAM_DIAGNOSTICS
             try
             {
                 var folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, $"{SessionId}");
@@ -1335,6 +1341,7 @@ namespace Amugram.Services
             catch
             {
             }
+#endif
         }
 
         private async Task SendRatingAsync(int callId)
@@ -2877,6 +2884,7 @@ namespace Amugram.Services
                     return;
                 }
 
+                EnsureCallAudioDeviceWatcher();
                 LeaveGroupCall();
 
                 var response = await ProtoService.SendAsync(

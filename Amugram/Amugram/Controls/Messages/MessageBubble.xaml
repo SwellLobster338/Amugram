@@ -119,6 +119,7 @@
                 </Grid.ColumnDefinitions>
                 <controls:ProfilePicture
                     x:Name="ForwardPhoto"
+                    x:Load="False"
                     Width="22"
                     Height="22"
                     Margin="0,0,6,0"
@@ -127,6 +128,23 @@
                     Visibility="Collapsed"
                     IsEnabled="False"/>
 
+                <TextBlock
+                    x:Name="ForwardContextLabel"
+                    x:Load="False"
+                    Grid.Column="0"
+                    Grid.Row="0"
+                    FontSize="{StaticResource AmugramMobileTypeSecondary}"
+                    FontWeight="Normal"
+                    Foreground="{ThemeResource MessageHeaderForegroundBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    TextWrapping="NoWrap"
+                    Visibility="Collapsed"/>
+
+                <Grid x:Name="HeaderNamePanel" Grid.Column="0" HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
                 <RichTextBlock x:Name="HeaderLabel"
                            Grid.Column="0"
                            Margin="0,0,0,2"
@@ -139,9 +157,14 @@
                            Visibility="Collapsed">
                     <Paragraph x:Name="HeaderParagraph"/>
                 </RichTextBlock>
+                    <Border x:Name="HeaderEmojiStatusHost" Grid.Column="1"
+                            Width="18" Height="18" Margin="4,0,0,2"
+                            VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
 
                 <Border
                     x:Name="AdminBadge"
+                    x:Load="False"
                     Grid.Column="1"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
@@ -205,6 +228,7 @@
 
             <Border
                 x:Name="SpoilerOverlay"
+                x:Load="False"
                 Grid.Column="1"
                 Grid.Row="3"
                 Background="#E6101010"
@@ -297,6 +321,7 @@
 
     <ScrollViewer
         x:Name="ReactionsScroll"
+        x:Load="False"
         Visibility="Collapsed"
         HorizontalScrollMode="Auto"
         HorizontalScrollBarVisibility="Hidden"
@@ -309,7 +334,8 @@
             HorizontalAlignment="Left"/>
     </ScrollViewer>
 
-    <controls:ReplyMarkupPanel x:Name="Markup" InlineButtonClick="ReplyMarkup_ButtonClick" Margin="0,0,0,0"/>
+    <controls:ReplyMarkupPanel x:Name="Markup" x:Load="False"
+                              InlineButtonClick="ReplyMarkup_ButtonClick" Margin="0,0,0,0"/>
 
 </StackPanel>
     

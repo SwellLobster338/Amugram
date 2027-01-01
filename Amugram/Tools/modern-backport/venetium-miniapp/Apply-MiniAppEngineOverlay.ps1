@@ -15,7 +15,7 @@ $files = @()
 foreach ($entry in $manifest.PSObject.Properties) {
     $relative = $entry.Name
     if (($relative -notmatch '^venetium_w10m/[a-zA-Z0-9_./-]+$' -and
-         $relative -notin @('base/debug/debugger_win.cc','build/toolchain/win/setup_toolchain.py','build/config/win/visual_studio_version.gni','third_party/blink/renderer/core/scroll/scrollbar_theme_aura.cc','net/proxy_resolution/win/windows_system_proxy_resolution_service.cc','cc/BUILD.gn','cc/resources/resource_pool.cc','cc/resources/resource_pool_memory_stats.h','services/network/public/cpp/loading_params.cc','net/http/http_network_transaction.cc','cc/tiles/image_decode_cache_utils.cc','base/threading/platform_thread_win.cc','services/viz/public/cpp/gpu/context_provider_command_buffer.cc','components/discardable_memory/client/client_discardable_shared_memory_manager.cc','base/memory/platform_shared_memory_mapper_win.cc','base/memory/platform_shared_memory_mapper_stats.h','third_party/blink/public/web/web_image_cache.h','third_party/blink/renderer/core/exported/web_image_cache.cc','gpu/command_buffer/client/cmd_buffer_helper.cc','gpu/command_buffer/client/implementation_base.cc')) -or
+         $relative -notin @('media/gpu/windows/d3d11_video_decoder_wrapper.cc','media/gpu/windows/d3d11_copying_texture_wrapper.cc','gpu/command_buffer/service/gr_shader_cache.cc','components/viz/service/frame_sinks/external_begin_frame_source_w10m.cc','components/subresource_filter/core/common/document_subresource_filter.cc','media/renderers/video_renderer_impl.cc','base/process/process_win.cc','base/debug/debugger_win.cc','build/toolchain/win/setup_toolchain.py','build/config/win/visual_studio_version.gni','third_party/blink/renderer/core/scroll/scrollbar_theme_aura.cc','net/proxy_resolution/win/windows_system_proxy_resolution_service.cc','cc/BUILD.gn','cc/resources/resource_pool.cc','cc/resources/resource_pool_memory_stats.h','services/network/public/cpp/loading_params.cc','net/http/http_network_transaction.cc','cc/tiles/image_decode_cache_utils.cc','base/threading/platform_thread_win.cc','services/viz/public/cpp/gpu/context_provider_command_buffer.cc','components/discardable_memory/client/client_discardable_shared_memory_manager.cc','base/memory/platform_shared_memory_mapper_win.cc','base/memory/platform_shared_memory_mapper_stats.h','third_party/blink/public/web/web_image_cache.h','third_party/blink/renderer/core/exported/web_image_cache.cc','gpu/command_buffer/client/cmd_buffer_helper.cc','gpu/command_buffer/client/implementation_base.cc')) -or
         $relative.Contains('..')) { throw "Invalid manifest path: $relative" }
     $source = Join-Path (Join-Path $PSScriptRoot 'overlay') $relative
     $target = Join-Path $root $relative
@@ -37,7 +37,7 @@ foreach ($entry in $manifest.PSObject.Properties) {
             throw "Unexpected upstream Blink image cache revision: $relative"
         }
     }
-    if ($relative -eq 'base/debug/debugger_win.cc' -and !$same) {
+    if ($relative -eq 'base/process/process_win.cc','base/debug/debugger_win.cc' -and !$same) {
         if (!(Test-Path -LiteralPath $target -PathType Leaf) -or
             (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne '175EF8F9F750EEA5C81CDE40AA184B8D1AB74C4ACAC451361612350CC6D348E3') {
             throw 'Unexpected upstream debugger revision.'
@@ -95,6 +95,25 @@ foreach ($entry in $manifest.PSObject.Properties) {
         if (!(Test-Path -LiteralPath $target -PathType Leaf) -or
             (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne 'E3D04FAF950ED99C71C9D6CCB68402AC4813DB0DF5A58341AE8DF383CD6695B7') {
             throw 'Unexpected upstream GPU buffer revision.'
+        }
+    }
+    if ($relative -eq 'media/renderers/video_renderer_impl.cc' -and !$same) {
+        if (!(Test-Path -LiteralPath $target -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne '905145816EAF74818ABD0A2DA2AE189CC857008DC0A02066A8D84C3AC75A2A5D') {
+            throw 'Unexpected Windows Mobile video renderer revision.'
+        }
+    }
+    if ($relative -in @('media/gpu/windows/d3d11_video_decoder_wrapper.cc','media/gpu/windows/d3d11_copying_texture_wrapper.cc','gpu/command_buffer/service/gr_shader_cache.cc','components/viz/service/frame_sinks/external_begin_frame_source_w10m.cc','components/subresource_filter/core/common/document_subresource_filter.cc') -and !$same) {
+        $upstreamHashes = @{
+            'media/gpu/windows/d3d11_video_decoder_wrapper.cc' = '11640890DA365B542A6B357FF64043D7CD9BF8683AF9B361ED238A748CBBA875'
+            'media/gpu/windows/d3d11_copying_texture_wrapper.cc' = '515568A5B0210ED1119E07157CDBB7A53EA5E1E8AB9C0A76B9835ED2E530B676'
+            'gpu/command_buffer/service/gr_shader_cache.cc' = 'D680616A5E30DCB95B47A9248E95565F1E1FCCBD7423988C84F051F3CD23B946'
+            'components/viz/service/frame_sinks/external_begin_frame_source_w10m.cc' = '5652DFC213A20290FA4EB7B488CF7C8EA443735D456656318D396452DEE22F0A'
+            'components/subresource_filter/core/common/document_subresource_filter.cc' = '6C8A9B39F9A48594054D5FBCB9B2B6A0A3BAD762374FD15AFC460280A2C72B77'
+        }
+        if (!(Test-Path -LiteralPath $target -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $upstreamHashes[$relative]) {
+            throw "Unexpected upstream diagnostics revision: $relative"
         }
     }
     $files += [pscustomobject]@{ Relative=$relative; Source=$source; Target=$target; Same=$same }

@@ -41,7 +41,7 @@ foreach ($control in $controls) {
     if (-not $control) { throw 'Expected title, subtitle, or about control is missing.' }
     if ($control.Contains('EmojiThemeFontFamily')) { throw 'A whole-text emoji font was applied to ordinary prose.' }
 }
-if (-not $chatSource.Contains('EmojiFontFallback.AppendSelectedEmojiInlines(TitleParagraph.Inlines, _chatTitleText)')) { throw 'Chat title per-emoji helper missing.' }
+if (-not $chatCellSource.Contains('SetTitleText(string title)') -or -not $chatCellSource.Contains('EmojiFontFallback.ApplySelectedEmoji(TitleLabel, _titleText)')) { throw 'Chat title per-emoji helper missing.' }
 if (-not $userSource.Contains('EmojiFontFallback.ApplySelectedEmoji(TitleLabel, user.GetFullName())')) { throw 'User list title per-emoji helper missing.' }
 if (-not $profileSource.Contains('EmojiFontFallback.ApplySelectedEmoji(Title, title)') -or -not $profileSource.Contains('EmojiFontFallback.ApplySelectedEmoji(TitleInfo, title)')) { throw 'Profile title per-emoji helper missing.' }
 if (-not $profileSource.Contains('EmojiFontFallback.AppendSelectedEmojiInlines(DescriptionSpan.Inlines, text)')) { throw 'Profile about per-emoji helper missing.' }

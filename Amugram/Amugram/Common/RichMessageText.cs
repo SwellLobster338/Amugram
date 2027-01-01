@@ -266,7 +266,7 @@ namespace Amugram.Common
                 if (value == null || depth > MaxDepth || _truncated) return;
                 // One look-ahead code unit lets the builder distinguish an
                 // exactly-full excerpt from text that needs an ellipsis.
-                Append(value, _text, _entities, depth, _maxCharacters + 1);
+                Append(value, _text, _entities, depth, _maxCharacters + 2);
                 ClipIfNeeded();
             }
 
@@ -283,7 +283,9 @@ namespace Amugram.Common
 
             private void ClipIfNeeded()
             {
-                if (_truncated || _text.Length < _maxCharacters) return;
+                // A preview exactly at the limit is complete. Only replace its
+                // final character when an additional code unit was observed.
+                if (_truncated || _text.Length <= _maxCharacters) return;
                 var length = _maxCharacters - 1;
                 if (length > 0 && char.IsHighSurrogate(_text[length - 1])) length--;
                 for (var i = _entities.Count - 1; i >= 0; i--)

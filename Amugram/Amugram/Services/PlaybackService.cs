@@ -89,53 +89,57 @@ namespace Amugram.Services
 
         public PlaybackService(IProtoService protoService, ICacheService cacheService, ISettingsService settingsService, IEventAggregator aggregator)
         {
-            var startupTimer = System.Diagnostics.Stopwatch.StartNew();
-            StartupDiagnostics.Stage("PlaybackService.constructor.begin");
-            if (!ApiInfo.IsMediaSupported)
-            {
-                StartupDiagnostics.Stage("PlaybackService.mediaUnsupported.elapsed=" + startupTimer.ElapsedMilliseconds);
-                return;
-            }
-            StartupDiagnostics.Stage("PlaybackService.mediaSupported.elapsed=" + startupTimer.ElapsedMilliseconds);
-
             _protoService = protoService;
             _cacheService = cacheService;
             _settingsService = settingsService;
             _aggregator = aggregator;
 
-            _mediaPlayer = new MediaPlayer();
-            StartupDiagnostics.Stage("PlaybackService.mediaPlayer.elapsed=" + startupTimer.ElapsedMilliseconds);
-            _mediaPlayer.AudioCategory = MediaPlayerAudioCategory.Media;
-            _mediaPlayer.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
-            _mediaPlayer.PlaybackSession.PositionChanged += OnPositionChanged;
-            _mediaPlayer.MediaFailed += OnMediaFailed;
-            _mediaPlayer.MediaEnded += OnMediaEnded;
-            _mediaPlayer.SourceChanged += OnSourceChanged;
-            _mediaPlayer.CommandManager.IsEnabled = false;
-            _mediaPlayer.Volume = _settingsService.VolumeLevel;
-
-            _transport = _mediaPlayer.SystemMediaTransportControls;
-            _transport.ButtonPressed += Transport_ButtonPressed;
-            StartupDiagnostics.Stage("PlaybackService.transport.elapsed=" + startupTimer.ElapsedMilliseconds);
-
-            _transport.AutoRepeatMode = _settingsService.Playback.RepeatMode;
+            if (!ApiInfo.IsMediaSupported) return;
+            _mapping = new Dictionary<string, PlaybackItem>();
             _isRepeatEnabled = _settingsService.Playback.RepeatMode == MediaPlaybackAutoRepeatMode.Track
                 ? null
                 : _settingsService.Playback.RepeatMode == MediaPlaybackAutoRepeatMode.List
                 ? true
                 : (bool?)false;
-
-            _mapping = new Dictionary<string, PlaybackItem>();
-
             aggregator.Subscribe(this);
-
-            _watcher = Windows.Devices.Enumeration.DeviceInformation.CreateWatcher(ProximitySensor.GetDeviceSelector());
-            StartupDiagnostics.Stage("PlaybackService.proximityWatcher.create.elapsed=" + startupTimer.ElapsedMilliseconds);
-            _watcher.Added += OnProximitySensorAdded;
-            _watcher.Start();
-            StartupDiagnostics.Stage("PlaybackService.constructor.done.elapsed=" + startupTimer.ElapsedMilliseconds);
         }
 
+        // Creating a MediaPlayer and starting device discovery both block the
+        // UI during startup on Mobile. No transport is needed before playback.
+        private void EnsurePlayer()
+        {
+            if (_mediaPlayer != null || !ApiInfo.IsMediaSupported) return;
+
+            var player = new MediaPlayer();
+            player.AudioCategory = MediaPlayerAudioCategory.Media;
+            player.CommandManager.IsEnabled = false;
+            player.Volume = _settingsService.VolumeLevel;
+            var transport = player.SystemMediaTransportControls;
+            transport.AutoRepeatMode = _settingsService.Playback.RepeatMode;
+            if (_isShuffleEnabled) transport.ShuffleEnabled = true;
+            if (_playbackRate != 1.0) transport.PlaybackRate = _playbackRate;
+
+            _mediaPlayer = player;
+            _transport = transport;
+            player.PlaybackSession.PlaybackStateChanged += OnPlaybackStateChanged;
+            player.PlaybackSession.PositionChanged += OnPositionChanged;
+            player.MediaFailed += OnMediaFailed;
+            player.MediaEnded += OnMediaEnded;
+            player.SourceChanged += OnSourceChanged;
+            transport.ButtonPressed += Transport_ButtonPressed;
+
+            try
+            {
+                _watcher = Windows.Devices.Enumeration.DeviceInformation.CreateWatcher(ProximitySensor.GetDeviceSelector());
+                _watcher.Added += OnProximitySensorAdded;
+                _watcher.Start();
+            }
+            catch (Exception ex)
+            {
+                // Proximity is optional. Playback must still work without it.
+                System.Diagnostics.Debug.WriteLine("Proximity discovery unavailable: " + ex.Message);
+            }
+        }
         #region SystemMediaTransportControls
 
         private void Transport_AutoRepeatModeChangeRequested(SystemMediaTransportControls sender, AutoRepeatModeChangeRequestedEventArgs args)
@@ -303,6 +307,8 @@ namespace Amugram.Services
         private ProximitySensor _sensor;
         private ProximitySensorDisplayOnOffController _displayController;
         private Windows.Devices.Enumeration.DeviceWatcher _watcher;
+        private readonly object _proximityLock = new object();
+        private bool _proximityRequested;
 
         /// <summary>
         /// Invoked when the device watcher finds a proximity sensor
@@ -311,35 +317,44 @@ namespace Amugram.Services
         /// <param name="device">Device information for the proximity sensor that was found</param>
         private void OnProximitySensorAdded(Windows.Devices.Enumeration.DeviceWatcher sender, Windows.Devices.Enumeration.DeviceInformation device)
         {
-            if (_sensor == null && ProximitySensor.FromId(device.Id) is ProximitySensor foundSensor)
-                _sensor = foundSensor;
+            lock (_proximityLock)
+            {
+                if (_sensor == null && ProximitySensor.FromId(device.Id) is ProximitySensor foundSensor)
+                {
+                    _sensor = foundSensor;
+                    if (_proximityRequested && _displayController == null)
+                        _displayController = _sensor.CreateDisplayOnOffController();
+                }
+            }
         }
 
         private void EnableDisplayOnOffController()
         {
-            if (_sensor != null && _displayController == null)
+            lock (_proximityLock)
             {
-                // Acquires the display on/off controller for this proximity sensor.
-                // This tells the system to use the sensor's IsDetected state to
-                // turn the screen on or off.  If the display does not support this
-                // feature, this code will do nothing.
-                _displayController = _sensor.CreateDisplayOnOffController();
+                _proximityRequested = true;
+                if (_sensor != null && _displayController == null)
+                    _displayController = _sensor.CreateDisplayOnOffController();
             }
         }
 
         private void DisableDisplayOnOffController()
         {
-            if (_displayController != null)
+            lock (_proximityLock)
             {
-                _displayController.Dispose(); // closes the controller
-                _displayController = null;
+                _proximityRequested = false;
+                if (_displayController != null)
+                {
+                    _displayController.Dispose();
+                    _displayController = null;
+                }
             }
         }
-
         #endregion
 
         private async void UpdateTransport()
         {
+            if (_transport == null) return;
             var items = _items;
             var item = CurrentPlayback;
 
@@ -474,12 +489,13 @@ namespace Amugram.Services
             set
             {
                 _isRepeatEnabled = value;
-                _transport.AutoRepeatMode =
-                    _settingsService.Playback.RepeatMode = value == true
-                        ? MediaPlaybackAutoRepeatMode.List
-                        : value == null
-                        ? MediaPlaybackAutoRepeatMode.Track
-                        : MediaPlaybackAutoRepeatMode.None;
+                var mode = value == true
+                    ? MediaPlaybackAutoRepeatMode.List
+                    : value == null
+                    ? MediaPlaybackAutoRepeatMode.Track
+                    : MediaPlaybackAutoRepeatMode.None;
+                _settingsService.Playback.RepeatMode = mode;
+                if (_transport != null) _transport.AutoRepeatMode = mode;
             }
         }
 
@@ -497,7 +513,7 @@ namespace Amugram.Services
             set
             {
                 _isShuffleEnabled = value;
-                _transport.ShuffleEnabled = value;
+                if (_transport != null) _transport.ShuffleEnabled = value;
             }
         }
 
@@ -511,11 +527,11 @@ namespace Amugram.Services
             set
             {
                 _playbackRate = value;
-                _transport.PlaybackRate = value;
+                if (_transport != null) _transport.PlaybackRate = value;
 
                 try
                 {
-                    _mediaPlayer.PlaybackSession.PlaybackRate = value;
+                    if (_mediaPlayer != null) _mediaPlayer.PlaybackSession.PlaybackRate = value;
                 }
                 catch { }
             }
@@ -523,17 +539,17 @@ namespace Amugram.Services
 
         public double Volume
         {
-            get => _mediaPlayer.Volume;
+            get => _mediaPlayer?.Volume ?? _settingsService.VolumeLevel;
             set
             {
                 _settingsService.VolumeLevel = value;
-                _mediaPlayer.Volume = value;
+                if (_mediaPlayer != null) _mediaPlayer.Volume = value;
             }
         }
 
         public void Pause()
         {
-            if (_mediaPlayer.PlaybackSession.CanPause)
+            if (_mediaPlayer != null && _mediaPlayer.PlaybackSession.CanPause)
             {
                 _mediaPlayer.Pause();
                 DisableDisplayOnOffController();
@@ -542,11 +558,12 @@ namespace Amugram.Services
 
         public void Play()
         {
-            _mediaPlayer.Play();
+            _mediaPlayer?.Play();
         }
 
         public void SetPosition(TimeSpan span)
         {
+            if (_mediaPlayer == null) return;
             _mediaPlayer.PlaybackSession.Position = span;
             //var index = _playlist.CurrentItemIndex;
             //var playing = _mediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
@@ -633,6 +650,7 @@ namespace Amugram.Services
                 .GroupBy(message => new { message.ChatId, message.Id }).Select(group => group.First()).ToList();
             var index = queue.FindIndex(message => message.Id == selected.Id && message.ChatId == selected.ChatId);
             if (index < 0) return;
+            EnsurePlayer();
             Dispose();
             _items = queue.Select(GetPlaybackItem).ToList();
             _isReversed = false;
@@ -650,6 +668,7 @@ namespace Amugram.Services
             var index = queue.FindIndex(message => message.Id == selected.Id && message.ChatId == selected.ChatId);
             if (index < 0) return Guid.Empty;
 
+            EnsurePlayer();
             Dispose();
             _items = queue.Select(GetPlaybackItem).ToList();
             _isReversed = false;
@@ -685,11 +704,12 @@ namespace Amugram.Services
 
         public void Enqueue(Message message)
         {
-            if (message == null)
+            if (message == null || !ApiInfo.IsMediaSupported)
             {
                 return;
             }
 
+            EnsurePlayer();
             var previous = _items;
             if (previous != null)
             {

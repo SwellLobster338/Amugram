@@ -9,6 +9,25 @@
   <PropertyGroup Condition="'$(AmugramDiagnosticsEnabled)' == 'true'">
     <DefineConstants>$(DefineConstants);AMUGRAM_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AmugramStickerBenchmarkEnabled)' == 'true' and '$(AmugramDiagnosticsEnabled)' == 'true' and '$(StoreUpload)' != 'true'">
+    <DefineConstants>$(DefineConstants);AMUGRAM_STICKER_BENCHMARK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AmugramStickerBenchmarkEnabled)' == 'true' and '$(AmugramDiagnosticsEnabled)' == 'true' and '$(StoreUpload)' != 'true'">
+    <Content Include="Assets\Diagnostics\sticker-benchmark.webm" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(AmugramStoryBenchmarkEnabled)' == 'true' and '$(AmugramDiagnosticsEnabled)' == 'true' and '$(StoreUpload)' != 'true'">
+    <DefineConstants>$(DefineConstants);AMUGRAM_STORY_BENCHMARK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AmugramStoryBenchmarkEnabled)' == 'true' and '$(AmugramDiagnosticsEnabled)' == 'true' and '$(StoreUpload)' != 'true'">
+    <Content Include="Assets\Diagnostics\story-benchmark.mp4" />
+    <Content Include="Assets\Diagnostics\story-benchmark-hevc.mp4" />
+  </ItemGroup>
+  <Target Name="ValidateStoryBenchmark" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(AmugramStoryBenchmarkEnabled)' == 'true' and ('$(AmugramDiagnosticsEnabled)' != 'true' or '$(StoreUpload)' == 'true' or '$(AmugramStickerBenchmarkEnabled)' == 'true')" Text="Story benchmark requires a separate local diagnostics build." />
+  </Target>
+  <Target Name="ValidateStickerBenchmark" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(AmugramStickerBenchmarkEnabled)' == 'true' and ('$(AmugramDiagnosticsEnabled)' != 'true' or '$(StoreUpload)' == 'true')" Text="Sticker benchmark requires a local diagnostics build." />
+  </Target>
   <ItemGroup Condition="'$(AmugramVenetiumEnabled)' == 'true' and '$(AmugramVenetiumCompileOnly)' != 'true'">
     <Content Include="$(MSBuildThisFileDirectory)venetium-miniapp\THIRD_PARTY_NOTICES.txt">
       <Link>Assets\Venetium\THIRD_PARTY_NOTICES.txt</Link>

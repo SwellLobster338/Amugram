@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Amugram.Common;
 using Amugram.Services;
@@ -72,11 +73,22 @@ namespace Amugram.Controls
         }
         public static void ClearCache()
         {
-            lock (_cacheLock) { _stickerCache.Clear(); _posterCache.Clear(); }
+            lock (_cacheLock)
+            {
+                // In-flight requests retain the old cache. Their completion must
+                // not repopulate the newly cleared cache.
+                _stickerCaches = new ConditionalWeakTable<IProtoService, StickerLookupCache>();
+                _posterCache.Clear();
+            }
         }
 
         private static readonly object _cacheLock = new object();
-        private static readonly Dictionary<long, Sticker> _stickerCache = new Dictionary<long, Sticker>();
+        private sealed class StickerLookupCache
+        {
+            public readonly Dictionary<long, Sticker> Stickers = new Dictionary<long, Sticker>();
+            public readonly Dictionary<long, TaskCompletionSource<Sticker>> Pending = new Dictionary<long, TaskCompletionSource<Sticker>>();
+        }
+        private static ConditionalWeakTable<IProtoService, StickerLookupCache> _stickerCaches = new ConditionalWeakTable<IProtoService, StickerLookupCache>();
         private static readonly Dictionary<string, ImageSource> _posterCache = new Dictionary<string, ImageSource>();
         private sealed class AnimatedBinding { public Sticker Sticker; public File File; public double Size; public long Id; }
         private static readonly ConditionalWeakTable<ContentControl, AnimatedBinding> _animatedBindings = new ConditionalWeakTable<ContentControl, AnimatedBinding>();
@@ -257,79 +269,48 @@ namespace Amugram.Controls
                 }
 
                 var ids = targets.Keys.Distinct().Take(200).ToList();
-                var missing = new List<long>();
-                var applying = new List<System.Threading.Tasks.Task>();
-
+                var requested = new Dictionary<long, TaskCompletionSource<Sticker>>();
+                var owned = new Dictionary<long, TaskCompletionSource<Sticker>>();
+                var cached = new Dictionary<long, Sticker>();
+                var applying = new List<Task>();
                 TraceStatus("request", ids.Count, "targets=" + targets.Count + ",size=" + size);
 
-                // First paint from the in-process cache. This makes recycled chat
-                // cells and repeatedly visible emoji appear immediately.
-                foreach (var id in ids)
+                StickerLookupCache cache;
+                lock (_cacheLock)
                 {
-                    Sticker cached = null;
-
-                    lock (_cacheLock)
+                    cache = _stickerCaches.GetValue(protoService, _ => new StickerLookupCache());
+                    foreach (var id in ids)
                     {
-                        _stickerCache.TryGetValue(id, out cached);
-                    }
-
-                    if (cached == null)
-                    {
-                        missing.Add(id);
-                        continue;
-                    }
-
-                    applying.Add(ApplyStickerAsync(protoService, id, cached, targets, size, animate, chatListOnly));
-                }
-
-                if (missing.Count == 0)
-                {
-                    await System.Threading.Tasks.Task.WhenAll(applying);
-                    return;
-                }
-
-                var response = await protoService.SendAsync(new GetCustomEmojiStickers(missing));
-                if (!(response is Stickers stickers) || stickers.StickersValue == null)
-                {
-                    var error = response as Error;
-                    TraceFailure("lookup", missing.Count, error == null ? response?.GetType().Name ?? "null" : error.Code + ":" + error.Message);
-                    return;
-                }
-
-                TraceStatus("response", missing.Count, "stickers=" + stickers.StickersValue.Count);
-
-                var matchedIds = new HashSet<long>();
-
-                foreach (var sticker in stickers.StickersValue)
-                {
-                    if (!(sticker?.FullType is StickerFullTypeCustomEmoji customEmoji))
-                    {
-                        continue;
-                    }
-
-                    matchedIds.Add(customEmoji.CustomEmojiId);
-
-                    lock (_cacheLock)
-                    {
-                        _stickerCache[customEmoji.CustomEmojiId] = sticker;
-                    }
-
-                    applying.Add(ApplyStickerAsync(
-                        protoService,
-                        customEmoji.CustomEmojiId,
-                        sticker,
-                        targets,
-                        size, animate, chatListOnly));
-                }
-
-                foreach (var id in missing)
-                {
-                    if (!matchedIds.Contains(id))
-                    {
-                        TraceFailure("unmatched", id, "not returned as custom emoji");
+                        if (cache.Stickers.TryGetValue(id, out var sticker))
+                        {
+                            cached[id] = sticker;
+                        }
+                        else
+                        {
+                            if (!cache.Pending.TryGetValue(id, out var completion))
+                            {
+                                completion = new TaskCompletionSource<Sticker>(TaskCreationOptions.RunContinuationsAsynchronously);
+                                cache.Pending[id] = completion;
+                                owned[id] = completion;
+                            }
+                            requested[id] = completion;
+                        }
                     }
                 }
-                await System.Threading.Tasks.Task.WhenAll(applying);
+
+                // Reserve ids before sending. Overlapping callers join the same
+                // completion, while each owner sends one batch to TDLib.
+                if (owned.Count != 0)
+                    _ = FetchStickersAsync(protoService, cache, owned);
+
+                foreach (var pair in cached)
+                    applying.Add(ApplyStickerAsync(protoService, pair.Key, pair.Value, targets, size, animate, chatListOnly));
+
+                foreach (var pair in requested)
+                    applying.Add(ApplyResolvedStickerAsync(protoService, pair.Key, pair.Value.Task,
+                        targets, size, animate, chatListOnly));
+
+                await Task.WhenAll(applying);
             }
             catch (Exception error)
             {
@@ -337,6 +318,57 @@ namespace Amugram.Controls
             }
         }
 
+
+        private static async Task FetchStickersAsync(IProtoService service, StickerLookupCache cache,
+            Dictionary<long, TaskCompletionSource<Sticker>> owned)
+        {
+            var results = new Dictionary<long, Sticker>();
+            try
+            {
+                var response = await service.SendAsync(new GetCustomEmojiStickers(owned.Keys.ToList())).ConfigureAwait(false);
+                if (response is Stickers stickers && stickers.StickersValue != null)
+                {
+                    foreach (var sticker in stickers.StickersValue)
+                    {
+                        if (sticker?.FullType is StickerFullTypeCustomEmoji emoji && owned.ContainsKey(emoji.CustomEmojiId))
+                            results[emoji.CustomEmojiId] = sticker;
+                    }
+                }
+                else
+                {
+                    var error = response as Error;
+                    TraceFailure("lookup", owned.Count, error == null ? response?.GetType().Name ?? "null" : error.Code + ":" + error.Message);
+                }
+            }
+            catch (Exception error)
+            {
+                TraceFailure("lookup", owned.Count, error.GetType().Name + ":" + error.Message);
+            }
+            finally
+            {
+                lock (_cacheLock)
+                {
+                    foreach (var pair in owned)
+                    {
+                        results.TryGetValue(pair.Key, out var sticker);
+                        if (sticker != null) cache.Stickers[pair.Key] = sticker;
+                        cache.Pending.Remove(pair.Key);
+                        // Missing and failed lookups remain retryable.
+                        pair.Value.TrySetResult(sticker);
+                    }
+                }
+            }
+        }
+
+        private static async Task ApplyResolvedStickerAsync(IProtoService service, long id, Task<Sticker> lookup,
+            IDictionary<long, List<ContentControl>> targets, double size, bool animate, bool chatListOnly)
+        {
+            // Resume on the caller's UI context. ApplyStickerAsync also checks
+            // the holder's current id before touching a recycled row.
+            var sticker = await lookup;
+            if (sticker != null)
+                await ApplyStickerAsync(service, id, sticker, targets, size, animate, chatListOnly);
+        }
 
         public static string HideCustomEmojiFallbacks(FormattedText formatted)
         {

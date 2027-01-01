@@ -197,15 +197,22 @@ bool OnChromiumLog(int severity,
 
 // No heap allocation, formatting library, or shell callback on fatal paths.
 void InstallInvalidParameterMarker() {
+#if defined(AMUGRAM_ENGINE_RELEASE)
+  return;
+#else
   // Leave the CRT default alone. Preserve Chromium's existing handler and
   // its termination behavior when one has already been registered.
   auto previous = _get_invalid_parameter_handler();
   if (!previous || previous == &MarkInvalidParameter) return;
   g_previous_invalid_parameter = previous;
   _set_invalid_parameter_handler(&MarkInvalidParameter);
+#endif
 }
 
 void OpenFatalMarker(const wchar_t* path) {
+#if defined(AMUGRAM_ENGINE_RELEASE)
+  return;
+#else
   if (!path || g_fatal_file != INVALID_HANDLE_VALUE) return;
   CREATEFILE2_EXTENDED_PARAMETERS options = {};
   options.dwSize = sizeof(options);
@@ -235,9 +242,13 @@ void OpenFatalMarker(const wchar_t* path) {
     std::atexit(&MarkCrtTeardown);
     ::AddVectoredExceptionHandler(0, &TraceMiniFirstChance);
   }
+#endif
 }
 
 void WriteFatalMarker(unsigned reason, const char* file, unsigned line) {
+#if defined(AMUGRAM_ENGINE_RELEASE)
+  return;
+#else
   if (g_fatal_file == INVALID_HANDLE_VALUE ||
       ::InterlockedCompareExchange(&g_fatal_written, 1, 0) != 0) return;
   const char* basename = file;
@@ -266,26 +277,37 @@ void WriteFatalMarker(unsigned reason, const char* file, unsigned line) {
     ::SetEndOfFile(g_fatal_file);
     ::FlushFileBuffers(g_fatal_file);
   }
+#endif
 }
 void SetShellLogger(venetium_w10m_log_fn fn) {
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   g_logger.store(fn);
+#endif
 }
 
 void Note(std::string_view line) {
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   venetium_w10m_log_fn fn = g_logger.load();
   if (!fn) {
     return;
   }
   std::string copy(line);
   fn(copy.c_str());
+#endif
 }
 
 void ForwardChromiumLogs() {
+#if !defined(AMUGRAM_ENGINE_RELEASE)
   logging::SetLogMessageHandler(&OnChromiumLog);
+#endif
 }
 
 extern "C" __declspec(dllexport) void VenetiumNoteDebuggerExit() {
   WriteFatalMarker(5, nullptr, 1);
+}
+
+extern "C" __declspec(dllexport) void VenetiumNoteInvalidParameter() {
+  WriteFatalMarker(6, nullptr, 0);
 }
 
 }  // namespace venetium_w10m

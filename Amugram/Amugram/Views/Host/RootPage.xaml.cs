@@ -172,7 +172,6 @@ namespace Amugram.Views.Host
                     case AuthorizationStateReady ready:
                         needsNavigation = !(page is MainPage);
                         break;
-                    case AuthorizationStateWaitTdlibParameters waitTdlibParameters:
                     case AuthorizationStateWaitPhoneNumber waitPhoneNumber:
                     case AuthorizationStateWaitOtherDeviceConfirmation waitOtherDeviceConfirmation:
                     case AuthorizationStateWaitPremiumPurchase waitPremiumPurchase:
@@ -265,7 +264,6 @@ namespace Amugram.Views.Host
         private static bool IsAuthorizationResolved(AuthorizationState state)
         {
             return state is AuthorizationStateReady
-                || state is AuthorizationStateWaitTdlibParameters
                 || state is AuthorizationStateWaitPhoneNumber
                 || state is AuthorizationStateWaitOtherDeviceConfirmation
                 || state is AuthorizationStateWaitPremiumPurchase
@@ -503,8 +501,7 @@ namespace Amugram.Views.Host
                 }
                 destination = typeof(MainPage);
             }
-            else if (state is AuthorizationStateWaitTdlibParameters
-                || state is AuthorizationStateWaitPhoneNumber
+            else if (state is AuthorizationStateWaitPhoneNumber
                 || state is AuthorizationStateWaitOtherDeviceConfirmation
                 || state is AuthorizationStateWaitPremiumPurchase
                 || state is AuthorizationStateWaitEmailAddress

@@ -51,8 +51,8 @@ namespace Amugram.Common
 
         public static IList<TextStyleRun> GetRuns(string text, IList<TextEntity> entities)
         {
+            if (string.IsNullOrEmpty(text) || entities == null || entities.Count == 0) return Array.Empty<TextStyleRun>();
             var result = new List<TextStyleRun>();
-            if (string.IsNullOrEmpty(text) || entities == null) return result;
             var ranges = new List<TextStyleRun>();
             var boundaries = new SortedSet<int>();
             foreach (var entity in entities)

@@ -3930,7 +3930,9 @@ namespace Amugram.Views
 
         private void CloseMiniAppPage()
         {
+#if VENETIUM_MINIAPP
             StopManagedMemorySamples();
+#endif
             _lastHapticTimestamp = 0;
             CancelMiniAppPendingActions();
             StopMiniAppAccelerometer(false);

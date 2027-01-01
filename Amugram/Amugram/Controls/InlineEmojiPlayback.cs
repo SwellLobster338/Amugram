@@ -32,18 +32,15 @@ namespace Amugram.Controls
             internal bool LastTracePlaying;
 #endif
         }
-        private sealed class LayoutWatch
-        {
-            internal int References;
-            internal EventHandler<object> Handler;
-        }
         private sealed class ScrollWatch
         {
             internal int References;
             internal EventHandler<ScrollViewerViewChangedEventArgs> Handler;
         }
-        // Recycled rows often share a parent. Subscribe once per parent.
-        private static readonly Dictionary<FrameworkElement, LayoutWatch> LayoutWatches = new Dictionary<FrameworkElement, LayoutWatch>();
+        // LayoutUpdated is raised for changes across the XAML tree. Keep one
+        // loaded owner subscribed, transferring it when its last entry unloads.
+        private static readonly Dictionary<FrameworkElement, int> LayoutWatches = new Dictionary<FrameworkElement, int>();
+        private static FrameworkElement _layoutWatchOwner;
         private static readonly Dictionary<ScrollViewer, ScrollWatch> ScrollWatches = new Dictionary<ScrollViewer, ScrollWatch>();
         private static readonly List<Entry> Entries = new List<Entry>();
         // Entries and visibility callbacks belong to the XAML UI thread. Keep an
@@ -127,7 +124,9 @@ namespace Amugram.Controls
                 if (_timer == null)
                 {
                     _window = Window.Current;
-                    _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                    // Scroll and layout events drive updates. Keep a low-rate
+                    // fallback for visibility changes without a layout event.
+                    _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
                     _timer.Tick += (sender, args) => Update();
                     DesktopPowerSavingPolicy.Changed += (sender, args) => Update();
                     _window.VisibilityChanged += (sender, args) =>
@@ -146,6 +145,15 @@ namespace Amugram.Controls
                     entry.Playing = false;
                     Interlocked.Decrement(ref _playingCount);
                     if (entry.StickerPlayback) Interlocked.Decrement(ref _playingStickerCount);
+                }
+                // A recycled row can stay alive after it leaves the visual tree.
+                // It is removed from Entries below, so the delayed viewport scan
+                // can no longer release its native decoder.
+                entry.OutsideViewportSince = null;
+                if (entry.StickerPlayback && entry.ReleaseDecoder != null && !entry.DecoderReleased)
+                {
+                    try { entry.DecoderReleased = entry.ReleaseDecoder(); }
+                    catch (Exception error) { MediaTrace.Write("emoji.decoder.release", error.GetType().Name); }
                 }
                 if (Entries.Remove(entry))
                 {
@@ -186,13 +194,13 @@ namespace Amugram.Controls
                     entry.LayoutOwner = parent as FrameworkElement;
                     if (entry.LayoutOwner != null)
                     {
-                        if (!LayoutWatches.TryGetValue(entry.LayoutOwner, out var watch))
+                        LayoutWatches.TryGetValue(entry.LayoutOwner, out var references);
+                        LayoutWatches[entry.LayoutOwner] = references + 1;
+                        if (_layoutWatchOwner == null)
                         {
-                            watch = new LayoutWatch { Handler = OnLayoutUpdated };
-                            LayoutWatches.Add(entry.LayoutOwner, watch);
-                            entry.LayoutOwner.LayoutUpdated += watch.Handler;
+                            _layoutWatchOwner = entry.LayoutOwner;
+                            _layoutWatchOwner.LayoutUpdated += OnLayoutUpdated;
                         }
-                        watch.References++;
                     }
                 }
 
@@ -214,10 +222,10 @@ namespace Amugram.Controls
 
         private static void OnScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs args)
         {
-            // A single subscription per scroller avoids a callback for every
-            // loaded emoji on each intermediate scroll event. The active timer
-            // handles playback during a gesture; completion checks re-entry.
-            if (!args.IsIntermediate) ScheduleUpdate();
+            // ScheduleUpdate coalesces scroll events into one visibility pass
+            // per pending interval, including during a gesture. This releases
+            // offscreen decoder surfaces without waiting for scroll completion.
+            ScheduleUpdate();
         }
 
         private static void DetachVisibilityEvents(Entry entry)
@@ -233,13 +241,24 @@ namespace Amugram.Controls
                     }
                 }
             }
-            if (entry.LayoutOwner != null && LayoutWatches.TryGetValue(entry.LayoutOwner, out var watch))
+            if (entry.LayoutOwner != null && LayoutWatches.TryGetValue(entry.LayoutOwner, out var references))
             {
-                if (--watch.References == 0)
+                if (references == 1)
                 {
-                    entry.LayoutOwner.LayoutUpdated -= watch.Handler;
                     LayoutWatches.Remove(entry.LayoutOwner);
+                    if (ReferenceEquals(_layoutWatchOwner, entry.LayoutOwner))
+                    {
+                        _layoutWatchOwner.LayoutUpdated -= OnLayoutUpdated;
+                        _layoutWatchOwner = null;
+                        foreach (var owner in LayoutWatches.Keys)
+                        {
+                            _layoutWatchOwner = owner;
+                            _layoutWatchOwner.LayoutUpdated += OnLayoutUpdated;
+                            break;
+                        }
+                    }
                 }
+                else LayoutWatches[entry.LayoutOwner] = references - 1;
             }
 
             entry.ScrollViewers = null;
@@ -251,8 +270,8 @@ namespace Amugram.Controls
 #if DEBUG || AMUGRAM_DIAGNOSTICS
             _layoutUpdateCount++;
 #endif
-            // While anything is playing the 500-ms visibility timer already
-            // observes layout changes. LayoutUpdated is raised for the whole
+            // While anything is playing the fallback timer observes layout
+            // changes. LayoutUpdated is raised for the whole
             // XAML tree, including unrelated animations, so do not queue an
             // additional full-tree scan for each layout pass.
             if (_timer?.IsEnabled == true || _miniAppSuspensions != 0 ||
@@ -312,6 +331,10 @@ namespace Amugram.Controls
 #endif
             var snapshot = _snapshot ?? (_snapshot = Entries.ToArray());
             Dictionary<ScrollViewer, Rect> scrollViewports = null;
+            // Many emoji share the same row and ancestors. Reuse visibility
+            // results only for this scan, never across layout passes.
+            Dictionary<DependencyObject, bool> treeVisibility = null;
+            List<DependencyObject> visibilityPath = null;
             var visibleStickerCount = 0;
             var hasPendingDecoderRelease = false;
             foreach (var entry in snapshot)
@@ -325,8 +348,12 @@ namespace Amugram.Controls
                         : entry.CanPlay();
                     var chatListActive = ChatListActive;
                     inViewport = _window != null && _window.Visible;
-                    for (DependencyObject parent = entry.View; inViewport && parent != null; parent = VisualTreeHelper.GetParent(parent))
-                        if (parent is UIElement element && (element.Visibility != Visibility.Visible || element.Opacity <= 0)) inViewport = false;
+                    if (inViewport)
+                    {
+                        if (treeVisibility == null) treeVisibility = new Dictionary<DependencyObject, bool>();
+                        if (visibilityPath == null) visibilityPath = new List<DependencyObject>();
+                        inViewport = IsTreeVisible(entry.View, treeVisibility, visibilityPath);
+                    }
                     if (inViewport)
                     {
                         var bounds = entry.View.TransformToVisual(_window.Content).TransformBounds(new Rect(0, 0, entry.View.ActualWidth, entry.View.ActualHeight));
@@ -369,6 +396,9 @@ namespace Amugram.Controls
                     if (entry.Playing != visible && visible)
                     {
                         entry.Play();
+                        // Playback callbacks may change the visual tree.
+                        treeVisibility?.Clear();
+                        scrollViewports?.Clear();
                         entry.DecoderReleased = false;
                         entry.Playing = true;
                         Interlocked.Increment(ref _playingCount);
@@ -377,26 +407,34 @@ namespace Amugram.Controls
                     else if (entry.Playing != visible)
                     {
                         entry.Pause();
+                        treeVisibility?.Clear();
+                        scrollViewports?.Clear();
                         entry.Playing = false;
                         Interlocked.Decrement(ref _playingCount);
                         if (entry.StickerPlayback) Interlocked.Decrement(ref _playingStickerCount);
                     }
 
                     // WebM decoders retain sizable native surfaces after Pause.
-                    // Release them after a stable period when playback cannot be
-                    // used, including while a Mini App covers the chat and when
-                    // the sticker-player cap excludes this entry. Restore the
-                    // cached URI through the normal Play path when it is needed.
+                    // Release hidden decoders on this pass. Cap contention gets
+                    // a grace period to avoid reopening during small scrolls.
+                    // The normal Play path restores the cached URI.
                     var releaseRequested = ShouldReleaseDecoder(inViewport, playbackAllowed,
                         entry.ChatListOnly, chatListActive, _miniAppSuspensions != 0, limitedByStickerCap);
                     if (entry.ReleaseDecoder != null && releaseRequested && !entry.DecoderReleased)
                     {
                         if (entry.OutsideViewportSince == null)
                             entry.OutsideViewportSince = DateTime.UtcNow;
-                        if (!entry.Playing && DateTime.UtcNow - entry.OutsideViewportSince.Value >= DecoderReleaseDelay)
+                        // Release native surfaces as soon as the row leaves the viewport or
+                        // its host is suspended. Only cap contention needs a grace
+                        // period to avoid reopening decoders during small scrolls.
+                        var releaseImmediately = !inViewport || !playbackAllowed || _miniAppSuspensions != 0
+                            || (entry.ChatListOnly && !chatListActive);
+                        if (!entry.Playing && (releaseImmediately || DateTime.UtcNow - entry.OutsideViewportSince.Value >= DecoderReleaseDelay))
                         {
                             if (entry.ReleaseDecoder())
                             {
+                                treeVisibility?.Clear();
+                                scrollViewports?.Clear();
                                 entry.DecoderReleased = true;
                                 entry.OutsideViewportSince = null;
                             }
@@ -458,6 +496,26 @@ namespace Amugram.Controls
                 RecordUpdateDuration(System.Diagnostics.Stopwatch.GetTimestamp() - updateStarted);
             }
 #endif
+        }
+
+        private static bool IsTreeVisible(DependencyObject node, Dictionary<DependencyObject, bool> cache,
+            List<DependencyObject> path)
+        {
+            path.Clear();
+            var visible = true;
+            for (var current = node; current != null; current = VisualTreeHelper.GetParent(current))
+            {
+                if (cache.TryGetValue(current, out visible)) break;
+                path.Add(current);
+                if (current is UIElement element && (element.Visibility != Visibility.Visible || element.Opacity <= 0))
+                {
+                    visible = false;
+                    break;
+                }
+                visible = true;
+            }
+            foreach (var item in path) cache[item] = visible;
+            return visible;
         }
 
 #if DEBUG || AMUGRAM_DIAGNOSTICS

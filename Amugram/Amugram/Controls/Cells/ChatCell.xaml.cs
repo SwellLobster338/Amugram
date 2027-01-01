@@ -58,7 +58,7 @@ namespace Amugram.Controls.Cells
 
         private Visual _onlineBadge;
         private bool? _onlineBadgeVisible;
-        private readonly RectangleGeometry _briefRichClip = new RectangleGeometry();
+        private RectangleGeometry _briefRichClip;
 
         private IProtoService _photoProtoService;
         private long _photoChatId = long.MinValue;
@@ -82,6 +82,10 @@ namespace Amugram.Controls.Cells
         private List<ForumTopicPreview> _forumDisplayedTopics;
         private List<ContentControl> _previewEmojiHolders;
         private double _previewNaturalWidth;
+        private object _previewContentKey, _previewDraftKey, _previewServiceKey;
+        private string _previewFromKey, _previewDraftLabelKey;
+        private double _previewFontSizeKey;
+        private bool _previewForumKey;
 
         private const int ForumPreviewCacheLimit = 128;
 #if DEBUG || AMUGRAM_DIAGNOSTICS
@@ -125,11 +129,6 @@ namespace Amugram.Controls.Cells
 #endif
             InitializeSelection();
             InitializeTicks();
-            BriefRichInfo.Clip = _briefRichClip;
-            BriefRichInfo.SizeChanged += (s, e) =>
-            {
-                _briefRichClip.Rect = new Windows.Foundation.Rect(0, 0, Math.Max(0, e.NewSize.Width), Math.Max(0, e.NewSize.Height));
-            };
 
             _onlineBadge = ElementCompositionPreview.GetElementVisual(OnlineBadge);
             _onlineBadge.CenterPoint = new Vector3(6.5f);
@@ -244,7 +243,7 @@ namespace Amugram.Controls.Cells
             // preview. Reset optional preview visuals until phase 2 refreshes
             // them for this chat.
             BriefInfo.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
-            BriefRichInfo.Visibility = Visibility.Collapsed;
+            SetRichPreviewVisibility(Visibility.Collapsed);
             ForumBody.Visibility = _isForum ? Visibility.Visible : Visibility.Collapsed;
             MinithumbnailPanel.Visibility = Visibility.Collapsed;
             Minithumbnail.Visibility = Visibility.Collapsed;
@@ -335,7 +334,7 @@ namespace Amugram.Controls.Cells
             // children before reusing the container for the archive entry.
             UpdateForumMode(null, false);
             BriefInfo.Visibility = Visibility.Visible;
-            BriefRichInfo.Visibility = Visibility.Collapsed;
+            SetRichPreviewVisibility(Visibility.Collapsed);
 
             SetTitleText(Strings.Resources.ArchivedChats);
             ResetChatPhotoFingerprint();
@@ -354,7 +353,7 @@ namespace Amugram.Controls.Cells
 
             TypeIcon.Text = string.Empty;
             TypeIcon.Visibility = Visibility.Collapsed;
-            VerifiedIcon.Visibility = Visibility.Collapsed;
+            if (VerifiedIcon != null) VerifiedIcon.Visibility = Visibility.Collapsed;
             UnreadMentionsBadge.Visibility = Visibility.Collapsed;
             PinnedIcon.Visibility = Visibility.Collapsed;
 
@@ -816,8 +815,7 @@ namespace Amugram.Controls.Cells
             {
                 TypingLabel.Visibility = Visibility.Visible;
                 BriefInfo.Visibility = Visibility.Collapsed;
-                BriefRichInfo.Visibility = Visibility.Collapsed;
-                BriefEmojiLayer.Visibility = Visibility.Collapsed;
+                SetRichPreviewVisibility(Visibility.Collapsed);
                 ForumBody.Visibility = Visibility.Collapsed;
                 MinithumbnailPanel.Visibility = Visibility.Collapsed;
                 Minithumbnail.Visibility = Visibility.Collapsed;
@@ -831,7 +829,7 @@ namespace Amugram.Controls.Cells
                 if (_isForum)
                 {
                     BriefInfo.Visibility = Visibility.Collapsed;
-                    BriefRichInfo.Visibility = Visibility.Collapsed;
+                    SetRichPreviewVisibility(Visibility.Collapsed);
                 }
                 else if (renderCustomEmoji)
                 {
@@ -841,8 +839,8 @@ namespace Amugram.Controls.Cells
                 {
                     // A fast recycled-row refresh can end typing without rebuilding
                     // the preview. Restore the already populated preview surface.
-                    BriefRichInfo.Visibility = BriefRichSpan.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                    BriefInfo.Visibility = BriefRichInfo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                    SetRichPreviewVisibility(BriefRichSpan != null && BriefRichSpan.Inlines.Count > 0 ? Visibility.Visible : Visibility.Collapsed);
+                    BriefInfo.Visibility = BriefRichInfo?.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 }
                 if (wasTyping && !_isForum)
                     UpdateMinithumbnail(chat?.LastMessage);
@@ -910,7 +908,8 @@ namespace Amugram.Controls.Cells
                 verified = _protoService.GetSupergroup(super.SupergroupId)?.VerificationStatus?.IsVerified ?? false;
             }
 
-            VerifiedIcon.Visibility = verified ? Visibility.Visible : Visibility.Collapsed;
+            if (verified && VerifiedIcon == null) FindName(nameof(VerifiedIcon));
+            if (VerifiedIcon != null) VerifiedIcon.Visibility = verified ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public void UpdateUserStatus(Chat chat, UserStatus status)
@@ -968,7 +967,7 @@ namespace Amugram.Controls.Cells
             if (isForum)
             {
                 BriefInfo.Visibility = Visibility.Collapsed;
-                BriefRichInfo.Visibility = Visibility.Collapsed;
+                SetRichPreviewVisibility(Visibility.Collapsed);
             }
             MinithumbnailPanel.Visibility = isForum ? Visibility.Collapsed : MinithumbnailPanel.Visibility;
 
@@ -1378,12 +1377,11 @@ namespace Amugram.Controls.Cells
         {
             if (TypingLabel.Visibility != Visibility.Visible)
             {
-                BriefEmojiLayer.Visibility = BriefRichInfo.Visibility;
+                if (BriefRichInfo != null && BriefEmojiLayer != null) BriefEmojiLayer.Visibility = BriefRichInfo.Visibility;
                 return;
             }
             BriefInfo.Visibility = Visibility.Collapsed;
-            BriefRichInfo.Visibility = Visibility.Collapsed;
-            BriefEmojiLayer.Visibility = Visibility.Collapsed;
+            SetRichPreviewVisibility(Visibility.Collapsed);
             ForumBody.Visibility = Visibility.Collapsed;
             MinithumbnailPanel.Visibility = Visibility.Collapsed;
             Minithumbnail.Visibility = Visibility.Collapsed;
@@ -1391,6 +1389,19 @@ namespace Amugram.Controls.Cells
 
         private void UpdateCustomEmojiBriefCore(Chat chat, Message message, bool hasDraft)
         {
+            // Repeated position/read-state updates often bind the same preview.
+            // Keep its existing inline holders and pending downloads in that case.
+            if (_previewContentKey != null && ReferenceEquals(_previewContentKey, message?.Content) &&
+                ReferenceEquals(_previewDraftKey, hasDraft ? chat?.DraftMessage : null) &&
+                ReferenceEquals(_previewServiceKey, _protoService) && _previewForumKey == _isForum &&
+                _previewFromKey == FromLabel.Text && _previewDraftLabelKey == DraftLabel.Text &&
+                BriefRichInfo != null && _previewFontSizeKey == BriefRichInfo.FontSize)
+            {
+                BriefInfo.Visibility = Visibility.Collapsed;
+                ForumBriefLabel.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
+                SetRichPreviewVisibility(Visibility.Visible);
+                return;
+            }
             ClearCustomEmojiBrief();
             if (message == null && !hasDraft)
             {
@@ -1487,13 +1498,14 @@ namespace Amugram.Controls.Cells
             if (formatted == null || custom == null || custom.Count == 0)
             {
                 if (message?.IsOutgoing == true) MediaTrace.Write("preview.source", "type=" + message.Content?.GetType().Name + ",custom=0");
-                BriefRichSpan.Inlines.Clear();
-                BriefRichInfo.Visibility = Visibility.Collapsed;
+                if (BriefRichSpan != null) BriefRichSpan.Inlines.Clear();
+                SetRichPreviewVisibility(Visibility.Collapsed);
                 BriefInfo.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
                 ForumBriefLabel.Visibility = Visibility.Visible;
                 return;
             }
 
+            EnsureRichPreview();
             var source = formatted.ReplaceSpoilers(false).Replace('\r', ' ').Replace('\n', ' ');
             MediaTrace.Write("preview.source", "type=" + message?.Content?.GetType().Name + ",out=" + message?.IsOutgoing + ",custom=" + custom.Count + ",ids=" + string.Join(",", custom.Select(entity => ((TextEntityTypeCustomEmoji)entity.Type).CustomEmojiId)));
             // Bound work for dense ARM32 lists, but never fall back to ordinary
@@ -1516,7 +1528,7 @@ namespace Amugram.Controls.Cells
             var truncated = previewLength < source.Length;
             source = source.Substring(0, previewLength);
 
-            BriefRichSpan.Inlines.Clear();
+            if (BriefRichSpan != null) BriefRichSpan.Inlines.Clear();
 
             var prefix = FromLabel.Text;
             if (!hasDraft && message?.GetMinithumbnail(false) != null && SettingsService.Current.Diagnostics.Minithumbnails)
@@ -1604,21 +1616,49 @@ namespace Amugram.Controls.Cells
             BriefRichInfo.Margin = _isForum ? new Thickness(2, 23, 4, 4) : new Thickness(2, 0, 4, 0);
             ForumBriefLabel.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
             BriefInfo.Visibility = Visibility.Collapsed;
-            BriefRichInfo.Visibility = Visibility.Visible;
+            SetRichPreviewVisibility(Visibility.Visible);
             CustomEmojiInlineHelper.LoadAsync(_protoService, targets, Math.Ceiling(BriefRichInfo.FontSize * 1.15), false);
+            _previewContentKey = message?.Content;
+            _previewDraftKey = hasDraft ? chat?.DraftMessage : null;
+            _previewServiceKey = _protoService;
+            _previewForumKey = _isForum;
+            _previewFromKey = FromLabel.Text;
+            _previewDraftLabelKey = DraftLabel.Text;
+            _previewFontSizeKey = BriefRichInfo.FontSize;
+        }
+
+        private void EnsureRichPreview()
+        {
+            if (BriefRichInfo != null) return;
+            FindName(nameof(BriefRichInfo));
+            FindName(nameof(BriefEmojiLayer));
+            _briefRichClip = new RectangleGeometry();
+            BriefRichInfo.Clip = _briefRichClip;
+            BriefRichInfo.SizeChanged += (s, e) =>
+            {
+                _briefRichClip.Rect = new Windows.Foundation.Rect(0, 0, Math.Max(0, e.NewSize.Width), Math.Max(0, e.NewSize.Height));
+            };
+        }
+
+        private void SetRichPreviewVisibility(Visibility visibility)
+        {
+            if (BriefRichInfo != null) BriefRichInfo.Visibility = visibility;
+            if (BriefEmojiLayer != null) BriefEmojiLayer.Visibility = visibility;
         }
 
         private void ClearCustomEmojiBrief()
         {
+            _previewContentKey = _previewDraftKey = _previewServiceKey = null;
+            _previewFromKey = _previewDraftLabelKey = null;
             if (_previewEmojiHolders != null)
             {
                 foreach (var old in _previewEmojiHolders) old.Opacity = 0;
                 _previewEmojiHolders.Clear();
             }
-            BriefEmojiLayer.Children.Clear();
+            if (BriefEmojiLayer != null) BriefEmojiLayer.Children.Clear();
             _previewNaturalWidth = 0;
-            BriefRichSpan.Inlines.Clear();
-            BriefRichInfo.Visibility = Visibility.Collapsed;
+            if (BriefRichSpan != null) BriefRichSpan.Inlines.Clear();
+            SetRichPreviewVisibility(Visibility.Collapsed);
             BriefInfo.Visibility = _isForum ? Visibility.Collapsed : Visibility.Visible;
             ForumBriefLabel.Visibility = Visibility.Visible;
             HidePreviewWhileTyping();
@@ -2239,7 +2279,7 @@ namespace Amugram.Controls.Cells
             MutedIcon.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
             VisualStateManager.GoToState(this, muted ? "Muted" : "Unmuted", false);
 
-            VerifiedIcon.Visibility = Visibility.Collapsed;
+            if (VerifiedIcon != null) VerifiedIcon.Visibility = Visibility.Collapsed;
 
             PinnedIcon.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
             UnreadBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;

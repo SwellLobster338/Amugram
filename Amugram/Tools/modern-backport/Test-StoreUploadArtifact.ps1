@@ -97,7 +97,7 @@ try {
     & (Join-Path $PSScriptRoot 'Test-AppxBlockMapIntegrity.ps1') -BundlePath $bundle -Architecture $Architecture
     if ($MiniAppRuntimeManifest) {
         $verifier = Join-Path $PSScriptRoot 'venetium-miniapp/verify_runtime_bundle.py'
-        & $PythonPath $verifier $bundle $MiniAppRuntimeManifest --require-host-activation
+        & $PythonPath $verifier $bundle $MiniAppRuntimeManifest --require-host-activation --require-release-engine
         if ($LASTEXITCODE -ne 0) { throw 'Packaged Mini App runtime verification failed.' }
     }
     $signatureState = if ($hasSignature) { 'developer signature verified' } else { 'unsigned for Store-side signing' }

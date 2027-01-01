@@ -71,6 +71,8 @@
                                VerticalAlignment="Bottom"
                                TextAlignment="Center"
                                TextWrapping="Wrap"
+                               MaxHeight="32"
+                               TextTrimming="CharacterEllipsis"
                                Margin="4,0,4,6"
                                IsHitTestVisible="False"
                                AutomationProperties.AccessibilityView="Raw" />

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -143,6 +143,10 @@ namespace Amugram.Views
         private bool _archivePreviewUpdateQueued;
         private bool _archivePreviewUpdateRequested;
         private int _archivePreviewUpdateVersion;
+        private string _archivePreviewSnapshot;
+        private IProtoService _archivePreviewSnapshotService;
+        private ElementTheme _archivePreviewSnapshotTheme;
+        private object _archivePreviewSnapshotBrush;
 
         public bool IsPlaybackHeaderLoaded => _playbackHeaderLoaded;
         private Popup _activeStoryPopup;
@@ -208,10 +212,8 @@ namespace Amugram.Views
         private DateTime _storiesPointerPressedAt;
         private Windows.Foundation.Point _storiesPointerStart;
 
-        // On Lumia, ItemsStackPanel realizes its whole first viewport before
-        // the compositor presents any of those rows. Temporarily cap the home
-        // list so the first populated row gets a frame of its own, then release
-        // the cap immediately after that frame has been composed.
+        // Bound initial realization on Lumia without limiting the first frame
+        // to a single row. The remaining viewport is released after rendering.
         private double _startupChatsOriginalMaxHeight;
         private bool _startupChatsGateActive = true;
         private bool _startupChatsRenderPending;
@@ -223,7 +225,7 @@ namespace Amugram.Views
         private bool _startupFirstMainPositionLogged;
 
         public double StartupChatsMaxHeight => _startupChatsGateActive
-            ? 112
+            ? 336
             : _startupChatsOriginalMaxHeight;
 
         private readonly IVoIPService _voipService;
@@ -296,10 +298,6 @@ namespace Amugram.Views
             var updateShadow = DropShadowEx.Attach(UpdateShadow, 20, 0.25f);
             updateShadow.RelativeSizeAdjustment = Vector2.One;
 #endif
-            StartupDiagnostics.Stage("Main.folder-shadow.begin");
-            var folderShadow = DropShadowEx.Attach(FolderShadow, 20, 0.25f);
-            StartupDiagnostics.Stage("Main.folder-shadow.done");
-            folderShadow.RelativeSizeAdjustment = Vector2.One;
 
             if (ApiInfo.CanUseNewFlyoutPlacementMode)
             {
@@ -643,6 +641,15 @@ namespace Amugram.Views
                 return;
             }
 
+            // The collapsed Stories rail contains a ListView and its header. Do not
+            // construct it during cold startup; realize it on the first expansion.
+            if (StoriesStripHost == null)
+            {
+                if (!expanded) return;
+                FindName(nameof(StoriesStripHost));
+                if (StoriesStripHost == null) return;
+            }
+
             if (_storiesExpandedTransitionTarget == expanded) return;
             if (_storiesExpanded == expanded && (expanded == (StoriesStripHost.Visibility == Visibility.Visible))) return;
             var fromProgress = GetTransitionProgress(_storiesTransitionRunning, _storiesTransitionFrom,
@@ -931,6 +938,7 @@ namespace Amugram.Views
             }
 
             _storiesPointerPressed = false;
+            StopStoriesPointerSampler();
             if (!ShowStoriesOnMainPage || SelectedRootTab != 0 ||
                 IsChatSearchActive || _storiesScrollViewer == null)
                 return;
@@ -967,6 +975,7 @@ namespace Amugram.Views
 
         private void StoriesList_PointerReleased(CoreWindow sender, PointerEventArgs e)
         {
+            if (!_storiesPointerPressed) return;
             Windows.Foundation.Point pagePoint;
             if (TryGetMainPagePointFromCoreWindow(e.CurrentPoint.Position, out pagePoint))
             {
@@ -976,6 +985,7 @@ namespace Amugram.Views
 
         private void StoriesList_RoutedPointerReleased(object sender, PointerRoutedEventArgs e)
         {
+            if (!_storiesPointerPressed) return;
             var point = e.GetCurrentPoint(this);
             HandleStoriesPointerReleased(point.Position, point.PointerId);
         }
@@ -995,20 +1005,25 @@ namespace Amugram.Views
 
         private void StoriesList_RootPointerReleased(object sender, PointerRoutedEventArgs e)
         {
+            if (!_storiesPointerPressed) return;
             var point = e.GetCurrentPoint(this);
             HandleStoriesPointerReleased(point.Position, point.PointerId);
         }
 
         private void HandleStoriesPointerReleased(Windows.Foundation.Point current, uint pointerId)
         {
+            if (!_storiesPointerPressed || pointerId != _storiesPointerId) return;
+
             StartupDiagnostics.Trace("stories.main.rawRelease id=" + pointerId +
                 " active=" + _storiesPointerId + " pressed=" + _storiesPointerPressed);
-            if (!_storiesPointerPressed || (DateTime.UtcNow - _storiesPointerPressedAt).TotalMilliseconds > 2000)
+            // A long press can outlive the gesture time limit. Clear its state
+            // and stop polling even when it is too late to recognize a pull.
+            _storiesPointerPressed = false;
+            StopStoriesPointerSampler();
+            if ((DateTime.UtcNow - _storiesPointerPressedAt).TotalMilliseconds > 2000)
             {
                 return;
             }
-
-            _storiesPointerPressed = false;
             if (!_storiesPointerStartedAtTop || !ShowStoriesOnMainPage ||
                 SelectedRootTab != 0 || IsChatSearchActive)
             {
@@ -1038,6 +1053,7 @@ namespace Amugram.Views
 
         private void StoriesList_PointerMoved(CoreWindow sender, PointerEventArgs e)
         {
+            if (!_storiesPointerPressed) return;
             Windows.Foundation.Point pagePoint;
             if (TryGetMainPagePointFromCoreWindow(e.CurrentPoint.Position, out pagePoint))
             {
@@ -1081,6 +1097,7 @@ namespace Amugram.Views
 
         private void StoriesList_RoutedPointerMoved(object sender, PointerRoutedEventArgs e)
         {
+            if (!_storiesPointerPressed) return;
             var point = e.GetCurrentPoint(this);
             TraceStoriesPointerMove("routed", point.PointerId, point.Position);
             HandleStoriesPointerMoved(point.Position, "routed");
@@ -1927,6 +1944,7 @@ namespace Amugram.Views
                 File file = null;
                 bool isVideo = false;
                 StoryVideo storyVideo = null;
+                StoryVideo originalStoryVideo = null;
                 File videoThumbnailFile = null;
 
                 if (story.Content is StoryContentPhoto photoContent)
@@ -1937,9 +1955,12 @@ namespace Amugram.Views
                 else if (story.Content is StoryContentVideo videoContent)
                 {
                     isVideo = true;
-                    storyVideo = videoContent.Video;
+                    originalStoryVideo = videoContent.Video;
+                    // TDLib provides this optional version as H.264.
+                    StoryVideo alternative = videoContent.AlternativeVideo;
+                    storyVideo = alternative?.Video != null ? alternative : originalStoryVideo;
                     file = storyVideo?.Video;
-                    videoThumbnailFile = storyVideo?.Thumbnail?.File;
+                    videoThumbnailFile = originalStoryVideo?.Thumbnail?.File ?? storyVideo?.Thumbnail?.File;
                 }
                 else
                 {
@@ -1956,7 +1977,18 @@ namespace Amugram.Views
                     : null;
 
                 var videoFileWaitTimer = System.Diagnostics.Stopwatch.StartNew();
-                file = await EnsureStoryFileAsync(file);
+                if (originalStoryVideo != null && !ReferenceEquals(storyVideo, originalStoryVideo))
+                {
+                    try { file = await EnsureStoryFileAsync(file); }
+                    catch (Exception) { file = null; }
+                    // Keep the H.264 alternative selected on download failure.
+                    // Opening the original here can silently switch back to HEVC.
+                    // The viewer reports the download error and a later tap retries.
+                }
+                else
+                {
+                    file = await EnsureStoryFileAsync(file);
+                }
                 StartupDiagnostics.Trace("stories.viewer.video.file-ready story=" + storyId
                     + " elapsedMs=" + videoFileWaitTimer.ElapsedMilliseconds
                     + " downloaded=" + (file != null && file.Local.IsDownloadingCompleted));
@@ -2022,6 +2054,7 @@ namespace Amugram.Views
                 AnimationView softwareStoryVideo = null;
                 Image videoThumbnailImage = null;
                 var mediaOpened = 0;
+                var mediaFailed = 0;
                 var knownSoftwareVideo = isVideo && IsKnownStorySoftwareVideo(file.Local.Path);
                 var storyVideoCodec = "unknown";
                 if (isVideo && !knownSoftwareVideo)
@@ -2031,7 +2064,8 @@ namespace Amugram.Views
                     StartupDiagnostics.Trace("stories.viewer.video.codec-probe story=" + storyId
                         + " codec=" + storyVideoCodec
                         + " elapsedMs=" + codecProbeTimer.ElapsedMilliseconds);
-                    knownSoftwareVideo = IsHevcSampleEntry(storyVideoCodec);
+                    // A codec name alone cannot establish whether the OS can
+                    // decode it. Try the platform first, including HEVC.
                 }
                 var mediaPathExists = false;
                 try { mediaPathExists = System.IO.File.Exists(file.Local.Path); }
@@ -2068,13 +2102,8 @@ namespace Amugram.Views
                         IsLoopingEnabled = true,
                     };
                     nextPlayer.CommandManager.IsEnabled = false;
-                    // This process already observed MediaOpened without a video
-                    // stream for this immutable local file. Avoid repeating the
-                    // platform decoder's roughly one-second failed open.
-                    if (!knownSoftwareVideo)
-                    {
-                        nextPlayer.Source = MediaSource.CreateFromUri(UriEx.GetLocal(file.Local.Path));
-                    }
+                    // A previously failed local file can skip the platform
+                    // decoder. Subscribe before assigning Source for all others.
                     var videoPlayer = nextPlayer;
                     var videoContentType = knownSoftwareVideo ? "software-fallback" : storage.ContentType;
                     videoPlayer.MediaOpened += (sender, args) =>
@@ -2086,12 +2115,19 @@ namespace Amugram.Views
                             + " contentType=" + videoContentType);
                     };
                     videoPlayer.MediaFailed += (sender, args) =>
+                    {
+                        System.Threading.Interlocked.Exchange(ref mediaFailed, 1);
                         StartupDiagnostics.Trace("stories.viewer.video.failed story=" + storyId
                             + " error=" + (args.ErrorMessage ?? "unknown"));
+                    };
                     videoPlayer.PlaybackSession.PlaybackStateChanged += (sender, args) =>
                         StartupDiagnostics.Trace("stories.viewer.video.state story=" + storyId
                             + " state=" + sender.PlaybackState
                             + " natural=" + sender.NaturalVideoWidth + "x" + sender.NaturalVideoHeight);
+                    if (!knownSoftwareVideo)
+                    {
+                        nextPlayer.Source = MediaSource.CreateFromUri(UriEx.GetLocal(file.Local.Path));
+                    }
                     storyPlayerView = new MediaPlayerView
                     {
                         MediaPlayer = nextPlayer,
@@ -2296,6 +2332,7 @@ namespace Amugram.Views
                             videoThumbnailImage,
                             file.Local.Path,
                             () => System.Threading.Interlocked.CompareExchange(ref mediaOpened, 0, 0) != 0,
+                            () => System.Threading.Interlocked.CompareExchange(ref mediaFailed, 0, 0) != 0,
                             knownSoftwareVideo);
                     }
                 }
@@ -2381,14 +2418,15 @@ namespace Amugram.Views
             Image thumbnail,
             string videoPath,
             Func<bool> mediaOpened,
+            Func<bool> mediaFailed,
             bool knownSoftwareVideo)
         {
-            const int maximumWaitMilliseconds = 2500;
+            const int maximumWaitMilliseconds = 8000;
             // A MediaOpened event with no natural dimensions means the platform
             // decoder has not produced a usable video stream. Give it two poll
             // intervals to publish late dimensions, then start the software
             // decoder instead of leaving the archived Story on its poster.
-            const int mediaOpenedGraceMilliseconds = 200;
+            const int mediaOpenedGraceMilliseconds = 1500;
             const int readinessPollMilliseconds = 100;
             StartupDiagnostics.Trace("stories.viewer.video.fallback.wait.begin story=" + storyId
                 + (knownSoftwareVideo
@@ -2422,6 +2460,11 @@ namespace Amugram.Views
 
                 try
                 {
+                    if (mediaFailed != null && mediaFailed())
+                    {
+                        RememberStorySoftwareVideo(videoPath);
+                        break;
+                    }
                     var playbackSession = player.PlaybackSession;
                     var polledNaturalWidth = playbackSession.NaturalVideoWidth;
                     var polledNaturalHeight = playbackSession.NaturalVideoHeight;
@@ -2542,31 +2585,22 @@ namespace Amugram.Views
                 return;
             }
 
-            if (opened && (naturalWidth <= 0 || naturalHeight <= 0))
+            if (!knownSoftwareVideo)
             {
-                if (knownSoftwareVideo)
+                try
                 {
-                    StartupDiagnostics.Trace("stories.viewer.video.fallback.native-skip story=" + storyId
-                        + " reason=previously-no-video-frames");
+                    // Release the platform decoder even when MediaFailed
+                    // occurred before MediaOpened. Only one decoder should
+                    // own resources while the software path is active.
+                    player.Pause();
+                    player.Source = null;
+                    StartupDiagnostics.Trace("stories.viewer.video.fallback.pause-native story=" + storyId
+                        + " sourceReleased=true");
                 }
-                else
+                catch (Exception ex)
                 {
-                    try
-                    {
-                        // The platform player has opened the local file but produced
-                        // no video stream dimensions. Once the fallback owns the
-                        // surface, keep the poster/decoder path and stop blind
-                        // platform playback from consuming resources in the background.
-                        player.Pause();
-                        player.Source = null;
-                        StartupDiagnostics.Trace("stories.viewer.video.fallback.pause-native story=" + storyId
-                            + " reason=no-video-frames sourceReleased=true state=" + player.PlaybackSession.PlaybackState);
-                    }
-                    catch (Exception ex)
-                    {
-                        StartupDiagnostics.Trace("stories.viewer.video.fallback.pause-native-failed story=" + storyId
-                            + " error=" + ex.GetType().Name);
-                    }
+                    StartupDiagnostics.Trace("stories.viewer.video.fallback.pause-native-failed story=" + storyId
+                        + " error=" + ex.GetType().Name);
                 }
             }
 
@@ -2955,9 +2989,76 @@ namespace Amugram.Views
             // so navigation controls stay alive while the next story loads.
         }
 
+        private sealed class StoryControlsLayout
+        {
+            public Windows.Foundation.Rect WindowBounds;
+            public Windows.Foundation.Rect VisibleBounds;
+            public bool HasPrevious;
+            public bool HasNext;
+            public bool CanShare;
+            public bool CanReact;
+            public int SegmentCount;
+            public readonly List<Border> Segments = new List<Border>();
+            public SolidColorBrush Filled = new SolidColorBrush(Colors.White);
+            public SolidColorBrush Empty = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+            public Button Share;
+            public Button React;
+            public ProgressRing Loading;
+        }
+
+        private bool TryUpdateStoryControls(StoryControlsLayout layout, Windows.Foundation.Rect windowBounds,
+            Windows.Foundation.Rect visibleBounds, Story story, bool hasPrevious, bool hasNext, bool canShare, bool canReact, int count)
+        {
+            if (layout == null || !layout.WindowBounds.Equals(windowBounds) || !layout.VisibleBounds.Equals(visibleBounds)
+                || layout.HasPrevious != hasPrevious || layout.HasNext != hasNext
+                || layout.CanShare != canShare || layout.CanReact != canReact || layout.SegmentCount != count)
+                return false;
+
+            // Keep the popup and hit targets alive between adjacent stories.
+            // Refresh the action tokens before accepting input on the new story.
+            if (layout.Share != null) layout.Share.Tag = Tuple.Create(_activeStoryChatId, story.Id, _activeStoryActionsVersion);
+            if (layout.React != null)
+            {
+                layout.React.Tag = Tuple.Create(_activeStoryChatId, story.Id, _activeStoryActionsVersion);
+                if (layout.React.Content is TextBlock glyph)
+                {
+                    var emoji = (story.ChosenReactionType as ReactionTypeEmoji)?.Emoji;
+                    var text = string.IsNullOrEmpty(emoji) ? "☺" : emoji;
+                    if (glyph.Text != text) glyph.Text = text;
+                }
+            }
+            for (int i = 0; i < layout.Segments.Count; i++)
+            {
+                var brush = i <= _activeStorySequenceIndex ? layout.Filled : layout.Empty;
+                if (layout.Segments[i].Background != brush) layout.Segments[i].Background = brush;
+            }
+            if (layout.Loading != null)
+            {
+                layout.Loading.IsActive = false;
+                layout.Loading.Visibility = Visibility.Collapsed;
+            }
+            _activeStoryLoadingRing = layout.Loading;
+            return true;
+        }
         private void OpenActiveStoryControlsPopup(Windows.Foundation.Rect windowBounds, Windows.Foundation.Rect visibleBounds, Story story)
         {
             var previousControlsPopup = _activeStoryControlsPopup;
+            var hasPrevious = _activeStorySequence != null && _activeStorySequenceIndex > 0;
+            var hasNext = _activeStorySequence != null && _activeStorySequenceIndex >= 0
+                && _activeStorySequenceIndex < _activeStorySequence.Count - 1;
+            var count = _activeStorySequence?.Count ?? 0;
+            var canShare = story?.CanBeForwarded == true;
+            var canReact = story != null && CanReactToStory(story, _cacheService.GetChat(_activeStoryChatId));
+            var previousLayout = (previousControlsPopup?.Child as Grid)?.Tag as StoryControlsLayout;
+            if (previousControlsPopup?.IsOpen == true && TryUpdateStoryControls(previousLayout, windowBounds,
+                visibleBounds, story, hasPrevious, hasNext, canShare, canReact, count))
+                return;
+
+            var layout = new StoryControlsLayout
+            {
+                WindowBounds = windowBounds, VisibleBounds = visibleBounds, HasPrevious = hasPrevious,
+                HasNext = hasNext, CanShare = canShare, CanReact = canReact, SegmentCount = count
+            };
 
             var overlay = new Grid
             {
@@ -2965,20 +3066,21 @@ namespace Amugram.Views
                 Height = windowBounds.Height,
                 Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
             };
+            var safeLeft = Math.Max(0, visibleBounds.X - windowBounds.X);
+            var safeTop = Math.Max(0, visibleBounds.Y - windowBounds.Y);
+            var safeRight = Math.Max(0, windowBounds.Right - visibleBounds.Right);
+            var safeBottom = Math.Max(0, windowBounds.Bottom - visibleBounds.Bottom);
 
-            var hasPrevious = _activeStorySequence != null &&
-                _activeStorySequenceIndex > 0;
-            var hasNext = _activeStorySequence != null &&
-                _activeStorySequenceIndex >= 0 &&
-                _activeStorySequenceIndex < _activeStorySequence.Count - 1;
 
             if (hasPrevious)
             {
                 var leftZone = new Border
                 {
-                    Width = windowBounds.Width * 0.34,
+                    Width = visibleBounds.Width * 0.34,
+                    Height = visibleBounds.Height,
                     HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(safeLeft, safeTop, 0, safeBottom),
                     Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
                 };
                 leftZone.PointerReleased += ActiveStoryPrevious_PointerReleased;
@@ -2996,11 +3098,14 @@ namespace Amugram.Views
                     Child = new TextBlock
                     {
                         Text = "‹",
+                        Width = 40,
+                        Height = 64,
                         FontSize = 40,
                         Foreground = new SolidColorBrush(Colors.White),
+                        TextAlignment = TextAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, -4, 0, 0)
+                        Margin = new Thickness(0)
                     }
                 };
 
@@ -3011,9 +3116,11 @@ namespace Amugram.Views
             {
                 var rightZone = new Border
                 {
-                    Width = windowBounds.Width * 0.34,
+                    Width = visibleBounds.Width * 0.34,
+                    Height = visibleBounds.Height,
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(0, safeTop, safeRight, safeBottom),
                     Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0))
                 };
                 rightZone.PointerReleased += ActiveStoryNext_PointerReleased;
@@ -3031,11 +3138,14 @@ namespace Amugram.Views
                     Child = new TextBlock
                     {
                         Text = "›",
+                        Width = 40,
+                        Height = 64,
                         FontSize = 40,
                         Foreground = new SolidColorBrush(Colors.White),
+                        TextAlignment = TextAlignment.Center,
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, -4, 0, 0)
+                        Margin = new Thickness(0)
                     }
                 };
 
@@ -3064,12 +3174,11 @@ namespace Amugram.Views
                         Height = 2,
                         Margin = new Thickness(i == 0 ? 0 : 2, 0, 0, 0),
                         CornerRadius = new CornerRadius(1),
-                        Background = new SolidColorBrush(i <= _activeStorySequenceIndex
-                            ? Colors.White
-                            : Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF))
+                        Background = i <= _activeStorySequenceIndex ? layout.Filled : layout.Empty
                     };
                     Grid.SetColumn(segment, i);
                     progress.Children.Add(segment);
+                    layout.Segments.Add(segment);
                 }
 
                 Canvas.SetZIndex(progress, 20000);
@@ -3136,20 +3245,21 @@ namespace Amugram.Views
                     Math.Max(0, visibleBounds.Y - windowBounds.Y) + 72,
                     Math.Max(8, windowBounds.Width - visibleBounds.Right + windowBounds.X), 0)
             };
-            if (story != null && story.CanBeForwarded)
+            if (canShare)
             {
                 var share = CreateStoryViewerActionButton("↗", GetStoryActionString("StoryShare"));
+                layout.Share = share;
                 share.Tag = Tuple.Create(_activeStoryChatId, story.Id, _activeStoryActionsVersion);
                 share.Click += ActiveStoryShare_Click;
                 actionButtons.Children.Add(share);
             }
 
-            var storyChat = _cacheService.GetChat(_activeStoryChatId);
-            if (CanReactToStory(story, storyChat))
+            if (canReact)
             {
                 var selectedEmoji = (story.ChosenReactionType as ReactionTypeEmoji)?.Emoji;
                 var react = CreateStoryViewerActionButton(string.IsNullOrEmpty(selectedEmoji) ? "☺" : selectedEmoji,
                     GetStoryActionString("StoryReaction"));
+                layout.React = react;
                 react.Tag = Tuple.Create(_activeStoryChatId, story.Id, _activeStoryActionsVersion);
                 react.Click += ActiveStoryReaction_Click;
                 actionButtons.Children.Add(react);
@@ -3176,6 +3286,8 @@ namespace Amugram.Views
                 previousControlsPopup.Child = null;
             }
 
+            layout.Loading = loadingRing;
+            overlay.Tag = layout;
             _activeStoryLoadingRing = loadingRing;
             _activeStoryControlsPopup = nextControlsPopup;
         }
@@ -3666,7 +3778,7 @@ namespace Amugram.Views
             this.BeginOnUIThread(() =>
             {
                 ChatsList.UpdateViewState(MasterDetail.CurrentState);
-                ArchivedChats.UpdateViewState(new ChatListArchive(), false, MasterDetail.CurrentState == MasterDetailState.Compact, ((TLViewModelBase)ViewModel).Settings.UseThreeLinesLayout);
+                ArchivedChats?.UpdateViewState(new ChatListArchive(), false, MasterDetail.CurrentState == MasterDetailState.Compact, ((TLViewModelBase)ViewModel).Settings.UseThreeLinesLayout);
             });
         }
 
@@ -3904,6 +4016,13 @@ namespace Amugram.Views
 
         public void OnBackRequested(HandledRoutedEventArgs args)
         {
+            if (_activeStoryPopup?.IsOpen == true || _activeStoryControlsPopup?.IsOpen == true)
+            {
+                CloseActiveStoryViewer();
+                args.Handled = true;
+                return;
+            }
+
             OnBackRequesting(args);
 
             if (args.Handled)
@@ -4163,17 +4282,13 @@ namespace Amugram.Views
 
         internal void UpdateGlobalGroupCallBar()
         {
-            if (GlobalGroupCallBar == null)
-            {
-                return;
-            }
-
             var groupCallId = _voipService.ActiveGroupCallId;
             var chatId = _voipService.ActiveGroupChatId;
 
             if (groupCallId == 0 || chatId == 0)
             {
-                GlobalGroupCallBar.Visibility = Visibility.Collapsed;
+                if (GlobalGroupCallBar != null)
+                    GlobalGroupCallBar.Visibility = Visibility.Collapsed;
 
                 // Do not collapse the full global surface here: it is also used as
                 // the pre-join preview. JoinGroupCallAsync briefly has no active native
@@ -4181,6 +4296,12 @@ namespace Amugram.Views
                 // disappear exactly when the user pressed "Войти".
                 return;
             }
+
+            // The persistent bar is only needed during a group call. Loading it
+            // here avoids creating its controls and bindings on every cold start.
+            if (GlobalGroupCallBar == null)
+                FindName(nameof(GlobalGroupCallBar));
+            if (GlobalGroupCallBar == null) return;
 
             var chat = ViewModel?.ProtoService?.GetChat(chatId);
 
@@ -5107,6 +5228,14 @@ namespace Amugram.Views
             }
             StartupDiagnostics.Stage("Main.chatlist.firstRowGate.released");
 
+            if (attachStories)
+                ViewModel?.Chats?.Items?.ReleaseStartupInitialLoad();
+
+            // Archive preview cells are deliberately deferred until the first
+            // populated chat row has reached the compositor.
+            if (_archivePreviewUpdateRequested && _archivePreviewStartupReady)
+                RequestArchivePreviewUpdate();
+
             // Stories subscribe to chat-list scrolling and install several routed
             // pointer handlers. Attach them after the first row is on screen so
             // their setup cannot compete with the initial chat-list layout.
@@ -5157,6 +5286,7 @@ namespace Amugram.Views
                 // Cached MainPage re-entry does not pass through the cold-start
                 // overlay callback, so its Loaded path is the visibility gate.
                 _archivePreviewStartupReady = true;
+                ViewModel?.Chats?.Items?.ReleaseStartupInitialLoad();
             }
             UpdateMiniAppChatLists(MasterDetail?.NavigationService?.CurrentPageType);
             StartupDiagnostics.Stage("Main.loaded.folderSelection.begin");
@@ -5478,6 +5608,9 @@ namespace Amugram.Views
             _archivePreviewUpdateRequested = true;
             _archivePreviewUpdateQueued = false;
             _archivePreviewUpdateVersion++;
+            _archivePreviewSnapshot = null;
+            _archivePreviewSnapshotService = null;
+            _archivePreviewSnapshotBrush = null;
         }
 
         public void OnAuthorizationReady()
@@ -5495,7 +5628,7 @@ namespace Amugram.Views
             if (_unloaded) return;
 
             _archivePreviewUpdateRequested = true;
-            if (!_archivePreviewStartupReady || _archivePreviewUpdateQueued) return;
+            if (!_archivePreviewStartupReady || _startupChatsGateActive || _archivePreviewUpdateQueued) return;
 
             _archivePreviewUpdateQueued = true;
             var version = ++_archivePreviewUpdateVersion;
@@ -5510,10 +5643,58 @@ namespace Amugram.Views
                 // arrive before the dispatcher becomes idle are coalesced without
                 // changing TDLib ordering or exposing an intermediate snapshot.
                 _archivePreviewUpdateRequested = false;
+                var service = ViewModel?.ProtoService;
+                if (service == null) return;
+                var snapshot = GetArchivePreviewSnapshot(service, out var brush);
+                if (snapshot != null && snapshot == _archivePreviewSnapshot
+                    && ReferenceEquals(service, _archivePreviewSnapshotService)
+                    && ReferenceEquals(brush, _archivePreviewSnapshotBrush)
+                    && ActualTheme == _archivePreviewSnapshotTheme) return;
+                EnsureArchivePreviewCells();
                 StartupDiagnostics.Stage("Main.archivePreview.update.begin");
-                ArchivedChats.UpdateChatList(ViewModel.ProtoService, ViewModel.Chats, new ChatListArchive());
+                ArchivedChats.UpdateChatList(service, ViewModel.Chats, new ChatListArchive());
+                _archivePreviewSnapshot = snapshot;
+                _archivePreviewSnapshotService = service;
+                _archivePreviewSnapshotTheme = ActualTheme;
+                _archivePreviewSnapshotBrush = brush;
                 StartupDiagnostics.Stage("Main.archivePreview.update.done");
             });
+        }
+
+        private void EnsureArchivePreviewCells()
+        {
+            // Both archive previews contain a full ChatCell. Construct them only
+            // after the first list frame, when the idle preview update needs them.
+            if (ArchivedChats == null) FindName(nameof(ArchivedChats));
+            if (ArchivedChatsCompact == null) FindName(nameof(ArchivedChatsCompact));
+        }
+
+        private static string GetArchivePreviewSnapshot(IProtoService service, out object brush)
+        {
+            brush = null;
+            var archive = new ChatListArchive();
+            var response = (service as ProtoService)?.PeekChatList(archive, 6);
+            if (!(response is Telegram.Td.Api.Chats chats)) return null;
+
+            // Match the fields consumed by ChatCell.UpdateChatList. Length-prefix
+            // text so punctuation in a title cannot collide with another entry.
+            var count = service.GetUnreadCount(archive).UnreadChatCount;
+            var title = Strings.Resources.ArchivedChats ?? string.Empty;
+            var key = new System.Text.StringBuilder();
+            key.Append(count.UnreadCount).Append('/').Append(count.TotalCount)
+                .Append(':').Append(title.Length).Append(':').Append(title);
+            foreach (var id in chats.ChatIds)
+            {
+                var chat = service.GetChat(id);
+                key.Append('|').Append(id).Append(':');
+                if (chat == null) { key.Append('-'); continue; }
+                var name = chat.Title ?? string.Empty;
+                var unread = chat.IsUnread();
+                if (unread && brush == null)
+                    brush = App.Current.Resources["ListViewItemForegroundSelected"];
+                key.Append(unread ? '1' : '0').Append(':').Append(name.Length).Append(':').Append(name);
+            }
+            return key.ToString();
         }
 
         private void InitializeAuthorizedStartupWork()
@@ -5825,6 +6006,7 @@ namespace Amugram.Views
         private ChatsPage ChatsList { get; set; }
         private bool _folderPagerInitialized;
         private bool _folderListLoaded;
+        private bool _folderShadowAttached;
         private bool _isArchiveView;
 
         private void UpdateClientLogoVisibility()
@@ -7847,6 +8029,15 @@ namespace Amugram.Views
 
             var chats = ElementCompositionPreview.GetElementVisual(ChatsPanel);
             var folder = ElementCompositionPreview.GetElementVisual(FolderList);
+            // The folder surface is initially collapsed. Create its composition
+            // shadow only when the surface is first used.
+            if (!_folderShadowAttached)
+            {
+                var folderShadow = DropShadowEx.Attach(FolderShadow, 20, 0.25f);
+                folderShadow.RelativeSizeAdjustment = Vector2.One;
+                _folderShadowAttached = true;
+            }
+
             var shadow = ElementCompositionPreview.GetElementVisual(FolderShadow);
 
             var anim1 = chats.Compositor.CreateScalarKeyFrameAnimation();
@@ -7959,6 +8150,7 @@ namespace Amugram.Views
 
         private async void ToggleArchive()
         {
+            EnsureArchivePreviewCells();
             ViewModel.ToggleArchiveCommand.Execute();
 
             ArchivedChatsPanel.Visibility = Visibility.Visible;
@@ -8140,8 +8332,20 @@ namespace Amugram.Views
             UpdatePaneToggleButtonVisibility();
         }
 
+        private void EnsureManagePanel()
+        {
+            if (ManagePanel == null)
+            {
+                FindName(nameof(ManagePanel));
+            }
+        }
+
         private void ShowHideManagePanel(bool show)
         {
+            // Selection mode is uncommon. Build its toolbar only on first use.
+            if (show) EnsureManagePanel();
+            if (ManagePanel == null) return;
+
             var manage = ElementCompositionPreview.GetElementVisual(ManagePanel);
             var info = ElementCompositionPreview.GetElementVisual(MainHeader);
 
@@ -8286,6 +8490,7 @@ namespace Amugram.Views
         {
             if (ViewModel.Chats.SelectedItems.Count > 0)
             {
+                EnsureManagePanel();
                 var muted = ViewModel.Chats.SelectedItems.Any(x => ViewModel.CacheService.GetNotificationSettingsMuteFor(x) > 0);
                 ManageMute.Glyph = muted ? Icons.Unmute : Icons.Mute;
                 Automation.SetToolTip(ManageMute, muted ? Strings.Resources.UnmuteNotifications : Strings.Resources.MuteNotifications);
