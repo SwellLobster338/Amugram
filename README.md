@@ -21,4 +21,4 @@ See the [Amugram Privacy Policy](PRIVACY-POLICY.md) for the data handled by the 
 
 ## Upstream and license
 
-Amugram retains the upstream license and attribution notices. See [LICENSE](LICENSE), [Unigram Mobile](https://github.com/SwellLobster338/UnigramMobile), and [Unigram](https://github.com/UnigramDev/Unigram).
+See [LICENSE](LICENSE) and [NOTICE.md](Amugram/Amugram.Native.Venetium/NOTICE.md) for license terms, upstream sources, and attribution.
