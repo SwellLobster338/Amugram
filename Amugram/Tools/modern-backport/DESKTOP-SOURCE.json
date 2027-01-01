@@ -1,8 +1,0 @@
-{
-  "repository": "https://github.com/TelegramMessenger/Unigram",
-  "tag": "v13.4",
-  "revision": "bb6c017ffd87ba97fbd76b21312d01959e3a325f",
-  "release": "v13.4",
-  "commitDate": "2026-12-11T14:13:45+04:00",
-  "scope": "Full GUI and associated feature integration; native ARM32 calls retained"
-}

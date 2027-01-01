@@ -1,7 +1,0 @@
-namespace Amugram.Services {
- public class LocaleService {
-  public static LocaleService Current=new LocaleService();
-  public System.Collections.Generic.Dictionary<string,string> Values=new System.Collections.Generic.Dictionary<string,string>();
-  public string GetString(string key)=>Values.TryGetValue(key,out var text)?text:key;
- }
-}
